@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { hasPermission } from "@/lib/auth/auth"
+import { hasPermission } from "../../../lib/auth/auth"
 import { applyCouponToCart, validateCoupon, incrementCouponUsage } from "@/lib/coupons/coupons"
 
 // Demo coupons data — would come from DB in production

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { hasPermission } from "@/lib/auth/auth"
+import { hasPermission } from "../../../lib/auth/auth"
 import { ProductForm } from "./product-form"
 
 // Demo catalog data — would come from DB in production

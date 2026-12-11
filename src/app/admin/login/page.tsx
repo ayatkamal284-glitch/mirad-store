@@ -1,4 +1,4 @@
-import { loginUser } from "@/lib/auth/auth"
+import { loginUser } from "../../../lib/auth/auth"
 import { useState } from "react"
 
 export default function AdminLoginPage() {

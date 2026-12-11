@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { hasPermission } from "@/lib/auth/auth"
+import { hasPermission } from "../../../lib/auth/auth"
 
 // Demo marketing data — would come from DB/storage in production
 const demoMarketing = {

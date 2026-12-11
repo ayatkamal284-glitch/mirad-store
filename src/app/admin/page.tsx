@@ -1,4 +1,4 @@
-import { hasPermission, getUserPermissions } from "@/lib/auth/auth"
+import { hasPermission, getUserPermissions } from "../../lib/auth/auth"
 import { useEffect, useState } from "react"
 
 // Demo order data — would come from DB in production

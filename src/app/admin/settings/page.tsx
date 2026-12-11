@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { hasPermission } from "@/lib/auth/auth"
+import { hasPermission } from "../../../lib/auth/auth"
 
 // Demo settings data — would come from DB in production
 const demoSettings = {
