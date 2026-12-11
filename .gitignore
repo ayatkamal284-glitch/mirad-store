@@ -1,0 +1,32 @@
+# See http://help.github.com/ignores for the full ignore syntax.
+
+# node_modules/
+node_modules/
+
+# nextjs
+.next/
+
+# output
+out/
+
+# env
+.env*
+
+# wrangler
+.wrangler/
+
+# reports and plans
+FINAL_VERIFICATION_REPORT.md
+PLAN.md
+PRE_FLIGHT_CHECK_REPORT.md
+STEP_*.md
+tsc-output.txt
+
+# cloudflare artifacts
+cloudflare-ai-1.2.2.tgz
+
+# duck AI images
+Duck-ai-image-*.jpeg
+
+# personal verification files
+FINAL_VERIFICATION_REPORT.md

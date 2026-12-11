@@ -1,0 +1,8 @@
+name = "mirad-store"
+compatibility_date = "2024-12-01"
+pages_build_output_dir = "out"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mirad-db"
+database_id = "551f6652-d696-4224-b49f-a5109647d1b0"
