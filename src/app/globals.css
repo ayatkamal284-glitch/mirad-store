@@ -1,0 +1,30 @@
+/* @tailwind base;
+/* @tailwind components;
+/* @tailwind utilities; */
+
+/* RTL direction — اعمال اتجاهrtl لجميع العناصر */
+html[dir="rtl"],
+body[dir="rtl"] {
+  direction: rtl;
+  text-align: right;
+}
+
+/* Override Tailwind's default left/right utilities for RTL */
+.rtl\:left {
+  left: 0 !important;
+}
+.rtl\:right {
+  right: 0 !important;
+}
+
+/* Arabic typography enhancements */
+.arabic {
+  font-family: "Tajawal", "Noto Naskh Arabic", sans-serif;
+  text-align: right;
+}
+
+/* Focus styles for accessibility */
+*:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
