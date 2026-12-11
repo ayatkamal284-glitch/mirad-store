@@ -1,0 +1,24 @@
+{
+  "name": "mirad-static-store",
+  "version": "0.1.0",
+  "description": "متجر مِيرَاد الثابت (Static Export) — بدون Vite، عربي RTL، Tailwind CSS، قاعدة بيانات Cloudflare D1/R2",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "export": "next export",
+    "lint": "next lint",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "tailwindcss": "^3.4.0",
+    "postcss": "^8.0.0",
+    "autoprefixer": "^10.4.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  }
+}
