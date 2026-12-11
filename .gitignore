@@ -30,3 +30,12 @@ Duck-ai-image-*.jpeg
 
 # personal verification files
 FINAL_VERIFICATION_REPORT.md
+PRE_FLIGHT_CHECK_REPORT.md
+STEP_*.md
+AUDIT_REPORT.md
+
+# audit and temp files
+dreyyoo_list.txt
+func_list.txt
+imports.txt
+src_list.txt
