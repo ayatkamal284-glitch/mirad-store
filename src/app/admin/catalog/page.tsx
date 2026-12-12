@@ -184,13 +184,14 @@ export default function AdminCatalogPage() {
           <table className="w-full arabic border rounded-lg overflow-hidden">
             <thead>
               <tr className="border-b bg-gray-100">
-                <th className="p-3 arabic">اسم producto</th>
+                <th className="p-3 arabic">اسم prodotto</th>
                 <th className="p-3 arabic">النوع</th>
                 <th className="p-3 arabic">السعر</th>
                 <th className="p-3 arabic">الحالة</th>
                 <th className="p-3 arabic">مميز</th>
                 <th className="p-3 arabic">الإجراءات</th>
-              </thead>
+              </tr>
+            </thead>
               <tbody>
                 {catalog.map((item) => (
                   <tr key={item.id} className="border-b hover:bg-gray-50">

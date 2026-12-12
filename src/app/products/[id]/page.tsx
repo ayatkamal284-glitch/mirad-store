@@ -1,3 +1,4 @@
+"use client";
 import ProductCard from "@/components/storefront/ProductCard"
 import { useParams } from "next/navigation"
 import { useEffect, useState } from "react"
@@ -127,7 +128,9 @@ export default function ProductDetailPage() {
                   المكونات وطريقة الاستخدام
                 </h3>
                 <p className="text-gray-600 line-clamp-3">
-                  {JSON.parse(product.metadata_json).usage ||
+                  {((() => {
+                  const metadata = JSON.parse(product.metadata_json)
+                  return metadata.usage ||
                   "طريقة الاستخدام: للحصول على أفضل النتائج،...")
                 </p>
               </div>

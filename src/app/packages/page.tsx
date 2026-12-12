@@ -1,3 +1,4 @@
+"use client";
 import PackageCard from "@/components/storefront/PackageCard"
 import { useParams } from "next/navigation"
 import { useEffect, useState } from "react"

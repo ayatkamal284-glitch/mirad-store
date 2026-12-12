@@ -11,11 +11,6 @@ const nextConfig = {
     // Dangerously allow build with TypeScript errors
     ignoreBuildErrors: true,
   },
-  eslint: {
-    // !! WARN !!
-    // Dangerously allow build with ESLint errors
-    ignoreBuildErrors: true,
-  },
 }
 
 export default nextConfig

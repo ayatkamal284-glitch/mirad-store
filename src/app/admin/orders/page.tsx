@@ -182,7 +182,8 @@ export default function AdminOrdersPage() {
                 <th className="p-3 arabic">الإجمالي</th>
                 <th className="p-3 arabic">الحالة</th>
                 <th className="p-3 arabic">الإجراءات</th>
-              </thead>
+              </tr>
+            </thead>
               <tbody>
                 {demoOrders.map((order) => (
                   <tr key={order.id} className="border-b hover:bg-gray-50">

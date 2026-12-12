@@ -109,13 +109,14 @@ export default function AdminSettingsPage() {
             </p>
             <table className="w-full arabic border rounded-lg overflow-hidden">
               <thead>
-                <tr className="border-b bg-gray-100">
-                  <th className="p-3 arabic">المحافظة</th>
-                  <th className="p-3 arabic">السعر (ريال)</th>
-                  <th className="p-3 arabic">الشحن المجاني فوق</th>
-                  <th className="p-3 arabic">حالة الشحن المجاني</th>
-                  <th className="p-3 arabic">الإجراءات</th>
-                </thead>
+              <tr className="border-b bg-gray-100">
+                <th className="p-3 arabic">المحافظة</th>
+                <th className="p-3 arabic">السعر (ريال)</th>
+                <th className="p-3 arabic">الشحن المجاني فوق</th>
+                <th className="p-3 arabic">حالة الشحن المجاني</th>
+                <th className="p-3 arabic">الإجراءات</th>
+              </tr>
+            </thead>
                 <tbody>
                   {settings?.shipping_rates.map((rate, index) => (
                     <tr key={index} className="border-b hover:bg-gray-50">

@@ -115,7 +115,8 @@ export default function AdminCustomersPage() {
                 <th className="p-3 arabic">إجمالي الإنفاق</th>
                 <th className="p-3 arabic">آخر طلب</th>
                 <th className="p-3 arabic">الإجراءات</th>
-              </thead>
+              </tr>
+            </thead>
               <tbody>
                 {demoCustomers.map((customer) => (
                   <tr key={customer.id} className="border-b hover:bg-gray-50">

@@ -141,12 +141,13 @@ export default function AdminReviewsPage() {
           <div className="overflow-x-auto">
             <table className="w-full arabic border rounded-lg overflow-hidden">
               <thead>
-                <tr className="border-b bg-gray-100">
-                  <th className="p-3 arabic">التعليقة</th>
-                  <th className="p-3 arabic">التصنيف</th>
-                  <th className="p-3 arabic">معروض على الصفحة الرئيسية</th>
-                  <th className="p-3 arabic">الإجراءات</th>
-                </thead>
+              <tr className="border-b bg-gray-100">
+                <th className="p-3 arabic">التعليق</th>
+                <th className="p-3 arabic">التصنيف</th>
+                <th className="p-3 arabic">معروض على الصفحة الرئيسية</th>
+                <th className="p-3 arabic">الإجراءات</th>
+              </tr>
+            </thead>
                 <tbody>
                   {demoReviews.map((review) => (
                     <tr key={review.id} className="border-b hover:bg-gray-50">
