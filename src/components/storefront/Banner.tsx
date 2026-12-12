@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * Home Page Banner Carousel Component
  * Displays section banners with carousel functionality

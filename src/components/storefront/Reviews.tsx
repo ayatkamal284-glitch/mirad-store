@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * Product Reviews Component
  * Displays product reviews with star ratings

@@ -1,3 +1,4 @@
+"use client";
 import { loginUser } from "../../../lib/auth/auth"
 import { useState } from "react"
 

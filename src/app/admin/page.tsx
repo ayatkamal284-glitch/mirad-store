@@ -1,3 +1,4 @@
+"use client";
 import { hasPermission, getUserPermissions } from "../../lib/auth/auth"
 import { useEffect, useState } from "react"
 
