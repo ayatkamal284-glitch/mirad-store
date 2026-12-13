@@ -1,5 +1,7 @@
 "use client";
 
+import React from "react"
+
 /**
  * Home Page Banner Carousel Component
  * Displays section banners with carousel functionality
@@ -28,6 +30,7 @@ export const Banner: React.FC<BannerProps> = ({ banners }) => {
 
   // Start auto-carousel
   React.useEffect(() => {
+    if (banners.length <= 1) return
     const duration = banners[activeIndex]?.carousel_duration || 5000
     const id = window.setTimeout(() => {
       setActiveIndex((idx) => (idx + 1) % banners.length)

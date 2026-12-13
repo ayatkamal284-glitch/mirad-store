@@ -1,0 +1,107 @@
+"use client"
+
+import Link from "next/link"
+import { useEffect, useState } from "react"
+import {
+  DEFAULT_STORE_CONTENT,
+  STORE_CONTENT_UPDATED_EVENT,
+  formatPhoneDisplay,
+  readStoreContent,
+  whatsAppUrlFrom,
+  type StoreContentSettings,
+} from "@/lib/store/settings"
+
+export function StoreFooter() {
+  const [content, setContent] = useState<StoreContentSettings>(DEFAULT_STORE_CONTENT)
+
+  useEffect(() => {
+    const sync = () => setContent(readStoreContent())
+    sync()
+    window.addEventListener(STORE_CONTENT_UPDATED_EVENT, sync)
+    window.addEventListener("storage", sync)
+    return () => {
+      window.removeEventListener(STORE_CONTENT_UPDATED_EVENT, sync)
+      window.removeEventListener("storage", sync)
+    }
+  }, [])
+
+  return (
+    <footer className="mt-16 bg-primary-950 text-primary-100">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4">
+        {/* الهوية */}
+        <div>
+          <div className="flex items-center gap-3">
+            <img
+              src="/images/mirad/logo-mirad.jpg"
+              alt="شعار مِيرَاد"
+              className="h-12 w-12 rounded-full border-2 border-accent-400 object-cover"
+            />
+            <div>
+              <p className="text-lg font-bold text-white">مِيرَاد</p>
+              <p className="text-xs text-primary-200">جمال من قلب الطبيعة</p>
+            </div>
+          </div>
+          <p className="mt-4 text-sm leading-7 text-primary-200">
+            منتجات طبيعية وحنا وأعشاب وباكدجات عناية مختارة بعناية، لتمنحك روتيناً
+            بسيطاً يشبهك.
+          </p>
+        </div>
+
+        {/* روابط سريعة */}
+        <div>
+          <h2 className="mb-4 text-sm font-bold text-accent-300">روابط سريعة</h2>
+          <ul className="space-y-2 text-sm">
+            <li><Link className="hover:text-white" href="/">الرئيسية</Link></li>
+            <li><Link className="hover:text-white" href="/products/">المنتجات</Link></li>
+            <li><Link className="hover:text-white" href="/packages/">الباكدجات</Link></li>
+            <li><Link className="hover:text-white" href="/about/">حكاية مِيرَاد</Link></li>
+            <li><Link className="hover:text-white" href="/policies/">الشحن والاستبدال</Link></li>
+          </ul>
+        </div>
+
+        {/* الأقسام */}
+        <div>
+          <h2 className="mb-4 text-sm font-bold text-accent-300">أقسام العناية</h2>
+          <ul className="space-y-2 text-sm">
+            <li><Link className="hover:text-white" href="/products/#hair">العناية بالشعر</Link></li>
+            <li><Link className="hover:text-white" href="/products/#skin">العناية بالبشرة</Link></li>
+            <li><Link className="hover:text-white" href="/products/#body">العناية بالجسم</Link></li>
+            <li><Link className="hover:text-white" href="/packages/">الباكدجات</Link></li>
+          </ul>
+        </div>
+
+        {/* التواصل */}
+        <div>
+          <h2 className="mb-4 text-sm font-bold text-accent-300">تواصلي معنا</h2>
+          <ul className="space-y-3 text-sm">
+            <li>
+              <a className="flex items-center gap-2 hover:text-white" href={whatsAppUrlFrom(content.whatsappNumber)} target="_blank" rel="noopener noreferrer">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary-800" aria-hidden="true">✆</span>
+                <span dir="ltr" className="numeric">{formatPhoneDisplay(content.whatsappNumber)}</span>
+              </a>
+            </li>
+            <li>
+              <a className="flex items-center gap-2 hover:text-white" href={content.instagramUrl} target="_blank" rel="noopener noreferrer">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary-800" aria-hidden="true">◎</span>
+                إنستغرام
+              </a>
+            </li>
+            <li>
+              <a className="flex items-center gap-2 hover:text-white" href={content.facebookUrl} target="_blank" rel="noopener noreferrer">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary-800" aria-hidden="true">f</span>
+                فيسبوك
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div className="border-t border-primary-800">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-primary-300 sm:flex-row">
+          <p>© {new Date().getFullYear()} مِيرَاد — جميع الحقوق محفوظة.</p>
+          <p>صنع بحب من قلب الطبيعة 🌿</p>
+        </div>
+      </div>
+    </footer>
+  )
+}

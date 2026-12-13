@@ -1,3 +1,5 @@
+"use client"
+
 /**
  * Payment Methods Component — Mirad Static Store
  * Radio buttons for COD vs Wallet, wallet number field

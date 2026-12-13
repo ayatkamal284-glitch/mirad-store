@@ -1,0 +1,117 @@
+/**
+ * POST /api/receipts
+ * رفع إيصال الدفع إلى Vercel Blob وربطه بالطلب.
+ * يقبل JSON: { order_number, data_url, file_name, content_type }
+ * أو multipart/form-data: order_number + file
+ * الحد الأقصى 5MB (صور أو PDF).
+ */
+import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
+import { dbMutate, isDatabaseConfigured } from "@/lib/db/neon"
+import {
+  ALLOWED_RECEIPT_TYPES,
+  MAX_UPLOAD_BYTES,
+  extensionForType,
+  isAllowedType,
+  isBlobConfigured,
+  sanitizeFileName,
+  uploadToBlob,
+} from "@/lib/storage/blob"
+import { enforceRateLimit } from "@/lib/cache/rate-limit"
+
+export const runtime = "nodejs"
+export const dynamic = "force-dynamic"
+export const maxDuration = 30
+
+type Body = {
+  order_number?: string
+  customer_phone?: string
+  data_url?: string
+  file_name?: string
+  content_type?: string
+}
+
+const phoneDigits = (value: string): string => value.replace(/[^0-9]/g, "").slice(-10)
+
+function parseDataUrl(dataUrl: string): { buffer: Buffer; contentType: string } | null {
+  const match = dataUrl.match(/^data:([^;,]+);base64,(.+)$/s)
+  if (!match) return null
+  try {
+    return { contentType: match[1], buffer: Buffer.from(match[2], "base64") }
+  } catch {
+    return null
+  }
+}
+
+export async function POST(request: Request) {
+  if (!isBlobConfigured()) {
+    return jsonError("تخزين Vercel Blob غير مربوط على هذا النشر بعد.", 503)
+  }
+  if (!isDatabaseConfigured()) {
+    return jsonError("قاعدة البيانات غير مربوطة على هذا النشر بعد.", 503)
+  }
+
+  const limited = await enforceRateLimit(request, "receipts", 10, 600)
+  if (limited) return limited
+
+  try {
+    let orderNumber = ""
+    let customerPhone = ""
+    let buffer: Buffer | null = null
+    let contentType = ""
+    let fileName = "receipt"
+
+    const requestType = request.headers.get("content-type") ?? ""
+    if (requestType.includes("multipart/form-data")) {
+      const form = await request.formData()
+      orderNumber = String(form.get("order_number") ?? "").trim()
+      customerPhone = String(form.get("customer_phone") ?? "").trim()
+      const file = form.get("file")
+      if (file instanceof File) {
+        buffer = Buffer.from(await file.arrayBuffer())
+        contentType = file.type || "image/jpeg"
+        fileName = file.name || "receipt"
+      }
+    } else {
+      const body = await readJsonBody<Body>(request)
+      orderNumber = (body?.order_number ?? "").trim()
+      customerPhone = (body?.customer_phone ?? "").trim()
+      const parsed = body?.data_url ? parseDataUrl(body.data_url) : null
+      if (parsed) {
+        buffer = parsed.buffer
+        contentType = body?.content_type || parsed.contentType
+        fileName = body?.file_name || "receipt"
+      }
+    }
+
+    if (!orderNumber) return jsonError("رقم الطلب مطلوب.")
+    if (!buffer || buffer.length === 0) return jsonError("ملف الإيصال مطلوب.")
+    if (buffer.length > MAX_UPLOAD_BYTES) return jsonError("حجم الإيصال أكبر من 5 ميجابايت.", 413)
+    if (!isAllowedType(contentType, ALLOWED_RECEIPT_TYPES)) {
+      return jsonError("نوع الإيصال غير مدعوم (صورة أو PDF فقط).")
+    }
+
+    const order = await dbMutate<{ id: number; customer_phone: string | null }>(
+      `SELECT id, customer_phone FROM orders WHERE brand_id = 'mirad' AND order_number = $1 LIMIT 1`,
+      [orderNumber],
+    )
+    if (!order[0]) return jsonError("الطلب غير موجود.", 404)
+    if (!customerPhone || phoneDigits(customerPhone) !== phoneDigits(order[0].customer_phone ?? "")) {
+      return jsonError("رقم الهاتف لا يطابق بيانات الطلب.", 403)
+    }
+
+    const extension = extensionForType(contentType)
+    const base = sanitizeFileName(fileName.replace(/\.[^.]+$/, "")) || "receipt"
+    const blob = await uploadToBlob({
+      pathname: `receipts/${orderNumber}-${base}.${extension}`,
+      body: buffer,
+      contentType,
+    })
+    await dbMutate(
+      `UPDATE orders SET receipt_url = $1, updated_at = now() WHERE brand_id = 'mirad' AND order_number = $2`,
+      [blob.url, orderNumber],
+    )
+    return Response.json({ ok: true, url: blob.url, pathname: blob.pathname })
+  } catch (error) {
+    return apiError(error)
+  }
+}

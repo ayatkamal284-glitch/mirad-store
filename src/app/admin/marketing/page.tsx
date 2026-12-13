@@ -1,144 +1,152 @@
-"use client";
-import { useState } from "react"
-import { hasPermission } from "../../../lib/auth/auth"
+"use client"
 
-// Demo marketing data — would come from DB/storage in production
-const demoMarketing = {
-  top_banner_text: "تخفيضات خاصة - خصم حتى 30%",
-  instagram_url: "https://instagram.com/mirad.store",
-  facebook_url: "https://facebook.com/mirad.store",
-  twitter_url: "", // not used
-}
+/**
+ * التسويق: تعديل الشريط الإعلاني العلوي وروابط التواصل،
+ * مع معاينة فورية لما سيظهر في المتجر.
+ */
+
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import {
+  DEFAULT_STORE_CONTENT,
+  readStoreContent,
+  saveStoreContent,
+  type StoreContentSettings,
+} from "@/lib/store/settings"
 
 export default function AdminMarketingPage() {
-  const [loading, setLoading] = useState(true)
-  const [user, setUser] = useState<any>(null)
-  const [form, setForm] = useState({
-    top_banner_text: demoMarketing.top_banner_text,
-    instagram_url: demoMarketing.instagram_url,
-    facebook_url: demoMarketing.facebook_url,
-  })
+  const [form, setForm] = useState<StoreContentSettings>(DEFAULT_STORE_CONTENT)
+  const [ready, setReady] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
 
-  // Check auth
   useEffect(() => {
-    const currentUser = getCurrentUser()
-    setUser(currentUser)
-
-    if (!currentUser) {
-      // No user — handled by AuthGuard
-    }
-
-    setTimeout(() => {
-      setLoading(false)
-    }, 500)
+    setForm(readStoreContent())
+    setReady(true)
   }, [])
 
-  // Moderator restriction — moderator can view but not edit marketing
-  if (user?.role === "moderator") {
-    return (
-      <div className="arabic min-h-screen flex items-center justify-center px-4 pb-12">
-        <p className="text-xl text-gray-600">
-          يمكنك عرض إعدادات التسويق ولكن لا يمكنك تعديلها
-        </p>
-        <a href="/admin/orders" className="mt-4 text-primary-600 hover-underline arabic">
-          إدارة الطلبات
-        </a>
-      </div>
-    )
-  }
+  const patch = (value: Partial<StoreContentSettings>) =>
+    setForm((current) => ({ ...current, ...value }))
 
-  // Super Admin only check
-  if (user?.role !== "super_admin" && !hasPermission(user, manage_admins)) {
-    return (
-      <div className="arabic text-center p-8">
-        <h2 className="text-2xl font-bold text-red-600 arabic">
-          وصول غير مصرح
-        </h2>
-        <p className="text-gray-600 arabic mb-4">
-          لديك صلاحية super admin فقط، لا يمكنك الوصول لإعدادات التسويق
-        </p>
-        <a href="/admin" className="mt-4 text-primary-600 hover-underline arabic">
-          العودة للوحة التحكم
-        </a>
-      </div>
-    )
-  }
-
-  // Handle form save
-  const handleSave = () => {
-    // In a full app, would save to DB/storage
-    console.log("Marketing settings saved:", form)
-    // Would update the storefront banner text in real-time
+  const handleSave = (event: React.FormEvent) => {
+    event.preventDefault()
+    const saved = saveStoreContent(form)
+    setForm(saved)
+    setMessage("تم الحفظ — التعديل ظاهر الآن في المتجر (قد تحتاج الصفحة المفتوحة لتحديث بسيط).")
   }
 
   return (
     <main className="arabic">
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        <header className="mb-6 arabic">
-          <h1 className="text-2xl font-bold arabic">
-            إعدادات التسويق
-          </h1>
-          <p className="text-sm text-gray-500 arabic">
-            عدل نصوص البانر العلوي وروابط السوشيال ميديا
+      <div className="mx-auto max-w-4xl px-4 py-8">
+        <header className="mb-6">
+          <h1 className="text-2xl font-bold text-primary-950">إعدادات التسويق</h1>
+          <p className="mt-1 text-sm text-gray-600">
+            عدّلي الشريط الإعلاني العلوي وروابط السوشيال ميديا بسرعة، وشاهدي المعاينة
+            قبل الحفظ.
           </p>
         </header>
 
-        <form onSubmit={e => {
-          e.preventDefault()
-          handleSave()
-        }} className="space-y-6">
-          {/* Top Banner Text */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2 arabic">
-              نص البانر العلوي
-            </label>
-            <textarea
-              value={form.top_banner_text}
-              onChange={(e) => setForm({ ...form, top_banner_text: e.target.value })}
-              className="w-full px-3 py-2 border rounded text-arabic h-24"
-              rows={4}
-              placeholder="تخفيضات خاصة - خصم حتى 30%"
-            ></textarea>
+        {message ? (
+          <div className="mb-5 rounded-brand border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800" role="status">
+            {message}
           </div>
+        ) : null}
 
-          {/* Instagram */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2 arabic">
-              رابط إنستجرام
-            </label>
-            <input
-              type="text"
-              value={form.instagram_url}
-              onChange={(e) => setForm({ ...form, instagram_url: e.target.value })}
-              className="w-full px-3 py-2 border rounded text-arabic"
-              placeholder="https://instagram.com/mirad.store"
-            />
+        <section className="mb-6 overflow-hidden rounded-brand border border-primary-200 shadow-sm">
+          <div className="bg-accent-500 px-4 py-2 text-center text-xs font-medium text-primary-950 sm:text-sm">
+            {form.announcementText || "نص الشريط الإعلاني سيظهر هنا"}
           </div>
+          <div className="bg-primary-900 px-4 py-3 text-center text-xs text-primary-100">
+            معاينة الشريط أعلى المتجر
+          </div>
+        </section>
 
-          {/* Facebook */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2 arabic">
-              رابط فيسبوك
-            </label>
-            <input
-              type="text"
-              value={form.facebook_url}
-              onChange={(e) => setForm({ ...form, facebook_url: e.target.value })}
-              className="w-full px-3 py-2 border rounded text-arabic"
-              placeholder="https://facebook.com/mirad.store"
-            />
-          </div>
+        {ready ? (
+          <form onSubmit={handleSave} className="space-y-5">
+            <section className="card">
+              <h2 className="mb-3 font-bold text-primary-950">الشريط الإعلاني العلوي</h2>
+              <label htmlFor="announcement" className="mb-1 block text-xs font-medium text-gray-600">
+                النص
+              </label>
+              <textarea
+                id="announcement"
+                value={form.announcementText}
+                onChange={(event) => patch({ announcementText: event.target.value })}
+                className="input-field min-h-20"
+                rows={2}
+                maxLength={180}
+              />
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="text-[11px] text-gray-500">{form.announcementText.length}/180 حرفاً</span>
+                <button
+                  type="button"
+                  onClick={() => patch({ announcementText: DEFAULT_STORE_CONTENT.announcementText })}
+                  className="text-[11px] font-medium text-primary-700 hover:underline"
+                >
+                  استعادة النص الافتراضي
+                </button>
+              </div>
+            </section>
 
-          {/* Save button */}
-          <div>
-            <button
-              type="submit"
-              className="w-full bg-primary-600 text-white px-6 py-3 rounded text-lg hover:bg-primary-500 transition-colors"
-            >
-              حفظ التغييرات
-            </button>
-          </div>
-        </form>
+            <section className="card">
+              <h2 className="mb-3 font-bold text-primary-950">بيانات التواصل</h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block text-sm sm:col-span-2">
+                  <span className="mb-1 block text-xs font-medium text-gray-600">رقم واتساب</span>
+                  <input
+                    value={form.whatsappNumber}
+                    onChange={(event) => patch({ whatsappNumber: event.target.value })}
+                    className="input-field numeric"
+                    dir="ltr"
+                    placeholder="01107125799"
+                  />
+                  <span className="mt-1 block text-[11px] text-gray-500">
+                    يُستخدم في الهيدر والفوتر وصفحتي التواصل والسياسات وأزرار واتساب.
+                  </span>
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1 block text-xs font-medium text-gray-600">رابط إنستغرام</span>
+                  <input
+                    value={form.instagramUrl}
+                    onChange={(event) => patch({ instagramUrl: event.target.value })}
+                    className="input-field"
+                    dir="ltr"
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1 block text-xs font-medium text-gray-600">رابط فيسبوك</span>
+                  <input
+                    value={form.facebookUrl}
+                    onChange={(event) => patch({ facebookUrl: event.target.value })}
+                    className="input-field"
+                    dir="ltr"
+                  />
+                </label>
+              </div>
+            </section>
+
+            <section className="card">
+              <h2 className="mb-1 font-bold text-primary-950">الكوبونات</h2>
+              <p className="text-sm text-gray-600">
+                مولّد كوبونات الخصم انتقل إلى قسم مستقل: إنشاء، تعديل، تعطيل، والحد
+                الأدنى للطلب وعدد مرات الاستخدام.
+              </p>
+              <Link
+                href="/admin/coupons/"
+                className="mt-3 inline-flex rounded-brand border border-primary-200 bg-primary-50 px-4 py-2 text-sm font-bold text-primary-800 hover:bg-primary-100"
+              >
+                فتح مولّد الكوبونات ←
+              </Link>
+            </section>
+
+            <div className="flex justify-end">
+              <button type="submit" className="btn-primary px-8">
+                حفظ التغييرات
+              </button>
+            </div>
+          </form>
+        ) : (
+          <p className="text-sm text-gray-500">جارٍ التحميل…</p>
+        )}
       </div>
     </main>
   )

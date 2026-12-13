@@ -1,265 +1,374 @@
-"use client";
-import { hasPermission, getUserPermissions } from "../../lib/auth/auth"
-import { useEffect, useState } from "react"
+﻿"use client"
 
-// Demo order data — would come from DB in production
-const demoOrders = [
-  {
-    id: 1,
-    status: "new" as const,
-    customer_name_ar: "عميلة تجريبية",
-    customer_phone: "01107125799",
-    items: [
-      { name_ar: "باكدغة الحنا الكبيرة", price: 45, quantity: 1 },
-    ],
-    subtotal: 45,
-    discount: 0,
-    shipping: 15,
-    total: 60,
-    created_at: "2026-12-10",
-  },
-  {
-    id: 2,
-    status: "processing" as const,
-    customer_name_ar: "عميلة ثانية",
-    customer_phone: "01112345678",
-    items: [
-      { name_ar: "باكدغة الدلال", price: 45, quantity: 2 },
-      { name_ar: "باكدغة نينو", price: 35, quantity: 1 },
-    ],
-    subtotal: 125,
-    discount: 10,
-    shipping: 20,
-    total: 135,
-    created_at: "2026-12-08",
-  },
-  {
-    id: 3,
-    status: "shipped" as const,
-    customer_name_ar: "عميلة ثالثة",
-    customer_phone: "01198765432",
-    items: [
-      { name_ar: "باكدغة الفخامة", price: 65, quantity: 1 },
-    ],
-    subtotal: 65,
-    discount: 0,
-    shipping: 0, // free shipping
-    total: 65,
-    created_at: "2026-12-05",
-  },
-  {
-    id: 4,
-    status: "delivered" as const,
-    customer_name_ar: "عميلة رابعة",
-    customer_phone: "01155555555",
-    items: [
-      { name_ar: "باكدغة الملكة", price: 85, quantity: 1 },
-    ],
-    subtotal: 85,
-    discount: 5,
-    shipping: 0, // free shipping
-    total: 80,
-    created_at: "2026-11-30",
-  },
-  {
-    id: 5,
-    status: "returned" as const,
-    customer_name_ar: "عميلة خامسة",
-    customer_phone: "01111111111",
-    items: [
-      { name_ar: "باكدغة الحنا الصغيرة", price: 25, quantity: 1 },
-    ],
-    subtotal: 25,
-    discount: 0,
-    shipping: 18,
-    total: 43,
-    created_at: "2026-11-25",
-  },
-]
+import Link from "next/link"
+import { useEffect, useMemo, useState } from "react"
+import {
+  getCurrentUser,
+  hasPermission,
+  listAdmins,
+  type SessionUser,
+} from "@/lib/auth/auth"
+import {
+  CUSTOMERS_UPDATED_EVENT,
+  ORDERS_UPDATED_EVENT,
+  readCustomers,
+  readOrders,
+  type CustomerProfile,
+  type OrderRecord,
+} from "@/lib/checkout/orders"
+import { computeDashboardStats } from "@/lib/admin/stats"
+import {
+  ORDER_STATUS_META,
+  PAYMENT_METHOD_LABELS,
+  orderStatusClass,
+  orderStatusLabel,
+} from "@/lib/admin/order-status"
+import {
+  buildOrderWhatsAppUrl,
+  formatDateAr,
+  formatEGPAr,
+} from "@/lib/admin/order-actions"
 
-// Demo customer data
-const demoCustomers = [
-  {
-    id: 1,
-    name_ar: "عميلة تجريبية",
-    email: "customer@mirad.sa",
-    phone: "01107125799",
-    registered_at: "2026-11-01",
-    order_count: 3,
-    total_spent: 180,
-  },
-  {
-    id: 2,
-    name_ar: "عميلة ثانية",
-    email: "customer2@mirad.sa",
-    phone: "01112345678",
-    registered_at: "2026-11-10",
-    order_count: 1,
-    total_spent: 135,
-  },
-  {
-    id: 3,
-    name_ar: "عميلة ثالثة",
-    email: "customer3@mirad.sa",
-    phone: "01198765432",
-    registered_at: "2026-11-15",
-    order_count: 1,
-    total_spent: 65,
-  },
-]
+function StatCard({
+  label,
+  value,
+  hint,
+  tone,
+}: {
+  label: string
+  value: string
+  hint?: string
+  tone: "green" | "amber" | "blue" | "rose"
+}) {
+  const tones: Record<string, string> = {
+    green: "border-primary-200 bg-primary-50 text-primary-900",
+    amber: "border-amber-200 bg-amber-50 text-amber-900",
+    blue: "border-blue-200 bg-blue-50 text-blue-900",
+    rose: "border-rose-200 bg-rose-50 text-rose-900",
+  }
+  return (
+    <div className={`rounded-brand border p-4 shadow-sm ${tones[tone]}`}>
+      <div className="text-xs font-medium opacity-80">{label}</div>
+      <div className="mt-2 text-2xl font-extrabold leading-tight">{value}</div>
+      {hint ? <div className="mt-1 text-[11px] opacity-75">{hint}</div> : null}
+    </div>
+  )
+}
 
-export default function AdminDashboard() {
-  const [loading, setLoading] = useState(true)
-  const [user, setUser] = useState<any>(null)
+export default function AdminDashboardPage() {
+  const [user, setUser] = useState<SessionUser | null>(null)
+  const [orders, setOrders] = useState<OrderRecord[]>([])
+  const [customers, setCustomers] = useState<CustomerProfile[]>([])
 
-  // Check auth on component mount
   useEffect(() => {
-    const checkAuth = () => {
-      const currentUser = getCurrentUser()
-      setUser(currentUser)
+    const syncAuth = () => setUser(getCurrentUser())
+    setUser(getCurrentUser())
 
-      if (!currentUser) {
-        // No user logged in — could redirect to login
-        // setTimeout(() => {}, 0)
-      }
+    const sync = () => {
+      setOrders(readOrders())
+      setCustomers(readCustomers())
     }
+    sync()
 
-    checkAuth()
+    window.addEventListener(ORDERS_UPDATED_EVENT, sync)
+    window.addEventListener(CUSTOMERS_UPDATED_EVENT, sync)
+    window.addEventListener("storage", sync)
+    window.addEventListener("mirad:auth-updated", syncAuth)
+    return () => {
+      window.removeEventListener(ORDERS_UPDATED_EVENT, sync)
+      window.removeEventListener(CUSTOMERS_UPDATED_EVENT, sync)
+      window.removeEventListener("storage", sync)
+      window.removeEventListener("mirad:auth-updated", syncAuth)
+    }
   }, [])
 
-  // If no user, show login prompt
+  const stats = useMemo(() => computeDashboardStats(orders, customers), [orders, customers])
+  const recentOrders = useMemo(
+    () =>
+      [...orders]
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .slice(0, 6),
+    [orders],
+  )
+  const admins = useMemo(() => listAdmins(), [user])
+  const pendingAdmins = admins.filter((admin) => !admin.password_set_at).length
+
   if (!user) {
-    return (
-      <div className="arabic min-h-screen flex items-center justify-center px-4 pb-12">
-        <p className="text-xl text-gray-600">
-          يرجى تسجيل الدخول للوصول إلى لوحة التحكم
-        </p>
-        <a
-          href="/admin/login"
-          className="mt-4 text-primary-600 hover-underline arabic"
-        >
-          تسجيل الدخول
-        </a>
-      </div>
-    )
+    return null
   }
 
-  // Calculate dashboard stats
-  const stats = {
-    totalSales: demoOrders.reduce((sum, order) => sum + order.total, 0),
-    newOrders: demoOrders.filter((o) => o.status === "new").length,
-    lowStockItems: 12, // placeholder — would calculate from DB
-    bestSelling: "باكدغة الحنا الكبيرة", // placeholder — would calculate from DB
-  }
+  const canViewSales = hasPermission(user, "financial_settings")
+  const canManageAdmins = hasPermission(user, "manage_admins")
 
-  const userPermissions = getUserPermissions(user.role)
+  const quickLinks = [
+    { href: "/admin/orders/", label: "إدارة الطلبات", permission: "view_orders" as const },
+    { href: "/admin/customers/", label: "ملفات العملاء", permission: "view_customers" as const },
+    { href: "/admin/admins/", label: "إدارة المشرفات", permission: "manage_admins" as const },
+    { href: "/admin/settings/", label: "إعدادات المتجر", permission: "financial_settings" as const },
+  ].filter((link) => hasPermission(user, link.permission))
 
   return (
     <main className="arabic">
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        {/* Header */}
-        <header className="mb-8">
-          <div className="flex items-center justify-between arabic">
-            <div>
-              <h1 className="text-2xl font-bold arabic">
-                لوحة التحكم
-              </h1>
-              <p className="text-sm text-gray-500">
-                مرحباً، {user.full_name_ar || user.email}
-              </p>
-            </div>
-
-            {/* User profile / logout */}
-            <div className="flex items-center gap-4">
-              {/* Permission badges for demo */}
-              {userPermissions.includes(view_dashboard) && (
-                <span className="text-xs text-green-600">
-                  لديك صلاحية: {userPermissions.join(", ")}
-                </span>
-              )}
-              <button
-                onClick={logoutUser}
-                className="text-sm text-red-600 hover-underline">
-                تسجيل الخروج
-              </button>
-            </div>
+      <div className="mx-auto max-w-7xl px-4 py-8">
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-primary-950">لوحة التحكم</h1>
+            <p className="mt-1 text-sm text-gray-600">
+              مرحباً، {user.full_name_ar} — ملخص سريع لحالة المتجر اليوم.
+            </p>
+          </div>
+          <div className="rounded-brand border border-primary-200 bg-white px-4 py-2 text-xs text-gray-600">
+            <span className="font-bold text-primary-900">
+              {user.role === "super_admin" ? "مديرة عامة" : "مشرفة"}
+            </span>
+            <span className="mx-2">•</span>
+            <span className="numeric" dir="ltr">{user.email}</span>
           </div>
         </header>
 
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <div className="arabic p-4 border rounded-lg bg-blue-50 hover:bg-blue-100 transition-colors">
-            <div className="text-3xl font-bold text-blue-600">{stats.totalSales} ر.س</div>
-            <div className="text-sm text-gray-500 mt-1 arabic">
-              إجمالي المبيعات
-            </div>
-          </div>
+        {/* المؤشرات الرئيسية */}
+        <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {canViewSales ? (
+            <StatCard
+              label="إجمالي المبيعات"
+              value={formatEGPAr(stats.totalSales)}
+              hint={`${stats.saleOrdersCount} طلب — بدون الملغي والمرتجع`}
+              tone="green"
+            />
+          ) : (
+            <StatCard
+              label="طلبات قيد التنفيذ"
+              value={`${stats.activeOrders} طلب`}
+              hint="قيد التجهيز أو خرج للشحن"
+              tone="blue"
+            />
+          )}
+          <StatCard
+            label="الطلبات الجديدة"
+            value={`${stats.newOrders} طلب`}
+            hint="بانتظار المتابعة والتأكيد"
+            tone="amber"
+          />
+          <StatCard
+            label="منتجات تحتاج انتباهاً"
+            value={`${stats.lowStock.length} منتج`}
+            hint={`${stats.outOfStockCount} نفدت • ${stats.lowStockCount} قاربت على النفاذ`}
+            tone="rose"
+          />
+          <StatCard
+            label="الأكثر مبيعاً"
+            value={stats.bestSellerName ?? "لا يوجد بعد"}
+            hint={
+              stats.bestSellers[0]
+                ? `${stats.bestSellers[0].quantity} قطعة مباعة`
+                : "ستظهر بعد أول طلب"
+            }
+            tone="blue"
+          />
+        </section>
 
-          <div className="arabic p-4 border rounded-lg bg-green-50 hover:bg-green-100 transition-colors">
-            <div className="text-3xl font-bold text-green-600">{stats.newOrders} طلب</div>
-            <div className="text-sm text-gray-500 mt-1 arabic">
-              طلبات جديدة
-            </div>
+        {/* مؤشرات ثانوية */}
+        <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="card">
+            <div className="text-xs text-gray-500">إجمالي الطلبات</div>
+            <div className="mt-1 text-xl font-bold text-primary-950">{stats.ordersCount}</div>
           </div>
-
-          <div className="arabic p-4 border rounded-lg bg-yellow-50 hover:bg-yellow-100 transition-colors">
-            <div className="text-3xl font-bold text-yellow-600">{stats.lowStockItems} منتج</div>
-            <div className="text-sm text-gray-500 mt-1 arabic">
-             Products منخفضة المخزون
-            </div>
+          <div className="card">
+            <div className="text-xs text-gray-500">تم التسليم</div>
+            <div className="mt-1 text-xl font-bold text-green-700">{stats.deliveredOrders}</div>
           </div>
-
-          <div className="arabic p-4 border rounded-lg bg-purple-50 hover:bg-purple-100 transition-colors">
-            <div className="text-3xl font-bold text-purple-600">{stats.bestSelling}</div>
-            <div className="text-sm text-gray-500 mt-1 arabic">
-              الأكثر مبيعاً
+          <div className="card">
+            <div className="text-xs text-gray-500">ملفات العملاء</div>
+            <div className="mt-1 text-xl font-bold text-primary-950">{stats.customersCount}</div>
+          </div>
+          {canViewSales ? (
+            <div className="card">
+              <div className="text-xs text-gray-500">متوسط قيمة الطلب</div>
+              <div className="mt-1 text-xl font-bold text-primary-950">
+                {formatEGPAr(stats.averageOrderValue)}
+              </div>
             </div>
+          ) : (
+            <div className="card">
+              <div className="text-xs text-gray-500">مرتجع / ملغي</div>
+              <div className="mt-1 text-xl font-bold text-gray-700">{stats.cancelledOrders}</div>
+            </div>
+          )}
+        </section>
+
+        {/* روابط سريعة */}
+        <section className="mb-6 flex flex-wrap gap-2">
+          {quickLinks.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className="rounded-brand border border-primary-200 bg-white px-4 py-2 text-sm font-medium text-primary-800 transition-colors hover:bg-primary-50"
+            >
+              {link.label} ←
+            </Link>
+          ))}
+        </section>
+
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.35fr_0.65fr]">
+          {/* آخر الطلبات */}
+          <section className="card overflow-hidden p-0">
+            <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+              <h2 className="font-bold text-primary-950">آخر الطلبات</h2>
+              <Link href="/admin/orders/" className="text-xs font-medium text-primary-700 hover:underline">
+                كل الطلبات ←
+              </Link>
+            </div>
+            {recentOrders.length === 0 ? (
+              <p className="px-4 py-8 text-center text-sm text-gray-500">
+                لا توجد طلبات بعد. ستظهر هنا فور إتمام أي طلب من المتجر.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-gray-50 text-right text-xs text-gray-600">
+                      <th className="px-3 py-2">الطلب</th>
+                      <th className="px-3 py-2">العميلة</th>
+                      <th className="px-3 py-2">التاريخ</th>
+                      <th className="px-3 py-2">الإجمالي</th>
+                      <th className="px-3 py-2">الحالة</th>
+                      <th className="px-3 py-2">تواصل</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentOrders.map((order) => (
+                      <tr key={order.order_number} className="border-b border-gray-50 align-top">
+                        <td className="px-3 py-2">
+                          <span className="numeric font-bold" dir="ltr">{order.order_number}</span>
+                          <div className="text-[11px] text-gray-500">
+                            {PAYMENT_METHOD_LABELS[order.payment_method]}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2">
+                          {order.customer_name_ar}
+                          <div className="numeric text-[11px] text-gray-500" dir="ltr">
+                            {order.customer_phone}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-xs text-gray-600">{formatDateAr(order.created_at)}</td>
+                        <td className="px-3 py-2 font-bold">{formatEGPAr(order.total_amount)}</td>
+                        <td className="px-3 py-2">
+                          <span className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium ${orderStatusClass(order.status)}`}>
+                            {orderStatusLabel(order.status)}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2">
+                          <a
+                            href={buildOrderWhatsAppUrl(order)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs font-medium text-teal-700 hover:underline"
+                          >
+                            واتساب
+                          </a>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* الأكثر مبيعاً + المخزون */}
+          <div className="space-y-6">
+            <section className="card">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="font-bold text-primary-950">الأكثر مبيعاً</h2>
+                <span className="text-[11px] text-gray-500">أعلى 5 أصناف</span>
+              </div>
+              {stats.bestSellers.length === 0 ? (
+                <p className="py-4 text-sm text-gray-500">لا توجد مبيعات بعد.</p>
+              ) : (
+                <ol className="space-y-2">
+                  {stats.bestSellers.map((item, index) => (
+                    <li key={item.name} className="flex items-center justify-between gap-2 text-sm">
+                      <span className="flex items-center gap-2">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100 text-[11px] font-bold text-primary-800">
+                          {index + 1}
+                        </span>
+                        <span className="line-clamp-1 text-gray-700">{item.name}</span>
+                      </span>
+                      <span className="whitespace-nowrap text-xs text-gray-500">
+                        {item.quantity} قطعة
+                        {canViewSales ? ` • ${formatEGPAr(item.revenue)}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+
+            <section className="card">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="font-bold text-primary-950">تنبيه المخزون</h2>
+                <span className="text-[11px] text-gray-500">
+                  {stats.lowStock.length} منتج
+                </span>
+              </div>
+              {stats.lowStock.length === 0 ? (
+                <p className="py-4 text-sm text-gray-500">كل الأصناف ضمن مخزون آمن.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {stats.lowStock.slice(0, 6).map((item) => (
+                    <li key={item.id} className="flex items-center justify-between gap-2 text-sm">
+                      <span className="text-gray-700">{item.name}</span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                          item.isOutOfStock
+                            ? "bg-red-100 text-red-800"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {item.isOutOfStock ? "نفد" : `متبقي ${item.stock}`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            {canManageAdmins ? (
+              <section className="card">
+                <div className="mb-2 flex items-center justify-between">
+                  <h2 className="font-bold text-primary-950">حسابات المشرفات</h2>
+                  <Link href="/admin/admins/" className="text-[11px] font-medium text-primary-700 hover:underline">
+                    إدارة ←
+                  </Link>
+                </div>
+                <p className="text-sm text-gray-600">
+                  {admins.length} حساب — {pendingAdmins} بانتظار أول دخول.
+                </p>
+                <p className="mt-1 text-[11px] leading-6 text-gray-500">
+                  الحساب الأساسي: <span className="numeric" dir="ltr">ayatkamal284@gmail.com</span>
+                </p>
+              </section>
+            ) : null}
           </div>
         </div>
 
-        {/* Quick Action Cards or Orders Table */}
-        <section className="arabic">
-          <h2 className="text-xl font-bold mb-4 arabic">
-            آخر الطلبات
-          </h2>
-          <div className="overflow-x-auto">
-            <table className="w-full arabic border rounded-lg overflow-hidden">
-              <thead>
-                <tr className="border-b bg-gray-100">
-                  <th className="p-3 arabic">رقم الطلب</th>
-                  <th className="p-3 arabic">العميلة</th>
-                  <th className="p-3 arabic">المحافظة</th>
-                  <th className="p-3 arabic">الإجمالي</th>
-                  <th className="p-3 arabic">الحالة</th>
-                  <th className="p-3 arabic">الإجراءات</th>
-                </tr>
-              </thead>
-              <tbody>
-                {demoOrders.map((order) => (
-                  <tr key={order.id} className="border-b hover:bg-gray-50">
-                    <td className="p-3 arabic font-medium">{`ORDER-${order.id}`}</td>
-                    <td className="p-3 arabic">{order.customer_name_ar}</td>
-                    <td className="p-3 arabic">الرياض</td>
-                    <td className="p-3 arabic font-bold">{order.total} ر.س</td>
-                    <td className="p-3 arabic">
-                      <span
-        className={`inline-block px-2 py-1 text-xs rounded ${order.status === "new" ? "bg-yellow-100 text-yellow-800" : order.status === "processing" ? "bg-blue-100 text-blue-800" : order.status === "shipped" ? "bg-purple-100 text-purple-800" : order.status === "delivered" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-800`}`
-      }}>
-        {order.status}
-      </span>
-                    </td>
-                    <td className="p-3 arabic">
-                      <button
-        className="text-sm text-primary-600 hover-underline"
-        aria-label="View order details"
-      >
-        تفاصيل
-      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {/* حالة الطلبات */}
+        <section className="mt-6 card">
+          <h2 className="mb-3 font-bold text-primary-950">توزيع الطلبات حسب الحالة</h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            {(["pending", "processing", "shipped", "delivered", "cancelled"] as const).map((status) => {
+              const count = orders.filter((order) => order.status === status).length
+              const meta = ORDER_STATUS_META[status]
+              return (
+                <div key={status} className="rounded-brand border border-gray-100 bg-gray-50 p-3">
+                  <div className="flex items-center gap-2 text-xs text-gray-600">
+                    <span className={`h-2.5 w-2.5 rounded-full ${meta.dotClass}`} />
+                    {meta.label}
+                  </div>
+                  <div className="mt-1 text-xl font-bold text-primary-950">{count}</div>
+                </div>
+              )
+            })}
           </div>
         </section>
       </div>

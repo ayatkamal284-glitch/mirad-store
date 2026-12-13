@@ -1,340 +1,320 @@
 -- ============================================================
--- Database Schema for Mirad Static Store
+-- Mirad Store — Neon Postgres schema
 -- Brand isolation: brand_id ('mirad' | 'dreyyoo')
 -- ============================================================
+-- ملاحظات:
+-- * الملف قابل لإعادة التشغيل: CREATE ... IF NOT EXISTS + ALTER ... IF NOT EXISTS.
+-- * الأعلام المنطقية (is_available ...) محفوظة كـ SMALLINT (0/1) بنفس عقد
+--   الطبقة القديمة، مع CHECK، وتُطبَّع إلى boolean في طبقة الـ API.
+-- * الأسعار DOUBLE PRECISION لتصل إلى JavaScript كأرقام مباشرة.
+-- * التواريخ TIMESTAMPTZ وتُعاد بصيغة ISO.
+-- * الملف الأصلي لـ Cloudflare D1 محفوظ في db/schema.sqlite.sql.
+-- ============================================================
+
+BEGIN;
 
 -- Table: brands
--- Stores brand information with isolation support
--- ============================================================
-CREATE TABLE brands (
-  id INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
-  name_ar VARCHAR(100) NOT NULL,
-  name_en VARCHAR(100),
-  logo_url VARCHAR(255),
+CREATE TABLE IF NOT EXISTS brands (
+  id SERIAL PRIMARY KEY,
+  name_ar TEXT NOT NULL,
+  name_en TEXT,
+  logo_url TEXT,
   description_ar TEXT,
   description_en TEXT,
-  is_active BOOLEAN DEFAULT true,
-  sort_order INTEGER DEFAULT 0,
-  brand_id VARCHAR(50) DEFAULT 'mirad', -- Isolation: 'mirad' or 'dreyyoo'
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  is_active SMALLINT NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_brands_brand_id ON brands (brand_id);
+
+-- Table: users (admins + customers)
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  full_name_ar TEXT NOT NULL,
+  full_name_en TEXT,
+  email TEXT NOT NULL,
+  -- لا تُخزَّن كلمات مرور نصية. عند أول دخول تُثبَّت تجزئة PBKDF2-SHA256 هنا.
+  password_hash TEXT,
+  password_salt TEXT,
+  password_iterations INTEGER,
+  password_set_at TIMESTAMPTZ,
+  phone TEXT,
+  role TEXT NOT NULL DEFAULT 'customer'
+    CHECK (role IN ('customer', 'guest', 'admin', 'moderator', 'super_admin')),
+  is_email_verified SMALLINT NOT NULL DEFAULT 0 CHECK (is_email_verified IN (0, 1)),
+  last_login_at TIMESTAMPTZ,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (brand_id, email)
 );
 
--- Insert default brand: مِيرَاد
-INSERT INTO brands (name_ar, name_en, logo_url, description_ar, brand_id, sort_order)
-VALUES ('مِيرَاد', 'Mirad', NULL, 'متجر مِيرَاد للمنتجات والحنا', 'mirad', 1);
-
--- Table: users
--- Store customer and account users with brand isolation
--- ============================================================
-CREATE TABLE users (
-  id INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
-  full_name_ar VARCHAR(150) NOT NULL,
-  full_name_en VARCHAR(150),
-  email VARCHAR(255) UNIQUE NOT NULL,
-  password_hash VARCHAR(255) NOT NULL,
-  phone VARCHAR(50),
-  role ENUM('customer', 'guest', 'admin', 'moderator') DEFAULT 'customer',
-  is_email_verified BOOLEAN DEFAULT false,
-  last_login_at TIMESTAMP,
-  brand_id VARCHAR(50) DEFAULT 'mirad', -- Isolation: 'mirad' or 'dreyyoo'
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+-- Table: admin_sessions (server-side sessions for the dashboard)
+-- يُخزَّن تجزئة SHA-256 للتوكن فقط، وليس التوكن نفسه.
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('super_admin', 'moderator', 'admin')),
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Table: site_content
--- Global site content editable via control panel (banners, policies, etc.)
--- ============================================================
-CREATE TABLE site_content (
-  id INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
-  key_name VARCHAR(100) NOT NULL UNIQUE,
+CREATE TABLE IF NOT EXISTS site_content (
+  id SERIAL PRIMARY KEY,
+  key_name TEXT NOT NULL,
   value_ar TEXT NOT NULL,
   value_en TEXT,
-  locale ENUM('ar', 'en') DEFAULT 'ar',
-  brand_id VARCHAR(50) DEFAULT 'mirad',
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
--- Default site content for مِيرَاد
-INSERT INTO site_content (key_name, value_ar, value_en, locale, brand_id)
-VALUES (
-  'brand_name',
-  'مِيرَاد',
-  'Mirad',
-  'ar',
-  'mirad'
-);
-
-INSERT INTO site_content (key_name, value_ar, value_en, locale, brand_id)
-VALUES (
-  'welcome_message',
-  'مرحباً بكم في متجر مِيرَاد',
-  'Welcome to Mirad Store',
-  'ar',
-  'mirad'
-);
-
-INSERT INTO site_content (key_name, value_ar, value_en, locale, brand_id)
-VALUES (
-  'shipping_policy',
-  'سياسة الشحن: يتم الشحن خلال 2-5 أيام عمل',
-  'Shipping policy: shipped within 2-5 business days',
-  'ar',
-  'mirad'
-);
-
-INSERT INTO site_content (key_name, value_ar, value_en, locale, brand_id)
-VALUES (
-  'return_policy',
-  'سياسة الإرجاع: يمكن إرجاع المنتج خلال 7 أيام',
-  'Return policy: product can be returned within 7 days',
-  'ar',
-  'mirad'
+  locale TEXT NOT NULL DEFAULT 'ar' CHECK (locale IN ('ar', 'en')),
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (brand_id, key_name)
 );
 
 -- Table: banners
--- Section banners for home page (1-10 images per banner, with carousel duration)
--- ============================================================
-CREATE TABLE banners (
-  id INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
-  title_ar VARCHAR(200) NOT NULL,
-  title_en VARCHAR(200),
+-- كل صف = صورة واحدة داخل بانر قسم. الصور من 1 إلى 10 لكل slot،
+-- وcarousel_duration بالمللي ثانية، وauto_play يفعّل/يوقف التقليب.
+CREATE TABLE IF NOT EXISTS banners (
+  id SERIAL PRIMARY KEY,
+  title_ar TEXT NOT NULL,
+  title_en TEXT,
   description_ar TEXT,
   description_en TEXT,
-  image_url VARCHAR(255) NOT NULL,
-  link_url VARCHAR(255),
-  is_active BOOLEAN DEFAULT true,
-  sort_order INTEGER DEFAULT 0,
-  carousel_duration INTEGER DEFAULT 5000, -- Duration in milliseconds
-  brand_id VARCHAR(50) DEFAULT 'mirad',
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  image_url TEXT NOT NULL,
+  link_url TEXT,
+  is_active SMALLINT NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  carousel_duration INTEGER NOT NULL DEFAULT 5000,
+  slot TEXT NOT NULL DEFAULT 'home',
+  subtitle_ar TEXT,
+  alt_ar TEXT,
+  auto_play SMALLINT NOT NULL DEFAULT 1 CHECK (auto_play IN (0, 1)),
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Table: catalog_items
--- Products and packages (packets) for the store
--- Products: individual items
--- Packages: bundled offerings
--- ============================================================
-CREATE TABLE catalog_items (
-  id INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
-  brand_id VARCHAR(50) DEFAULT 'mirad', -- Isolation: 'mirad' or 'dreyyoo'
-  name_ar VARCHAR(200) NOT NULL,
-  name_en VARCHAR(200),
+-- type = 'product' (منتج فردي) أو 'package' (باكدجة)
+CREATE TABLE IF NOT EXISTS catalog_items (
+  id SERIAL PRIMARY KEY,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  name_ar TEXT NOT NULL,
+  name_en TEXT,
   description_ar TEXT,
   description_en TEXT,
-  type ENUM('product', 'package') DEFAULT 'product', -- 'product' or 'package'
-  weight DECIMAL(10, 2), -- Weight in kg or grams
-  price DECIMAL(12, 2) NOT NULL,
-  compare_at_price DECIMAL(12, 2), -- Original price (for discounts)
-  sku VARCHAR(100) UNIQUE,
-  stock_quantity INTEGER DEFAULT 0,
-  is_available BOOLEAN DEFAULT true,
-  is_featured BOOLEAN DEFAULT false,
-  -- Image handling: URL stored; actual images uploaded to R2 later
-  image_url VARCHAR(255),
-  -- Package-specific fields
-  package_items_json JSONB, -- JSON list of included item IDs and quantities
-  -- Metadata
-  metadata_json JSONB, -- Additional key-value attributes
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  type TEXT NOT NULL DEFAULT 'product' CHECK (type IN ('product', 'package')),
+  weight DOUBLE PRECISION,
+  price DOUBLE PRECISION NOT NULL,
+  compare_at_price DOUBLE PRECISION,
+  sku TEXT,
+  stock_quantity INTEGER NOT NULL DEFAULT 0,
+  is_available SMALLINT NOT NULL DEFAULT 1 CHECK (is_available IN (0, 1)),
+  is_featured SMALLINT NOT NULL DEFAULT 0 CHECK (is_featured IN (0, 1)),
+  image_url TEXT,
+  package_items_json TEXT,
+  metadata_json TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_deleted SMALLINT NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (brand_id, sku)
 );
 
--- Default Mirad products (will be populated from seed-mirad.sql)
--- Example structure — seeds will insert actual data
-
 -- Table: stock_notifications
--- "Notify me when available" feature
--- ============================================================
-CREATE TABLE stock_notifications (
-  id INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+CREATE TABLE IF NOT EXISTS stock_notifications (
+  id SERIAL PRIMARY KEY,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
   user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-  catalog_item_id INTEGER REFERENCES catalog_items(id) ON DELETE CASCADE,
-  email VARCHAR(255) NOT NULL,
-  is_notified BOOLEAN DEFAULT false,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE(user_id, catalog_item_id)
+  catalog_item_id INTEGER NOT NULL REFERENCES catalog_items(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  is_notified SMALLINT NOT NULL DEFAULT 0 CHECK (is_notified IN (0, 1)),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (brand_id, catalog_item_id, email)
 );
 
 -- Table: reviews
--- Customer reviews and ratings for products/packages
--- ============================================================
-CREATE TABLE reviews (
-  id INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
-  catalog_item_id INTEGER REFERENCES catalog_items(id) ON DELETE CASCADE,
+CREATE TABLE IF NOT EXISTS reviews (
+  id SERIAL PRIMARY KEY,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  catalog_item_id INTEGER NOT NULL REFERENCES catalog_items(id) ON DELETE CASCADE,
   user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  rating INTEGER CHECK (rating >= 1 AND rating <= 5),
-  title_ar VARCHAR(200),
-  title_en VARCHAR(200),
+  author_name TEXT,
+  rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  title_ar TEXT,
+  title_en TEXT,
   comment_ar TEXT NOT NULL,
   comment_en TEXT,
-  is_approved BOOLEAN DEFAULT false, -- Moderator approval required
-  is_featured BOOLEAN DEFAULT false, -- Show on home page
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  is_approved SMALLINT NOT NULL DEFAULT 0 CHECK (is_approved IN (0, 1)),
+  is_featured SMALLINT NOT NULL DEFAULT 0 CHECK (is_featured IN (0, 1)),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  source TEXT NOT NULL DEFAULT 'submission' CHECK (source IN ('seed', 'submission')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Table: coupons
--- Discount coupons for orders
--- ============================================================
-CREATE TABLE coupons (
-  id INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
-  code VARCHAR(50) UNIQUE NOT NULL,
-  name_ar VARCHAR(200) NOT NULL,
-  name_en VARCHAR(200),
-  type ENUM('percentage', 'fixed') NOT NULL,
-  value DECIMAL(12, 2) NOT NULL, -- Discount value or percentage
-  min_order_amount DECIMAL(12, 2), -- Minimum order to apply
-  max_uses INTEGER, -- Maximum total uses (null = unlimited)
-  uses_count INTEGER DEFAULT 0,
-  is_active BOOLEAN DEFAULT true,
-  expires_at TIMESTAMP,
-  brand_id VARCHAR(50) DEFAULT 'mirad',
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+CREATE TABLE IF NOT EXISTS coupons (
+  id SERIAL PRIMARY KEY,
+  code TEXT NOT NULL,
+  name_ar TEXT NOT NULL,
+  name_en TEXT,
+  type TEXT NOT NULL CHECK (type IN ('percentage', 'fixed')),
+  value DOUBLE PRECISION NOT NULL,
+  min_order_amount DOUBLE PRECISION,
+  max_uses INTEGER,
+  uses_count INTEGER NOT NULL DEFAULT 0,
+  is_active SMALLINT NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  expires_at TIMESTAMPTZ,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (brand_id, code)
 );
-
--- Default Mirad coupon
-INSERT INTO coupons (code, name_ar, name_en, type, value, brand_id)
-VALUES ('WELCOME10', 'كوبون ترحيبي', 'Welcome Coupon', 'percentage', 10, 'mirad');
 
 -- Table: shipping_rates
--- Shipping prices by province/program
--- ============================================================
-CREATE TABLE shipping_rates (
-  id INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
-  province VARCHAR(100) NOT NULL, -- Province/region name (in Arabic)
-  price DECIMAL(12, 2) NOT NULL, -- Shipping price
-  is_free_above_amount DECIMAL(12, 2), -- Free shipping above this amount
-  is_free BOOLEAN DEFAULT false, -- Free shipping for this province
-  brand_id VARCHAR(50) DEFAULT 'mirad',
-  is_active BOOLEAN DEFAULT true,
-  sort_order INTEGER DEFAULT 0,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+CREATE TABLE IF NOT EXISTS shipping_rates (
+  id SERIAL PRIMARY KEY,
+  province TEXT NOT NULL,
+  price DOUBLE PRECISION NOT NULL,
+  is_free_above_amount DOUBLE PRECISION,
+  is_free SMALLINT NOT NULL DEFAULT 0 CHECK (is_free IN (0, 1)),
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  is_active SMALLINT NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (brand_id, province)
 );
-
--- Default Mirad shipping rates (example provinces)
-INSERT INTO shipping_rates (province, price, is_free, is_free_above_amount, brand_id)
-VALUES ('الرياض', 15.00, false, NULL, 'mirad');
-
-INSERT INTO shipping_rates (province, price, is_free, is_free_above_amount, brand_id)
-values ('جدة', 20.00, false, NULL, 'mirad');
-
-INSERT INTO shipping_rates (province, price, is_free, is_free_above_amount, brand_id)
-values ('المدينة المنورة', 18.00, false, NULL, 'mirad');
-
-INSERT INTO shipping_rates (province, price, is_free, is_free_above_amount, brand_id)
-values ('الدمام', 22.00, false, NULL, 'mirad');
 
 -- Table: orders
--- Customer orders with full order details
--- ============================================================
-CREATE TABLE orders (
-  id INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+CREATE TABLE IF NOT EXISTS orders (
+  id SERIAL PRIMARY KEY,
+  order_number TEXT,
   user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  brand_id VARCHAR(50) DEFAULT 'mirad', -- Isolation: 'mirad' or 'dreyyoo'
-
-  -- Order status
-  status ENUM('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled') DEFAULT 'pending',
-
-  -- Payment
-  payment_method ENUM('cash_on_delivery', 'wallet', 'mada', 'paypal') DEFAULT 'cash_on_delivery',
-  payment_status ENUM('pending', 'paid', 'failed', 'refunded') DEFAULT 'pending',
-
-  -- Totals
-  subtotal DECIMAL(12, 2) DEFAULT 0,
-  discount_amount DECIMAL(12, 2) DEFAULT 0,
-  shipping_amount DECIMAL(12, 2) DEFAULT 0,
-  total_amount DECIMAL(12, 2) DEFAULT 0,
-
-  -- Shipping address
-  province VARCHAR(100), -- Province for shipping
-  city VARCHAR(100),
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled')),
+  payment_method TEXT NOT NULL DEFAULT 'cash_on_delivery'
+    CHECK (payment_method IN ('cash_on_delivery', 'wallet', 'mada', 'paypal')),
+  payment_status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (payment_status IN ('pending', 'paid', 'failed', 'refunded')),
+  subtotal DOUBLE PRECISION NOT NULL DEFAULT 0,
+  discount_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+  shipping_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+  total_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+  province TEXT,
+  city TEXT,
   address_detail TEXT,
-  postal_code VARCHAR(20),
-
-  -- Contact
-  customer_name_ar VARCHAR(200) NOT NULL,
-  customer_name_en VARCHAR(200),
-  customer_phone VARCHAR(50),
-
-  -- Notes
+  postal_code TEXT,
+  customer_name_ar TEXT NOT NULL,
+  customer_name_en TEXT,
+  customer_phone TEXT,
+  customer_email TEXT,
   notes_ar TEXT,
   notes_en TEXT,
+  coupon_code TEXT,
+  payment_reference TEXT,
+  receipt_url TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  completed_at TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_order_number ON orders (brand_id, order_number);
 
-  -- Metadata
-  coupon_code VARCHAR(50), -- Reference to applied coupon
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  completed_at TIMESTAMP
+-- Table: order_items
+CREATE TABLE IF NOT EXISTS order_items (
+  id SERIAL PRIMARY KEY,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  catalog_item_id INTEGER REFERENCES catalog_items(id) ON DELETE SET NULL,
+  item_type TEXT NOT NULL DEFAULT 'product' CHECK (item_type IN ('product', 'package')),
+  name_ar TEXT NOT NULL,
+  variant_id TEXT,
+  variant_label TEXT,
+  sku TEXT,
+  unit_price DOUBLE PRECISION NOT NULL DEFAULT 0,
+  quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
+  line_total DOUBLE PRECISION NOT NULL DEFAULT 0,
+  free_shipping SMALLINT NOT NULL DEFAULT 0 CHECK (free_shipping IN (0, 1)),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Index for brand-based queries
-CREATE INDEX idx_brands_brand_id ON brands(brand_id);
-CREATE INDEX idx_users_brand_id ON users(brand_id);
-CREATE INDEX idx_catalog_items_brand_id ON catalog_items(brand_id);
-CREATE INDEX idx_banners_brand_id ON banners(brand_id);
-CREATE INDEX idx_shipping_rates_brand_id ON shipping_rates(brand_id);
-CREATE INDEX idx_coupons_brand_id ON coupons(brand_id);
-CREATE INDEX idx_orders_brand_id ON orders(brand_id);
-CREATE INDEX idx_orders_status ON orders(status);
-CREATE INDEX idx_reviews_catalog_item_id ON reviews(catalog_item_id);
+-- Table: customers (ملفات العميلات الموحّدة)
+CREATE TABLE IF NOT EXISTS customers (
+  id SERIAL PRIMARY KEY,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  phone TEXT NOT NULL,
+  name TEXT NOT NULL,
+  email TEXT,
+  province TEXT,
+  city TEXT,
+  address_detail TEXT,
+  orders_count INTEGER NOT NULL DEFAULT 0,
+  total_spent DOUBLE PRECISION NOT NULL DEFAULT 0,
+  first_order_at TIMESTAMPTZ,
+  last_order_at TIMESTAMPTZ,
+  order_numbers JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (brand_id, phone)
+);
+
+-- Table: page_content (نصوص الصفحات القابلة للتحرير من Live Editor)
+CREATE TABLE IF NOT EXISTS page_content (
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  page_key TEXT NOT NULL,
+  field_key TEXT NOT NULL,
+  value_ar TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (brand_id, page_key, field_key)
+);
+
+-- Table: store_settings (إعدادات المتجر كوثائق JSONB)
+CREATE TABLE IF NOT EXISTS store_settings (
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  key_name TEXT NOT NULL,
+  value_json JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (brand_id, key_name)
+);
 
 -- ============================================================
--- View: active_catalog — View of active items for current brand
+-- Indexes
 -- ============================================================
-CREATE VIEW active_catalog AS
-SELECT * FROM catalog_items
-WHERE is_available = true AND brand_id = CURRENT_SETTING('app.current_brand', default 'mirad');
+CREATE INDEX IF NOT EXISTS idx_users_brand_id ON users(brand_id);
+CREATE INDEX IF NOT EXISTS idx_admin_sessions_user_id ON admin_sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_admin_sessions_expires_at ON admin_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS idx_site_content_brand_id ON site_content(brand_id);
+CREATE INDEX IF NOT EXISTS idx_banners_brand_id ON banners(brand_id);
+CREATE INDEX IF NOT EXISTS idx_banners_brand_slot ON banners(brand_id, slot, sort_order);
+CREATE INDEX IF NOT EXISTS idx_catalog_items_brand_id ON catalog_items(brand_id);
+CREATE INDEX IF NOT EXISTS idx_catalog_items_brand_type ON catalog_items(brand_id, type);
+CREATE INDEX IF NOT EXISTS idx_stock_notifications_brand_id ON stock_notifications(brand_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_brand_id ON reviews(brand_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_item ON reviews(brand_id, catalog_item_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_status ON reviews(brand_id, status);
+CREATE INDEX IF NOT EXISTS idx_coupons_brand_id ON coupons(brand_id);
+CREATE INDEX IF NOT EXISTS idx_shipping_rates_brand_id ON shipping_rates(brand_id);
+CREATE INDEX IF NOT EXISTS idx_orders_brand_id ON orders(brand_id);
+CREATE INDEX IF NOT EXISTS idx_orders_brand_status ON orders(brand_id, status);
+CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id);
+CREATE INDEX IF NOT EXISTS idx_order_items_brand_id ON order_items(brand_id);
+CREATE INDEX IF NOT EXISTS idx_customers_brand_id ON customers(brand_id);
 
 -- ============================================================
--- Trigger: update brands.updated_at
+-- Idempotent upgrades for databases created by an earlier schema
 -- ============================================================
-CREATE OR REPLACE FUNCTION update_updated_at_column()
-RETURNS TRIGGER AS $$
-BEGIN
-  NEW.updated_at = CURRENT_TIMESTAMP;
-  RETURN NEW;
-END;
-$$ language 'plpgsql';
+ALTER TABLE banners ADD COLUMN IF NOT EXISTS slot TEXT NOT NULL DEFAULT 'home';
+ALTER TABLE banners ADD COLUMN IF NOT EXISTS subtitle_ar TEXT;
+ALTER TABLE banners ADD COLUMN IF NOT EXISTS alt_ar TEXT;
+ALTER TABLE banners ADD COLUMN IF NOT EXISTS auto_play SMALLINT NOT NULL DEFAULT 1;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS order_number TEXT;
+ALTER TABLE catalog_items ADD COLUMN IF NOT EXISTS is_deleted SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS author_name TEXT;
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'pending';
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'submission';
 
-CREATE TRIGGER update_brands_updated_at
-  BEFORE UPDATE ON brands
-  FOR EACH ROW
-  EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_users_updated_at
-  BEFORE UPDATE ON users
-  FOR EACH ROW
-  EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_catalog_items_updated_at
-  BEFORE UPDATE ON catalog_items
-  FOR EACH ROW
-  EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_site_content_updated_at
-  BEFORE UPDATE ON site_content
-  FOR EACH ROW
-  EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_banners_updated_at
-  BEFORE UPDATE ON banners
-  FOR EACH ROW
-  EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_coupons_updated_at
-  BEFORE UPDATE ON coupons
-  FOR EACH ROW
-  EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_shipping_rates_updated_at
-  BEFORE UPDATE ON shipping_rates
-  FOR EACH ROW
-  EXECUTE FUNCTION update_updated_at_column();
-
-CREATE TRIGGER update_orders_updated_at
-  BEFORE UPDATE ON orders
-  FOR EACH ROW
-  EXECUTE FUNCTION update_updated_at_column();
+COMMIT;

@@ -1,128 +1,87 @@
-/**
- * Package Card Component
- * Displays a package with free shipping badge and contents highlight
- * RTL compatible
- */
+import Link from "next/link"
+import type { MiradItem } from "@/lib/catalog/mirad"
+import { formatEGP, getDefaultVariant, getItemStock } from "@/lib/catalog/mirad"
+import { getItemHref } from "@/lib/catalog/store"
 
-interface PackageCardProps {
-  id: number
-  name_ar: string
-  name_en: string | null
-  price: number
-  compare_at_price: number | null
-  image_url: string | null
-  is_available: boolean
-  stock_quantity: number
-  weight: number | null
-  metadata_json: string | null
-  onDetailClick?: (id: number) => void
-  onNotifyClick?: (id: number) => void
-}
+export function PackageCard({ item }: { item: MiradItem }) {
+  const variant = getDefaultVariant(item)
+  const stock = getItemStock(item)
+  const available = item.availability === "available" && stock > 0
+  const hidden = item.availability === "hidden"
+  const href = getItemHref(item)
 
-export const PackageCard: React.FC<PackageCardProps> = ({
-  id,
-  name_ar,
-  name_en,
-  price,
-  compare_at_price,
-  image_url,
-  is_available,
-  stock_quantity,
-  weight,
-  metadata_json,
-  onDetailClick,
-  onNotifyClick,
-}) => {
-  const isPackage = true
-  const hasFreeShipping = metadata_json
-    ? JSON.parse(metadata_json).includes('شحن مجاني')
-    : false
-
-  const handleDetail = () => {
-    onDetailClick?.(id)
-  }
-
-  const handleNotify = () => {
-    onNotifyClick?.(id)
-  }
+  if (hidden) return null
 
   return (
-    <div className="arabic border rounded-lg overflow-hidden hover:shadow-lg transition-shadow duration-300">
-      {/* Image */}
-      {image_url && (
+    <article className="group flex h-full flex-col overflow-hidden rounded-brand border border-accent-200 bg-white shadow-sm transition-shadow duration-300 hover:shadow-lg">
+      <Link href={href} className="relative block overflow-hidden bg-primary-50">
         <img
-          src={image_url}
-          alt={name_ar}
-          className="w-full h-48 object-cover"
+          src={item.image_url}
+          alt={`${item.name} — مِيرَاد`}
+          className="h-56 w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
-      )}
-
-      {/* Content */}
-      <div className="p-4">
-        <h3 className="font-bold text-lg mb-2 line-clamp-2">
-          {name_ar}
-        </h3>
-
-        {/* Price */}
-        <div className="mt-2 flex items-baseline gap-1">
-          <span className="text-2xl font-bold text-gray-900">
-            {price} ر.س
-          </span>
-          {compare_at_price && compare_at_price > price && (
-            <span className="text-sm line-through text-gray-500">
-              {compare_at_price} ر.س
-            </span>
-          )}
-        </div>
-
-        {/* Free shipping badge */}
-        {hasFreeShipping && (
-          <div className="mt-2 px-3 py-1 bg-green-100 text-green-800 text-xs rounded inline-block">
+        <span className="absolute right-3 top-3 rounded-full bg-primary-950/90 px-3 py-1 text-[11px] font-bold text-accent-300">
+          باكدج مِيرَاد
+        </span>
+        {item.free_shipping && (
+          <span className="absolute left-3 top-3 rounded-full bg-accent-500 px-3 py-1 text-[11px] font-bold text-primary-950">
             شحن مجاني
-          </div>
+          </span>
         )}
+      </Link>
 
-        {/* Availability badge */}
-        <div className="mt-2 flex items-center gap-2">
-          {is_available && stock_quantity > 0 ? (
-            <span className="text-green-700">
-              {stock_quantity > 0 ? 'متوفر' : ''}
-              {weight !== null && `{weight} kg`}
-            </span>
-          ) : (
-            <span className="text-red-700">
-              {stock_quantity <= 0 ? 'نفذت الكمية' : 'مخفي'}
-            </span>
+      <div className="flex flex-1 flex-col p-5">
+        <h3 className="text-xl font-bold text-primary-950">
+          <Link href={href} className="hover:text-primary-600">
+            {item.name}
+          </Link>
+        </h3>
+        <p className="mt-1 text-sm leading-6 text-gray-600">{item.tagline}</p>
+
+        <div className="mt-3 flex flex-wrap items-baseline gap-2">
+          <span className="text-2xl font-bold text-primary-800">{formatEGP(variant.price)}</span>
+          {!item.free_shipping && (
+            <span className="text-xs text-gray-500">+ الشحن</span>
           )}
         </div>
 
-        {/* Actions */}
-        <div className="mt-3 flex gap-2">
-          {is_available && (
-            <button
-              onClick={handleDetail}
-              className="flex-1 bg-primary-600 text-white px-3 py-1 rounded text-sm hover:bg-primary-500 transition-colors"
-              aria-label="View details"
-            >
-              تفاصيل
-            </button>
+        <ul className="mt-3 space-y-1 text-xs text-gray-600">
+          {item.package_contents.slice(0, 4).map((content) => (
+            <li key={content} className="flex items-start gap-1">
+              <span className="text-accent-600" aria-hidden="true">✓</span>
+              <span>{content}</span>
+            </li>
+          ))}
+          {item.package_contents.length > 4 && (
+            <li className="text-primary-600">+ {item.package_contents.length - 4} عناصر أخرى</li>
           )}
-          {is_available && stock_quantity <= 3 && (
-            <button
-              onClick={handleNotify}
-              className="bg-yellow-100 text-yellow-800 px-3 py-1 rounded text-sm hover:bg-yellow-200 transition-colors"
-              aria-label="Notify when available"
-            >
-              أعلمني عند التوفر
-            </button>
+        </ul>
+
+        <div className="mt-3">
+          {available ? (
+            <span className="rounded-full bg-primary-100 px-3 py-1 text-xs font-bold text-primary-800">متوفر</span>
+          ) : (
+            <span className="rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-700">نفذت الكمية</span>
           )}
-          {!is_available && (
-            <span className="text-sm text-gray-500">
-              {stock_quantity <= 0 ? 'نفذت الكمية' : 'مخفي مؤقتاً'}
-            </span>
+        </div>
+
+        <div className="mt-4 flex gap-2 pt-1">
+          <Link
+            href={href}
+            className="flex-1 rounded-brand bg-primary-900 px-3 py-2 text-center text-sm font-bold text-white transition-colors hover:bg-primary-700"
+          >
+            تفاصيل الباكدج
+          </Link>
+          {!available && (
+            <Link
+              href={`${href}#notify`}
+              className="rounded-brand border border-accent-500 px-3 py-2 text-center text-sm font-bold text-accent-700 transition-colors hover:bg-accent-50"
+            >
+              أعلمني
+            </Link>
           )}
         </div>
       </div>
-    </div>
+    </article>
   )
 }

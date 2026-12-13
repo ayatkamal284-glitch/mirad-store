@@ -1,0 +1,74 @@
+/**
+ * /api/orders
+ * POST عام: حفظ طلب جديد من صفحة الدفع (مع ملف العميلة) في Neon.
+ * GET إداري: كل الطلبات مع بنودها للوحة التحكم.
+ */
+import { authorize } from "@/lib/auth/server"
+import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
+import { dbQuery, isDatabaseConfigured } from "@/lib/db/neon"
+import { enforceRateLimit } from "@/lib/cache/rate-limit"
+import { saveOrderRow, upsertCustomerRow } from "@/lib/db/order-writes"
+import { rowToOrderRecord, type OrderItemRow, type OrderRow } from "@/lib/db/mappers"
+import type { CustomerProfile, OrderRecord } from "@/lib/checkout/orders"
+
+export const runtime = "nodejs"
+export const dynamic = "force-dynamic"
+
+type Body = { order?: OrderRecord; customer?: CustomerProfile; brand_id?: string }
+
+export async function POST(request: Request) {
+  if (!isDatabaseConfigured()) {
+    return jsonError("قاعدة البيانات غير مربوطة على هذا النشر بعد.", 503)
+  }
+  const limited = await enforceRateLimit(request, "orders", 10, 600)
+  if (limited) return limited
+
+  const body = await readJsonBody<Body>(request)
+  const order = body?.order
+  if (!order || typeof order.order_number !== "string" || !Array.isArray(order.items)) {
+    return jsonError("بيانات الطلب غير مكتملة.")
+  }
+  if (order.brand_id && order.brand_id !== "mirad") return jsonError("علامة تجارية غير معروفة.", 403)
+  if (order.items.length === 0) return jsonError("لا يمكن حفظ طلب بدون بنود.")
+  if (!order.customer_phone?.trim()) return jsonError("رقم هاتف العميلة مطلوب.")
+  const expectedTotal =
+    Number(order.subtotal) - Number(order.discount_amount) + Number(order.shipping_amount)
+  if (
+    !Number.isFinite(expectedTotal) ||
+    Math.abs(expectedTotal - Number(order.total_amount)) > 1
+  ) {
+    return jsonError("إجمالي الطلب غير متسق مع المجموع والخصم والشحن.")
+  }
+
+  try {
+    const orderId = await saveOrderRow(order)
+    if (body?.customer) await upsertCustomerRow(body.customer)
+    return Response.json({ ok: true, order_id: orderId, order_number: order.order_number })
+  } catch (error) {
+    return apiError(error)
+  }
+}
+
+export async function GET(request: Request) {
+  const { response } = await authorize("view_orders", request)
+  if (response) return response
+  try {
+    const orders = await dbQuery<OrderRow>(
+      `SELECT * FROM orders WHERE brand_id = 'mirad' ORDER BY created_at DESC LIMIT 500`,
+    )
+    const items = await dbQuery<OrderItemRow>(
+      `SELECT * FROM order_items WHERE brand_id = 'mirad' ORDER BY id ASC`,
+    )
+    const grouped = new Map<number, OrderItemRow[]>()
+    for (const item of items) {
+      const list = grouped.get(item.order_id) ?? []
+      list.push(item)
+      grouped.set(item.order_id, list)
+    }
+    return Response.json({
+      orders: orders.map((order) => rowToOrderRecord(order, grouped.get(order.id) ?? [])),
+    })
+  } catch (error) {
+    return apiError(error)
+  }
+}

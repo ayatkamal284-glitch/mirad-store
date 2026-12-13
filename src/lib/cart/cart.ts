@@ -1,223 +1,277 @@
+"use client"
+
 /**
- * Shopping Cart Logic — Mirad Static Store
- * Cart state management with localStorage persistence
- * Supports products and packages with weight/size selection
- * RTL compatible (inherits from layout)
+ * سلة مِيرَاد — مصدر الحقيقة الوحيد لحالة السلة في الواجهة الثابتة.
+ * تُحفظ في localStorage وتُطلق حدث `mirad:cart-updated` ليحدّث الهيدر العدّاد.
  */
 
-import type { CatalogItem } from "../db/types";
+import { useEffect, useState } from "react"
+import type { MiradItem, MiradVariant } from "@/lib/catalog/mirad"
 
-// Cart item type
+export const CART_STORAGE_KEY = "mirad_cart"
+export const CART_UPDATED_EVENT = "mirad:cart-updated"
+export const MAX_LINE_QUANTITY = 99
+
+export type CartItemType = "product" | "package"
+
 export type CartItem = {
+  /** مفتاح السطر داخل السلة: النوع + المعرّف + المتغيّر */
+  key: string
   id: number
-  type: 'product' | 'package'
-  name_ar: string
-  name_en: string | null
-  price: number        // base price
-  compare_at_price: number | null  // original price (before discount)
-  image_url: string | null
+  type: CartItemType
+  name: string
+  variantId: string
+  variantLabel: string
+  sku: string
+  unitPrice: number
+  compareAtPrice: number | null
+  imageUrl: string
   quantity: number
-  weight: number | null  // selected weight (kg) — affects price
-  metadata_json: string | null
-  // Package-specific
-  free_shipping: boolean
+  freeShipping: boolean
 }
 
-// Cart state type
 export type CartState = {
   items: CartItem[]
-  totalBeforeDiscount: number
-  discountAmount: number
-  totalAfterDiscount: number
-  itemCount: number
 }
 
-// Initial empty cart
-const INITIAL_CART: CartState = {
-  items: [],
-  totalBeforeDiscount: 0,
-  discountAmount: 0,
-  totalAfterDiscount: 0,
-  itemCount: 0,
+export const EMPTY_CART: CartState = { items: [] }
+
+export function cartLineKey(type: CartItemType, id: number, variantId: string): string {
+  return `${type}:${id}:${variantId}`
 }
 
-// Cart storage key
-const CART_STORAGE_KEY = 'mirad_cart'
+export function createCartItem(
+  item: MiradItem,
+  variant: MiradVariant,
+  quantity = 1,
+): CartItem {
+  return {
+    key: cartLineKey(item.type, item.id, variant.id),
+    id: item.id,
+    type: item.type,
+    name: item.name,
+    variantId: variant.id,
+    variantLabel: variant.label,
+    sku: variant.sku,
+    unitPrice: variant.price,
+    compareAtPrice: variant.compare_at_price,
+    imageUrl: item.image_url,
+    quantity: clampQuantity(quantity),
+    freeShipping: item.free_shipping,
+  }
+}
 
-// ============================================================
-// Get cart from localStorage (for static export compatibility)
- // ============================================================
+function clampQuantity(value: number): number {
+  if (!Number.isFinite(value)) return 1
+  return Math.min(MAX_LINE_QUANTITY, Math.max(1, Math.floor(value)))
+}
 
-function loadCartFromStorage(): CartState {
-  if (typeof window === 'undefined') return INITIAL_CART
+function normalizeItem(raw: unknown): CartItem | null {
+  if (!raw || typeof raw !== "object") return null
+  const source = raw as Record<string, unknown>
 
-  try {
-    const stored = localStorage.getItem(CART_STORAGE_KEY)
-    if (stored) {
-      return JSON.parse(stored)
+  const id = Number(source.id)
+  if (!Number.isFinite(id)) return null
+
+  const type: CartItemType = source.type === "package" ? "package" : "product"
+
+  let meta: Record<string, unknown> = {}
+  if (typeof source.metadata_json === "string") {
+    try {
+      const parsed = JSON.parse(source.metadata_json)
+      if (parsed && typeof parsed === "object") meta = parsed as Record<string, unknown>
+    } catch {
+      meta = {}
     }
-  } catch (e) {
-    console.warn('Failed to load cart from localStorage', e)
   }
-  return INITIAL_CART
-}
 
-// Save cart to localStorage
-function saveCartToStorage(cart: CartState): void {
-  if (typeof window === 'undefined') return
-  try {
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart))
-  } catch (e) {
-    console.warn('Failed to save cart to localStorage', e)
-  }
-}
+  const variantId =
+    typeof source.variantId === "string"
+      ? source.variantId
+      : typeof meta.variantId === "string"
+        ? meta.variantId
+        : String(id)
 
-// ============================================================
-// Cart Actions
-// ============================================================
+  const name =
+    typeof source.name === "string"
+      ? source.name
+      : typeof source.name_ar === "string"
+        ? source.name_ar
+        : "منتج مِيرَاد"
 
-export const cart = (initialState: CartState = INITIAL_CART) => {
-  let state = { ...loadCartFromStorage(), ...initialState }
-  saveCartToStorage(state)
+  const variantLabel =
+    typeof source.variantLabel === "string"
+      ? source.variantLabel
+      : typeof meta.variantLabel === "string"
+        ? meta.variantLabel
+        : "الخيار الافتراضي"
+
+  const sku =
+    typeof source.sku === "string"
+      ? source.sku
+      : typeof meta.sku === "string"
+        ? meta.sku
+        : ""
+
+  const unitPrice = Number(source.unitPrice ?? source.price ?? 0)
+  const compareAtRaw = Number(source.compareAtPrice ?? source.compare_at_price ?? 0)
+  const quantity = Number(source.quantity ?? 1)
 
   return {
-    // Get current state
-    getState: (): CartState => ({ ...state }),
-
-    // Add item to cart
-    addItem: (item: Omit<CartItem, 'quantity'> & { quantity?: number }): void => {
-      const existingIndex = state.items.findIndex(
-        (i) => i.id === item.id && i.type === item.type
-      )
-
-      const newItem: CartItem = {
-        ...item,
-        quantity: item.quantity ?? 1,
-      }
-
-      if (existingIndex >= 0) {
-        // Update existing item quantity
-        state = {
-          ...state,
-          items: state.items.map((i, index) =>
-            index === existingIndex
-              ? { ...i, quantity: i.quantity + newItem.quantity }
-              : i
-          ),
-        }
-      } else {
-        // Add new item
-        state = {
-          ...state,
-          items: [...state.items, newItem],
-        }
-      }
-      saveCartToStorage(state)
-    },
-
-    // Remove item from cart
-    removeItem: (itemId: number, itemType: 'product' | 'package'): void => {
-      state = {
-        ...state,
-        items: state.items.filter(
-          (i) => !(i.id === itemId && i.type === itemType)
-        ),
-      }
-      saveCartToStorage(state)
-    },
-
-    // Update item quantity
-    updateQuantity: (itemId: number, itemType: 'product' | 'package', newQuantity: number): void => {
-      if (newQuantity <= 0) {
-        removeItem(itemId, itemType)
-        return
-      }
-
-      state = {
-        ...state,
-        items: state.items.map((i) =>
-          i.id === itemId && i.type === itemType
-            ? { ...i, quantity: newQuantity }
-            : i
-        ),
-      }
-      saveCartToStorage(state)
-    },
-
-    // Select weight for a product (updates price)
-    selectWeight: (itemId: number, itemType: 'product' | 'package', weight: number | null): void => {
-      state = {
-        ...state,
-        items: state.items.map((i) =>
-          i.id === itemId && i.type === itemType
-            ? { ...i, weight }
-            : i
-        ),
-      }
-      saveCartToStorage(state)
-    },
-
-    // Calculate cart totals
-    calculateTotals = (): void => {
-      let totalBefore = 0
-      let totalAfter = 0
-      let discount = 0
-
-      for (const item of state.items) {
-        // Get base price (adjusted for weight if product)
-        let basePrice = item.price
-
-        // Apply weight-based pricing if needed (could be extended)
-        // For now, base price is used
-
-        const itemTotal = basePrice * item.quantity
-        totalBefore += itemTotal
-      }
-
-      // Apply coupon discount if present (will be set externally)
-      discount = state.discountAmount
-      totalAfter = totalBefore - discount
-
-      state = {
-        ...state,
-        totalBeforeDiscount: totalBefore,
-        discountAmount: discount,
-        totalAfterDiscount: totalAfter,
-        itemCount: state.items.reduce((sum, i) => sum + i.quantity, 0),
-      }
-      saveCartToStorage(state)
-    },
-
-    // Apply coupon discount
-    applyDiscount: (discount: number): void => {
-      state = {
-        ...state,
-        discountAmount: discount,
-      }
-      saveCartToStorage(state)
-      // Recalculate totals
-      cart.calculateTotals()
-    },
-
-    // Clear cart
-    clearCart: (): void => {
-      state = INITIAL_CART
-      saveCartToStorage(state)
-    },
+    key:
+      typeof source.key === "string"
+        ? source.key
+        : cartLineKey(type, id, variantId),
+    id,
+    type,
+    name,
+    variantId,
+    variantLabel,
+    sku,
+    unitPrice: Number.isFinite(unitPrice) ? unitPrice : 0,
+    compareAtPrice: Number.isFinite(compareAtRaw) && compareAtRaw > 0 ? compareAtRaw : null,
+    imageUrl:
+      typeof source.imageUrl === "string"
+        ? source.imageUrl
+        : typeof source.image_url === "string"
+          ? source.image_url
+          : "/images/mirad/logo-mirad.jpg",
+    quantity: clampQuantity(quantity),
+    freeShipping: source.freeShipping === true || source.free_shipping === true,
   }
 }
 
-// ============================================================
-// Cart Hook (for React components)
-// ============================================================
+export function readCart(): CartState {
+  if (typeof window === "undefined") return EMPTY_CART
+  try {
+    const raw = window.localStorage.getItem(CART_STORAGE_KEY)
+    if (!raw) return EMPTY_CART
+    const parsed = JSON.parse(raw)
+    const items: unknown[] = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray(parsed?.items)
+        ? parsed.items
+        : []
+    const normalized = items
+      .map(normalizeItem)
+      .filter((item): item is CartItem => item !== null)
+    return { items: dedupe(normalized) }
+  } catch {
+    return EMPTY_CART
+  }
+}
 
-export type UseCartReturn = ReturnType<typeof cart>
+function dedupe(items: CartItem[]): CartItem[] {
+  const map = new Map<string, CartItem>()
+  for (const item of items) {
+    const existing = map.get(item.key)
+    if (existing) {
+      existing.quantity = clampQuantity(existing.quantity + item.quantity)
+    } else {
+      map.set(item.key, { ...item })
+    }
+  }
+  return Array.from(map.values())
+}
+
+export function writeCart(state: CartState): void {
+  if (typeof window === "undefined") return
+  try {
+    window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify({ items: state.items }))
+    window.dispatchEvent(new Event(CART_UPDATED_EVENT))
+  } catch {
+    // التخزين المحلي قد يكون معطلاً — نتجاهل بهدوء
+  }
+}
+
+export function addToCart(item: CartItem, quantity = 1): CartState {
+  const current = readCart()
+  const index = current.items.findIndex((line) => line.key === item.key)
+  const nextItems = [...current.items]
+
+  if (index >= 0) {
+    nextItems[index] = {
+      ...nextItems[index],
+      quantity: clampQuantity(nextItems[index].quantity + quantity),
+    }
+  } else {
+    nextItems.push({ ...item, quantity: clampQuantity(quantity) })
+  }
+
+  const next = { items: nextItems }
+  writeCart(next)
+  return next
+}
+
+export function updateCartQuantity(key: string, quantity: number): CartState {
+  const current = readCart()
+  const nextItems =
+    quantity <= 0
+      ? current.items.filter((line) => line.key !== key)
+      : current.items.map((line) =>
+          line.key === key ? { ...line, quantity: clampQuantity(quantity) } : line,
+        )
+  const next = { items: nextItems }
+  writeCart(next)
+  return next
+}
+
+export function removeFromCart(key: string): CartState {
+  const next = { items: readCart().items.filter((line) => line.key !== key) }
+  writeCart(next)
+  return next
+}
+
+export function clearCart(): void {
+  writeCart(EMPTY_CART)
+}
+
+export function getCartCount(state?: CartState): number {
+  const cartState = state ?? readCart()
+  return cartState.items.reduce((sum, line) => sum + line.quantity, 0)
+}
+
+export function getCartSubtotal(state?: CartState): number {
+  const cartState = state ?? readCart()
+  return cartState.items.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0)
+}
+
+export function hasFreeShippingItem(state?: CartState): boolean {
+  const cartState = state ?? readCart()
+  return cartState.items.some((line) => line.freeShipping)
+}
+
+export function getCartSavings(state?: CartState): number {
+  const cartState = state ?? readCart()
+  return cartState.items.reduce((sum, line) => {
+    if (!line.compareAtPrice || line.compareAtPrice <= line.unitPrice) return sum
+    return sum + (line.compareAtPrice - line.unitPrice) * line.quantity
+  }, 0)
+}
 
 /**
- * Use cart hook — provides cart state and actions to React components
- * Usage: const cart = useCart()
+ * Hook يزامن حالة السلة مع localStorage وأحداث التحديث.
+ * يجب استخدامه داخل مكوّن عميل فقط.
  */
-export const useCart = (initialState?: CartState): UseCartReturn => {
-  const cartInstance = cart(initialState)
-  return cartInstance.getState()
+export function useCart(): { cart: CartState; ready: boolean } {
+  const [cart, setCart] = useState<CartState>(EMPTY_CART)
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    const sync = () => setCart(readCart())
+    sync()
+    setReady(true)
+
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === CART_STORAGE_KEY) sync()
+    }
+    window.addEventListener("storage", onStorage)
+    window.addEventListener(CART_UPDATED_EVENT, sync)
+    return () => {
+      window.removeEventListener("storage", onStorage)
+      window.removeEventListener(CART_UPDATED_EVENT, sync)
+    }
+  }, [])
+
+  return { cart, ready }
 }

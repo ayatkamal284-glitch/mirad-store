@@ -1,288 +1,602 @@
-import { hasPermission } from "../../../lib/auth/auth"
-import { useEffect, useState } from "react"
+"use client"
 
-// Demo order data with full details
-const demoOrders = [
-  {
-    id: 1,
-    status: "new" as const,
-    customer_name_ar: "عميلة تجريبية",
-    customer_name_en: "Trial Customer",
-    customer_phone: "01107125799",
-    customer_email: "customer@mirad.sa",
-    province: "الرياض",
-    city: "الرياض",
-    address_detail: "شارع الملك فهد، الدور الثاني",
-    postal_code: "11564",
-    items: [
-      { name_ar: "باكدغة الحنا الكبيرة", name_en: "Large Henna Packet", price: 45, quantity: 1, weight: 0.25 },
-      { name_ar: "باكدغة الدلال", name_en: "Dalal Packet", price: 45, quantity: 1, weight: 0.15 },
-    ],
-    subtotal: 90,
-    discount: 10,
-    shipping: 15,
-    total: 105,
-    currency: "ج",
-    created_at: "2026-12-10T14:30:00Z",
-    notes_ar: "طلبية هدية",
-  },
-  {
-    id: 2,
-    status: "processing" as const,
-    customer_name_ar: "عميلة ثانية",
-    customer_name_en: "Second Customer",
-    customer_phone: "01112345678",
-    customer_email: "customer2@mirad.sa",
-    province: "جدة",
-    city: "جدة",
-    address_detail: "حيfertigt، شارع التحلية",
-    postal_code: "22233",
-    items: [
-      { name_ar: "باكدغة النينو", name_en: "Nino Packet", price: 35, quantity: 2, weight: 0.1 },
-    ],
-    subtotal: 70,
-    discount: 0,
-    shipping: 20,
-    total: 90,
-    currency: "ج",
-    created_at: "2026-12-08T09:15:00Z",
-    notes_ar: "",
-  },
-  {
-    id: 3,
-    status: "shipped" as const,
-    customer_name_ar: "عميلة ثالثة",
-    customer_phone: "01198765432",
-    customer_email: "customer3@mirad.sa",
-    province: "مكة المكرمة",
-    city: "مكة المكرمة",
-    address_detail: "الnear the Grand Mosque",
-    postal_code: "24512",
-    items: [
-      { name_ar: "باكدغة الفخامة", name_en: "Fakhama Packet", price: 65, quantity: 1, weight: 0.25, free_shipping: true },
-    ],
-    subtotal: 65,
-    discount: 0,
-    shipping: 0, // free shipping
-    total: 65,
-    currency: "ج",
-    created_at: "2026-12-05T16:45:00Z",
-    notes_ar: "طلبية سريعة",
-  },
-  {
-    id: 4,
-    status: "delivered" as const,
-    customer_name_ar: "عميلة رابعة",
-    customer_name_en: "Fourth Customer",
-    customer_phone: "01155555555",
-    customer_email: "customer4@mirad.sa",
-    province: "مكة المكرمة",
-    city: "مكة المكرمة",
-    address_detail: "الnear the Kaaba",
-    postal_code: "24512",
-    items: [
-      { name_ar: "باكدغة الملكة", name_en: "Al-Malika Packet", price: 85, quantity: 1, weight: 0.35, free_shipping: true },
-    ],
-    subtotal: 85,
-    discount: 5,
-    shipping: 0, // free shipping
-    total: 80,
-    currency: "ج",
-    created_at: "2026-11-30T11:20:00Z",
-    notes_ar: "",
-  },
-  {
-    id: 5,
-    status: "returned" as const,
-    customer_name_ar: "عميلة خامسة",
-    customer_phone: "01111111111",
-    customer_email: "customer5@mirad.sa",
-    province: "الدمام",
-    city: "الدمام",
-    address_detail: "القرين، شارع الخليج",
-    postal_code: "32212",
-    items: [
-      { name_ar: "باكدغة الحنا الصغيرة", name_en: "Small Henna Packet", price: 25, quantity: 1, weight: 0.15 },
-    ],
-    subtotal: 25,
-    discount: 0,
-    shipping: 18,
-    total: 43,
-    currency: "ج",
-    created_at: "2026-11-25T10:00:00Z",
-    notes_ar: "تم الإرجاع، المنتج غير مطابق للوصف",
-  },
-]
+import { useEffect, useMemo, useState } from "react"
+import Link from "next/link"
+import {
+  getCurrentUser,
+  hasPermission,
+  type SessionUser,
+} from "@/lib/auth/auth"
+import {
+  ORDERS_UPDATED_EVENT,
+  readOrders,
+  updateOrderPaymentStatus,
+  updateOrderStatus,
+  type OrderRecord,
+  type OrderStatus,
+} from "@/lib/checkout/orders"
+import {
+  ORDER_STATUS_FLOW,
+  ORDER_STATUS_META,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_STATUS_CLASSES,
+  PAYMENT_STATUS_LABELS,
+  orderStatusClass,
+  orderStatusLabel,
+} from "@/lib/admin/order-status"
+import {
+  buildOrderWhatsAppUrl,
+  formatDateAr,
+  formatDateTimeAr,
+  formatEGPAr,
+} from "@/lib/admin/order-actions"
+import { printOrderInvoice, printShippingLabel } from "@/lib/admin/print"
 
-// Status labels and colors
-const statusLabels: Record<string, { label: string; color: string }> = {
-  new: { label: "جديد", color: "yellow-800" },
-  processing: { label: "قيد التجهيز", color: "blue-800" },
-  shipped: { label: "خرج للشحن", color: "purple-800" },
-  delivered: { label: "تم التسليم", color: "green-800" },
-  returned: { label: "مرتجع/ملغي", color: "gray-800" },
-}
+type Filter = "all" | OrderStatus
 
 export default function AdminOrdersPage() {
-  const [loading, setLoading] = useState(true)
-  const [user, setUser] = useState<any>(null)
+  const [user, setUser] = useState<SessionUser | null>(null)
+  const [orders, setOrders] = useState<OrderRecord[]>([])
+  const [filter, setFilter] = useState<Filter>("all")
+  const [search, setSearch] = useState("")
+  const [expanded, setExpanded] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
 
-  // Check auth
   useEffect(() => {
-    const currentUser = getCurrentUser()
-    setUser(currentUser)
+    const syncAuth = () => setUser(getCurrentUser())
+    setUser(getCurrentUser())
 
-    if (!currentUser) {
-      // No user — will be handled by AuthGuard in parent
+    const sync = () => setOrders(readOrders())
+    sync()
+
+    window.addEventListener(ORDERS_UPDATED_EVENT, sync)
+    window.addEventListener("storage", sync)
+    window.addEventListener("mirad:auth-updated", syncAuth)
+    return () => {
+      window.removeEventListener(ORDERS_UPDATED_EVENT, sync)
+      window.removeEventListener("storage", sync)
+      window.removeEventListener("mirad:auth-updated", syncAuth)
     }
   }, [])
 
-  if (!user) {
-    return (
-      <div className="arabic min-h-screen flex items-center justify-center px-4 pb-12">
-        <p className="text-xl text-gray-600">
-          يرجى تسجيل الدخول للوصول إلى صفحة الطلبات
-        </p>
-        <a href="/admin/login" className="mt-4 text-primary-600 hover-underline arabic">
-          تسجيل الدخول
-        </a>
-      </div>
-    )
+  const canUpdate = Boolean(user && hasPermission(user, "update_order_status"))
+  const canConfirmPayment = Boolean(user && hasPermission(user, "financial_settings"))
+
+  const counts = useMemo(() => {
+    const map: Record<Filter, number> = {
+      all: orders.length,
+      pending: 0,
+      confirmed: 0,
+      processing: 0,
+      shipped: 0,
+      delivered: 0,
+      cancelled: 0,
+    }
+    for (const order of orders) {
+      map[order.status] += 1
+    }
+    return map
+  }, [orders])
+
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    return [...orders]
+      .filter((order) => (filter === "all" ? true : order.status === filter))
+      .filter((order) => {
+        if (!term) return true
+        return [
+          order.order_number,
+          order.customer_name_ar,
+          order.customer_phone,
+          order.customer_email,
+          order.province,
+          order.city,
+        ]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(term))
+      })
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+  }, [orders, filter, search])
+
+  const filteredTotal = filtered
+    .filter((order) => order.status !== "cancelled")
+    .reduce((sum, order) => sum + order.total_amount, 0)
+
+  const handleStatusChange = (order: OrderRecord, status: OrderStatus) => {
+    const updated = updateOrderStatus(order.order_number, status)
+    if (updated) {
+      setMessage(`تم تحديث الطلب ${order.order_number} إلى «${orderStatusLabel(status)}».`)
+      setOrders(readOrders())
+    } else {
+      setMessage("تعذّر تحديث حالة الطلب.")
+    }
   }
 
-  // Check Moderator permission — Moderator can view orders but not necessarily modify
-  const canManageOrders = hasPermission(user, update_order_status)
+  const handlePaymentChange = (order: OrderRecord) => {
+    const next = order.payment_status === "paid" ? "pending" : "paid"
+    const updated = updateOrderPaymentStatus(order.order_number, next)
+    if (updated) {
+      setMessage(
+        `تم تحديث حالة الدفع للطلب ${order.order_number} إلى «${PAYMENT_STATUS_LABELS[next]}».`,
+      )
+      setOrders(readOrders())
+    }
+  }
+
+  const handlePrint = (kind: "invoice" | "label", order: OrderRecord) => {
+    const success =
+      kind === "invoice" ? printOrderInvoice(order) : printShippingLabel(order)
+    if (!success) {
+      setMessage("تعذّر فتح نافذة الطباعة. يرجى السماح بالنوافذ المنبثقة ثم المحاولة.")
+    }
+  }
+
+  if (!user) return null
 
   return (
     <main className="arabic">
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        <header className="mb-6 arabic">
-          <h1 className="text-2xl font-bold arabic">
-            إدارة الطلبات
-          </h1>
-          {user.role === "moderator" && (
-            <p className="text-sm text-gray-500 mt-1">
-              يمكنك مشاهدة وتحديث حالة الطلبات. لا يمكنك الوصول للإعدادات المالية.
+      <div className="mx-auto max-w-7xl px-4 py-8">
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-primary-950">إدارة الطلبات</h1>
+            <p className="mt-1 text-sm text-gray-600">
+              تتبّعي مراحل الطلب، تواصلي مع العميلة، واطبعي الفاتورة أو بوليصة الشحن.
             </p>
-          )}
-          {user.role === "super_admin" && (
-            <p className="text-sm text-gray-500 mt-1">
-              لديك صلاحيات كاملة تشمل إدارة الطلبات والإعدادات المالية.
-            </p>
-          )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="rounded-brand border border-primary-200 bg-white px-3 py-2 text-gray-600">
+              المعروض: <strong className="text-primary-900">{filtered.length}</strong> طلب
+            </span>
+            <span className="rounded-brand border border-primary-200 bg-white px-3 py-2 text-gray-600">
+              القيمة: <strong className="text-primary-900">{formatEGPAr(filteredTotal)}</strong>
+            </span>
+          </div>
         </header>
 
-        <div className="overflow-x-auto">
-          <table className="w-full arabic border rounded-lg overflow-hidden">
-            <thead>
-              <tr className="border-b bg-gray-100">
-                <th className="p-3 arabic">رقم الطلب</th>
-                <th className="p-3 arabic">العميلة</th>
-                <th className="p-3 arabic">المحافظة</th>
-                <th className="p-3 arabic">الإجمالي</th>
-                <th className="p-3 arabic">الحالة</th>
-                <th className="p-3 arabic">الإجراءات</th>
-              </tr>
-            </thead>
-              <tbody>
-                {demoOrders.map((order) => (
-                  <tr key={order.id} className="border-b hover:bg-gray-50">
-                    <td className="p-3 arabic font-medium">
-                      {`ORDER-${order.id}`}
-                    </td>
-                    <td className="p-3 arabic">
-                      {order.customer_name_ar}
-                      {order.customer_email && (
-                        <div className="text-xs text-gray-500 mt-1">
-                          {order.customer_email}
-                        </div>
-                      )}
-                    </td>
-                    <td className="p-3 arabic">{order.province}</td>
-                    <td className="p-3 arabic font-bold">
-                      {order.total} {order.currency}
-                    </td>
-                    <td className="p-3 arabic">
-                      <span
-        className={`inline-block px-2 py-1 text-xs rounded ${statusLabels[order.status]?.color || "gray-800`}>
-        {statusLabels[order.status]?.label}
-      </span>
-                    </td>
-                    <td className="p-3 arabic">
-                      {/* Status badge + update form for Super Admin */}
-                      {canManageOrders && (
-                        <>
-                          <select
-                className="border rounded py-1 px-2 text-arabic"
-                onChange={(e) => {
-                  const newStatus = e.target.value as keyof typeof statusLabels
-                  // In real app, would call API to update order status
-                  console.log(`Order ${order.id} status updated to:`, newStatus)
-                }}>
-                {Object.keys(statusLabels).map((status) => (
-                  <option key={status} value={status}>
-                    {statusLabels[status].label}
-                  </option>
-                ))}
-              </select>
-                          <button
-                className="ml-2 text-sm text-green-600 hover-underline"
-                onClick={() => console.log(`Mark order ${order.id} as delivered`)}
-              >
-               marked delivered
-              </button>
-                          {/* WhatsApp button for all users */}
-                          <a
-                href={`https://wa.me/966501234567?text=مرحباً، أنا مهتمة بطلب ORDER-${order.id}. هل يمكن تأكيد التفاصيل؟`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ml-2 text-sm text-teal-600 hover-underline">
-                واتساب
-              </button>
-                        </>
-                      )}{/* End canManageOrders */}
-                      {/* WhatsApp button for all users */}
-                      {!canManageOrders && (
-                        <a
-                          href={`https://wa.me/966501234567?text=مرحباً، أنا مهتمة بطلب ORDER-${order.id}. هل يمكن تأكيد التفاصيل؟`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-sm text-teal-600 hover-underline">
-                          واتساب
-                        </a>
-                      )}
-
-                      {/* Print invoice/shipping label for Super Admin */}
-                      {canManageOrders && (
-                        <div className="mt-1 flex gap-2">
-                          <button
-                className="text-sm text-blue-600 hover-underline"
-                onClick={() => window.print()}
-              >
-                طباعة الفاتورة
-              </button>
-                          <button
-                className="text-sm text-blue-600 hover-underline"
-                onClick={() => alert("Printing shipping label...")}
-              >
-                بوليصة الشحن
-              </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {user.role === "moderator" ? (
+          <div className="mb-5 rounded-brand border border-blue-200 bg-blue-50 px-4 py-3 text-xs leading-6 text-blue-900">
+            صلاحياتك: متابعة الطلبات، تحديث حالاتها، التواصل مع العميلات، وطباعة
+            الفاتورة/البوليصة. الإعدادات المالية والتعديلات الجذرية وإدارة المشرفات
+            متاحة للمديرة العامة فقط.
           </div>
-        </div>
+        ) : null}
 
-        {/* Pagination and notes */}
-        <div className="mt-6 text-sm text-gray-500 arabic">
-          إجمالي الطلبات: {demoOrders.length} طلب
-          {/* In real app: pagination controls here */}
-        </div>
+        {message ? (
+          <div className="mb-5 flex items-start justify-between gap-3 rounded-brand border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-900">
+            <span>{message}</span>
+            <button
+              type="button"
+              onClick={() => setMessage(null)}
+              className="text-xs font-medium text-primary-700 hover:underline"
+            >
+              إخفاء
+            </button>
+          </div>
+        ) : null}
+
+        {/* الفلاتر */}
+        <section className="card mb-5">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setFilter("all")}
+              className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                filter === "all"
+                  ? "border-primary-700 bg-primary-700 text-white"
+                  : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              الكل ({counts.all})
+            </button>
+            {ORDER_STATUS_FLOW.map((status) => (
+              <button
+                key={status}
+                type="button"
+                onClick={() => setFilter(status)}
+                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  filter === status
+                    ? "border-primary-700 bg-primary-700 text-white"
+                    : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                }`}
+              >
+                {ORDER_STATUS_META[status].label} ({counts[status]})
+              </button>
+            ))}
+            {counts.confirmed > 0 ? (
+              <button
+                type="button"
+                onClick={() => setFilter("confirmed")}
+                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  filter === "confirmed"
+                    ? "border-primary-700 bg-primary-700 text-white"
+                    : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                }`}
+              >
+                {ORDER_STATUS_META.confirmed.label} ({counts.confirmed})
+              </button>
+            ) : null}
+          </div>
+
+          <div className="mt-3">
+            <label htmlFor="order-search" className="mb-1 block text-xs font-medium text-gray-600">
+              بحث برقم الطلب أو اسم العميلة أو الهاتف أو المحافظة
+            </label>
+            <input
+              id="order-search"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="input-field"
+              placeholder="مثال: MRD-261213 أو 01012345678 أو القاهرة"
+            />
+          </div>
+        </section>
+
+        {/* الجدول */}
+        <section className="overflow-hidden rounded-brand border border-primary-200 bg-white shadow-sm">
+          {filtered.length === 0 ? (
+            <div className="px-4 py-14 text-center">
+              <p className="text-lg font-bold text-primary-900">لا توجد طلبات مطابقة</p>
+              <p className="mt-2 text-sm text-gray-500">
+                {orders.length === 0
+                  ? "ستظهر الطلبات هنا فور إتمام أول طلب من صفحة الدفع."
+                  : "جرّبي تغيير الفلتر أو كلمة البحث."}
+              </p>
+              {orders.length === 0 ? (
+                <Link href="/" className="btn-primary mt-4">
+                  فتح المتجر
+                </Link>
+              ) : null}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-primary-100 bg-primary-50/60 text-right text-xs text-primary-900">
+                    <th className="px-3 py-3">رقم الطلب</th>
+                    <th className="px-3 py-3">العميلة</th>
+                    <th className="px-3 py-3">المحافظة</th>
+                    <th className="px-3 py-3">الإجمالي</th>
+                    <th className="px-3 py-3">الدفع</th>
+                    <th className="px-3 py-3">الحالة</th>
+                    <th className="px-3 py-3">إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((order) => {
+                    const isOpen = expanded === order.order_number
+                    return (
+                      <FragmentRow
+                        key={order.order_number}
+                        order={order}
+                        isOpen={isOpen}
+                        canUpdate={canUpdate}
+                        canConfirmPayment={canConfirmPayment}
+                        onToggle={() =>
+                          setExpanded(isOpen ? null : order.order_number)
+                        }
+                        onStatusChange={(status) => handleStatusChange(order, status)}
+                        onPaymentChange={() => handlePaymentChange(order)}
+                        onPrint={handlePrint}
+                      />
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <p className="mt-4 text-xs leading-6 text-gray-500">
+          تحديث الحالة يُحفظ فوراً في لوحة التحكم المحلية، ويُرسل نسخة اختيارية إلى
+          الـ API عند توفره. زر واتساب يفتح محادثة مع رقم العميلة برسالة جاهزة
+          تتضمن الأصناف والعنوان والإجمالي.
+        </p>
       </div>
     </main>
+  )
+}
+
+function FragmentRow({
+  order,
+  isOpen,
+  canUpdate,
+  canConfirmPayment,
+  onToggle,
+  onStatusChange,
+  onPaymentChange,
+  onPrint,
+}: {
+  order: OrderRecord
+  isOpen: boolean
+  canUpdate: boolean
+  canConfirmPayment: boolean
+  onToggle: () => void
+  onStatusChange: (status: OrderStatus) => void
+  onPaymentChange: () => void
+  onPrint: (kind: "invoice" | "label", order: OrderRecord) => void
+}) {
+  const address = [order.province, order.city, order.address_detail]
+    .filter(Boolean)
+    .join(" — ")
+  const itemsCount = order.items.reduce((sum, item) => sum + item.quantity, 0)
+
+  return (
+    <>
+      <tr className="border-b border-gray-100 align-top hover:bg-gray-50/60">
+        <td className="px-3 py-3">
+          <button
+            type="button"
+            onClick={onToggle}
+            className="numeric text-right font-bold text-primary-900 hover:underline"
+            dir="ltr"
+          >
+            {order.order_number}
+          </button>
+          <div className="mt-1 text-[11px] text-gray-500">{formatDateAr(order.created_at)}</div>
+        </td>
+        <td className="px-3 py-3">
+          <div className="font-medium text-gray-900">{order.customer_name_ar}</div>
+          <a
+            href={`tel:${order.customer_phone}`}
+            className="numeric text-[11px] text-gray-500 hover:text-primary-700"
+            dir="ltr"
+          >
+            {order.customer_phone || "—"}
+          </a>
+        </td>
+        <td className="px-3 py-3">
+          {order.province || "—"}
+          <div className="text-[11px] text-gray-500">{order.city || ""}</div>
+        </td>
+        <td className="px-3 py-3">
+          <div className="font-bold text-primary-950">{formatEGPAr(order.total_amount)}</div>
+          <div className="text-[11px] text-gray-500">
+            {order.shipping_amount === 0 ? "شحن مجاني" : `شحن ${formatEGPAr(order.shipping_amount)}`}
+          </div>
+        </td>
+        <td className="px-3 py-3">
+          <div className="text-xs text-gray-700">{PAYMENT_METHOD_LABELS[order.payment_method]}</div>
+          <span
+            className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[11px] ${PAYMENT_STATUS_CLASSES[order.payment_status]}`}
+          >
+            {PAYMENT_STATUS_LABELS[order.payment_status]}
+          </span>
+          {order.receipt_data_url ? (
+            <div className="mt-1 text-[11px] font-medium text-primary-700">إيصال مرفق</div>
+          ) : null}
+        </td>
+        <td className="px-3 py-3">
+          {canUpdate ? (
+            <select
+              value={order.status}
+              onChange={(event) => onStatusChange(event.target.value as OrderStatus)}
+              className="rounded-brand border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-800"
+              aria-label={`حالة الطلب ${order.order_number}`}
+            >
+              {ORDER_STATUS_FLOW.map((status) => (
+                <option key={status} value={status}>
+                  {ORDER_STATUS_META[status].label}
+                </option>
+              ))}
+              {order.status === "confirmed" ? (
+                <option value="confirmed">{ORDER_STATUS_META.confirmed.label}</option>
+              ) : null}
+            </select>
+          ) : (
+            <span className={`inline-block rounded-full border px-2 py-1 text-[11px] ${orderStatusClass(order.status)}`}>
+              {orderStatusLabel(order.status)}
+            </span>
+          )}
+        </td>
+        <td className="px-3 py-3">
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={onToggle}
+              className="rounded-brand border border-gray-200 px-2 py-1 text-[11px] font-medium text-gray-700 hover:bg-gray-100"
+            >
+              {isOpen ? "إخفاء" : "تفاصيل"}
+            </button>
+            <a
+              href={buildOrderWhatsAppUrl(order)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-brand border border-teal-200 bg-teal-50 px-2 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-100"
+            >
+              واتساب
+            </a>
+            <button
+              type="button"
+              onClick={() => onPrint("invoice", order)}
+              className="rounded-brand border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-medium text-blue-800 hover:bg-blue-100"
+            >
+              فاتورة
+            </button>
+            <button
+              type="button"
+              onClick={() => onPrint("label", order)}
+              className="rounded-brand border border-primary-200 bg-primary-50 px-2 py-1 text-[11px] font-medium text-primary-800 hover:bg-primary-100"
+            >
+              بوليصة
+            </button>
+          </div>
+        </td>
+      </tr>
+
+      {isOpen ? (
+        <tr className="border-b border-primary-100 bg-primary-50/40">
+          <td colSpan={7} className="px-4 py-4">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              {/* الأصناف */}
+              <section className="lg:col-span-2 rounded-brand border border-primary-100 bg-white p-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-primary-950">
+                    أصناف الطلب ({itemsCount} قطعة)
+                  </h3>
+                  <span className="text-[11px] text-gray-500">
+                    {ORDER_STATUS_META[order.status]?.description}
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b bg-gray-50 text-right text-gray-600">
+                        <th className="px-2 py-2">الصنف</th>
+                        <th className="px-2 py-2">الخيار</th>
+                        <th className="px-2 py-2">SKU</th>
+                        <th className="px-2 py-2">الكمية</th>
+                        <th className="px-2 py-2">سعر الوحدة</th>
+                        <th className="px-2 py-2">الإجمالي</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {order.items.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="px-2 py-3 text-center text-gray-500">
+                            لا توجد أصناف مسجّلة لهذا الطلب.
+                          </td>
+                        </tr>
+                      ) : (
+                        order.items.map((item, index) => {
+                          const lineTotal =
+                            Number.isFinite(item.lineTotal) && item.lineTotal > 0
+                              ? item.lineTotal
+                              : (item.unitPrice ?? 0) * (item.quantity ?? 0)
+                          return (
+                            <tr key={`${order.order_number}-${index}`} className="border-b border-gray-100">
+                              <td className="px-2 py-2 font-medium text-gray-800">{item.name}</td>
+                              <td className="px-2 py-2 text-gray-600">{item.variantLabel || "—"}</td>
+                              <td className="numeric px-2 py-2 text-gray-500" dir="ltr">
+                                {item.sku || "—"}
+                              </td>
+                              <td className="px-2 py-2">{item.quantity}</td>
+                              <td className="px-2 py-2">{formatEGPAr(item.unitPrice ?? 0)}</td>
+                              <td className="px-2 py-2 font-bold text-primary-900">
+                                {formatEGPAr(lineTotal)}
+                              </td>
+                            </tr>
+                          )
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                  <div className="rounded-brand bg-gray-50 p-2">
+                    <div className="text-gray-500">المجموع الفرعي</div>
+                    <div className="font-bold">{formatEGPAr(order.subtotal)}</div>
+                  </div>
+                  <div className="rounded-brand bg-gray-50 p-2">
+                    <div className="text-gray-500">الخصم</div>
+                    <div className="font-bold">
+                      {formatEGPAr(order.discount_amount)}
+                      {order.coupon_code ? (
+                        <span className="numeric mr-1 text-[10px] font-normal text-gray-500" dir="ltr">
+                          ({order.coupon_code})
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="rounded-brand bg-gray-50 p-2">
+                    <div className="text-gray-500">الشحن</div>
+                    <div className="font-bold">
+                      {order.shipping_amount === 0 ? "مجاني" : formatEGPAr(order.shipping_amount)}
+                    </div>
+                  </div>
+                  <div className="rounded-brand bg-primary-100 p-2">
+                    <div className="text-primary-800">الإجمالي</div>
+                    <div className="font-extrabold text-primary-950">
+                      {formatEGPAr(order.total_amount)}
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* العميلة والعنوان */}
+              <section className="rounded-brand border border-primary-100 bg-white p-3">
+                <h3 className="mb-2 text-sm font-bold text-primary-950">العميلة والشحن</h3>
+                <p className="text-sm font-medium text-gray-900">{order.customer_name_ar}</p>
+                <p className="numeric mt-1 text-xs text-gray-600" dir="ltr">
+                  {order.customer_phone || "—"}
+                </p>
+                {order.customer_email ? (
+                  <p className="numeric mt-1 text-xs text-gray-600" dir="ltr">
+                    {order.customer_email}
+                  </p>
+                ) : null}
+                <div className="mt-3 rounded-brand bg-gray-50 p-2 text-xs leading-6 text-gray-700">
+                  <div>
+                    <span className="font-medium text-gray-500">العنوان: </span>
+                    {address || "—"}
+                  </div>
+                  <div>
+                    <span className="font-medium text-gray-500">ملاحظات: </span>
+                    {order.notes_ar || "لا توجد"}
+                  </div>
+                  {order.payment_reference ? (
+                    <div>
+                      <span className="font-medium text-gray-500">مرجع الدفع: </span>
+                      <span className="numeric" dir="ltr">{order.payment_reference}</span>
+                    </div>
+                  ) : null}
+                  <div>
+                    <span className="font-medium text-gray-500">آخر تحديث: </span>
+                    {formatDateTimeAr(order.updated_at)}
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <a
+                    href={buildOrderWhatsAppUrl(order)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-brand bg-teal-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-teal-700"
+                  >
+                    مراسلة واتساب
+                  </a>
+                  {canConfirmPayment && order.payment_method === "wallet" ? (
+                    <button
+                      type="button"
+                      onClick={onPaymentChange}
+                      className="rounded-brand border border-primary-300 px-3 py-1.5 text-xs font-medium text-primary-800 hover:bg-primary-50"
+                    >
+                      {order.payment_status === "paid" ? "إرجاع الدفع لمعلّق" : "تأكيد الدفع"}
+                    </button>
+                  ) : null}
+                </div>
+
+                <div className="mt-3 border-t border-gray-100 pt-3">
+                  <h4 className="mb-1 text-xs font-bold text-gray-700">إيصال التحويل</h4>
+                  {order.receipt_data_url ? (
+                    <div>
+                      <img
+                        src={order.receipt_data_url}
+                        alt={`إيصال الطلب ${order.order_number}`}
+                        className="max-h-40 w-full rounded-brand border border-gray-200 object-contain"
+                      />
+                      <a
+                        href={order.receipt_data_url}
+                        download={`receipt-${order.order_number}.png`}
+                        className="mt-2 inline-block text-xs font-medium text-primary-700 hover:underline"
+                      >
+                        تنزيل الإيصال
+                      </a>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-gray-500">
+                      {order.payment_method === "wallet"
+                        ? "لا يوجد إيصال مرفق لهذا الطلب."
+                        : "الدفع عند الاستلام — لا يتطلب إيصالاً."}
+                    </p>
+                  )}
+                </div>
+              </section>
+            </div>
+          </td>
+        </tr>
+      ) : null}
+    </>
   )
 }

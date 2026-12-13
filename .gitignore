@@ -5,12 +5,17 @@ node_modules/
 
 # nextjs
 .next/
+*.tsbuildinfo
 
 # output
 out/
 
 # env
 .env*
+!.env.example
+
+# vercel
+.vercel/
 
 # wrangler
 .wrangler/

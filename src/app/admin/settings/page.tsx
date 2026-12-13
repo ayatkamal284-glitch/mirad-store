@@ -1,378 +1,392 @@
-import { useState, useEffect } from "react"
-import { hasPermission } from "../../../lib/auth/auth"
+"use client"
 
-// Demo settings data — would come from DB in production
-const demoSettings = {
-  shipping_rates: [
-    { province: "الرياض", price: 15, free_above: null, is_free: false },
-    { province: "جدة", price: 20, free_above: null, is_free: false },
-    { province: "المدينة المنورة", price: 18, free_above: null, is_free: false },
-    { province: "الدمام", price: 22, free_above: null, is_free: false },
-    { province: "مكة المكرمة", price: 25, free_above: 150, is_free: true },
-  ],
-  payment_methods: {
-    cod: true,
-    wallet: true,
-  },
-  whatsapp_number: "01107125799",
-  instagram_url: "https://instagram.com/mirad.store",
-  facebook_url: "https://facebook.com/mirad.store",
-  policy_shipping: "يتم الشحن خلال 2-5 أيام عمل للمحافظات المذكورة.",
-  policy_return: "يمكن إرجاع المنتج خلال 7 أيام في حالته الأصلية.",
-  policy_faq: "أسئلة شائعة: كيف يمكنني الطلب؟ سياسة الشحن والاستبدال، طرق الدفع المتاحة.",
+/**
+ * الإعدادات العامة — تُحفظ فعلياً وتنعكس في المتجر:
+ * - الشحن: سعر كل محافظة + حد الشحن المجاني.
+ * - الدفع: تفعيل/تعطيل الطرق وبيانات التحويل.
+ * - بيانات المتجر: واتساب والسوشيال ميديا.
+ * - السياسات: نصوص الشحن والاستبدال والأسئلة الشائعة.
+ *
+ * الوصول محصور بالمديرة العامة عبر حارس المسارات في `admin/layout.tsx`.
+ */
+
+import { useEffect, useMemo, useState } from "react"
+import {
+  DEFAULT_SHIPPING_SETTINGS,
+  EGYPT_PROVINCES,
+  EGYPT_SHIPPING_RATES,
+  getEffectiveProvinceRates,
+  readShippingSettings,
+  saveShippingSettings,
+  type EgyptProvince,
+} from "@/lib/shipping/egypt"
+import {
+  DEFAULT_PAYMENT_SETTINGS,
+  readPaymentSettings,
+  savePaymentSettings,
+  type PaymentSettings,
+} from "@/lib/checkout/payment-config"
+import {
+  DEFAULT_STORE_CONTENT,
+  readStoreContent,
+  saveStoreContent,
+  type StoreContentSettings,
+} from "@/lib/store/settings"
+
+type RateMap = Record<EgyptProvince, number>
+
+function buildRates(): RateMap {
+  return getEffectiveProvinceRates() as RateMap
 }
 
 export default function AdminSettingsPage() {
-  const [loading, setLoading] = useState(true)
-  const [user, setUser] = useState<any>(null)
-  const [settings, setSettings] = useState<any>(null)
+  const [ready, setReady] = useState(false)
+  const [threshold, setThreshold] = useState("")
+  const [rates, setRates] = useState<RateMap>(() =>
+    EGYPT_PROVINCES.reduce(
+      (acc, province) => ({ ...acc, [province]: EGYPT_SHIPPING_RATES[province] }),
+      {} as RateMap,
+    ),
+  )
+  const [payment, setPayment] = useState<PaymentSettings>(DEFAULT_PAYMENT_SETTINGS)
+  const [content, setContent] = useState<StoreContentSettings>(DEFAULT_STORE_CONTENT)
+  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
 
-  // Check auth
   useEffect(() => {
-    const currentUser = getCurrentUser()
-    setUser(currentUser)
-
-    if (!currentUser) {
-      // No user — handled by AuthGuard
-    }
-
-    // Initialize settings if null
-    if (!settings) {
-      setSettings(demoSettings)
-    }
-    setTimeout(() => {
-      setLoading(false)
-    }, 500)
+    const shipping = readShippingSettings()
+    setThreshold(
+      shipping.freeShippingThreshold === null ? "" : String(shipping.freeShippingThreshold),
+    )
+    setRates(buildRates())
+    setPayment(readPaymentSettings())
+    setContent(readStoreContent())
+    setReady(true)
   }, [])
 
-  // Moderator restriction — moderator can view but not edit settings
-  if (user?.role === "moderator") {
-    return (
-      <div className="arabic min-h-screen flex items-center justify-center px-4 pb-12">
-        <p className="text-xl text-gray-600">
-          يمكنك عرض الإعدادات ولكن لا يمكنك تعديلها
-        </p>
-        <a href="/admin/orders" className="mt-4 text-primary-600 hover-underline arabic">
-          إدارة الطلبات
-        </a>
-      </div>
+  const customCount = useMemo(
+    () =>
+      EGYPT_PROVINCES.filter(
+        (province) => rates[province] !== EGYPT_SHIPPING_RATES[province],
+      ).length,
+    [rates],
+  )
+
+  const handleResetRates = () => {
+    setRates(
+      EGYPT_PROVINCES.reduce(
+        (acc, province) => ({ ...acc, [province]: EGYPT_SHIPPING_RATES[province] }),
+        {} as RateMap,
+      ),
     )
+    setThreshold("")
+    setMessage({ type: "success", text: "أُعيدت أسعار الشحن الافتراضية — اضغطي حفظ لتثبيتها." })
   }
 
-  // Super Admin only check
-  if (user?.role !== "super_admin" && !hasPermission(user, manage_admins)) {
-    return (
-      <div className="arabic text-center p-8">
-        <h2 className="text-2xl font-bold text-red-600 arabic">
-          وصول غير مصرح
-        </h2>
-        <p className="text-gray-600 arabic mb-4">
-          لديك صلاحية super admin فقط، لا يمكنك الوصول لإدارة الإعدادات
-        </p>
-        <a href="/admin" className="mt-4 text-primary-600 hover-underline arabic">
-          العودة للوحة التحكم
-        </a>
-      </div>
-    )
-  }
-
-  // Handle form save
   const handleSave = () => {
-    // In a full app, would save to DB
-    console.log("Settings saved:", settings)
+    const invalid = EGYPT_PROVINCES.find(
+      (province) => !Number.isFinite(rates[province]) || rates[province] < 0,
+    )
+    if (invalid) {
+      setMessage({ type: "error", text: `سعر شحن ${invalid} غير صالح.` })
+      return
+    }
+    const thresholdValue = threshold.trim() === "" ? null : Number(threshold)
+    if (thresholdValue !== null && (!Number.isFinite(thresholdValue) || thresholdValue <= 0)) {
+      setMessage({ type: "error", text: "حد الشحن المجاني يجب أن يكون رقماً أكبر من صفر أو فارغاً." })
+      return
+    }
+
+    const overrides: Record<string, number> = {}
+    for (const province of EGYPT_PROVINCES) {
+      if (rates[province] !== EGYPT_SHIPPING_RATES[province]) {
+        overrides[province] = Math.round(rates[province])
+      }
+    }
+    saveShippingSettings({ freeShippingThreshold: thresholdValue, provinceRates: overrides })
+    savePaymentSettings(payment)
+    saveStoreContent(content)
+    setMessage({
+      type: "success",
+      text: "تم حفظ الإعدادات — الشحن والدفع وبيانات المتجر والسياسات محدّثة الآن في المتجر.",
+    })
+  }
+
+  if (!ready) {
+    return (
+      <main className="arabic">
+        <div className="mx-auto max-w-5xl px-4 py-16 text-center text-sm text-gray-500">
+          جارٍ تحميل الإعدادات…
+        </div>
+      </main>
+    )
   }
 
   return (
     <main className="arabic">
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        <header className="mb-6 arabic">
-          <h1 className="text-2xl font-bold arabic">
-            إعدادات عامة
-          </h1>
-          <p className="text-sm text-gray-500 arabic">
-            عدل أسعار الشحن، طرق الدفع، بيانات التواصل، والسياسات
+      <div className="mx-auto max-w-6xl px-4 py-8">
+        <header className="mb-6">
+          <h1 className="text-2xl font-bold text-primary-950">الإعدادات العامة</h1>
+          <p className="mt-1 text-sm text-gray-600">
+            أسعار الشحن لكل محافظة، طرق الدفع وبيانات التحويل، بيانات التواصل، وسياسات
+            الموقع. كل التغييرات تُحفظ فعلياً وتظهر في المتجر.
           </p>
         </header>
 
-        <form onSubmit={e => {
-          e.preventDefault()
-          handleSave()
-        }} className="grid grid-cols-1 gap-6">
+        {message ? (
+          <div
+            className={`mb-5 rounded-brand border px-4 py-3 text-sm ${
+              message.type === "success"
+                ? "border-green-200 bg-green-50 text-green-800"
+                : "border-red-200 bg-red-50 text-red-800"
+            }`}
+            role="status"
+          >
+            {message.text}
+          </div>
+        ) : null}
 
-          {/* Shipping Rates Section */}
-          <div>
-            <h2 className="font-bold text-lg mb-4 arabic">
-              أسعار الشحن
-            </h2>
-            <p className="text-sm text-gray-500 arabic">
-            modify the shipping rates table below. Each province has a price and optional free shipping threshold.
-            </p>
-            <table className="w-full arabic border rounded-lg overflow-hidden">
-              <thead>
-              <tr className="border-b bg-gray-100">
-                <th className="p-3 arabic">المحافظة</th>
-                <th className="p-3 arabic">السعر (ريال)</th>
-                <th className="p-3 arabic">الشحن المجاني فوق</th>
-                <th className="p-3 arabic">حالة الشحن المجاني</th>
-                <th className="p-3 arabic">الإجراءات</th>
-              </tr>
-            </thead>
+        <div className="space-y-6">
+          {/* الشحن */}
+          <section className="card" aria-labelledby="shipping-title">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 id="shipping-title" className="text-lg font-bold text-primary-950">الشحن</h2>
+                <p className="mt-1 text-sm text-gray-600">
+                  عدّلي سعر الشحن لكل محافظة وحدّ الشحن المجاني. {customCount > 0 ? `(${customCount} سعر مخصّص)` : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleResetRates}
+                className="rounded-brand border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50"
+              >
+                استعادة الأسعار الافتراضية
+              </button>
+            </div>
+
+            <label className="mb-4 block text-sm">
+              <span className="mb-1 block text-xs font-medium text-gray-600">
+                الشحن المجاني عند تجاوز المبلغ (ج) — اتركيه فارغاً للتعطيل
+              </span>
+              <input
+                type="number"
+                min={1}
+                value={threshold}
+                onChange={(event) => setThreshold(event.target.value)}
+                className="input-field max-w-xs"
+                placeholder="مثال: 1500"
+              />
+            </label>
+
+            <div className="max-h-96 overflow-y-auto rounded-brand border border-gray-100">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-gray-50 text-right text-xs text-gray-600">
+                  <tr>
+                    <th className="px-3 py-2">المحافظة</th>
+                    <th className="px-3 py-2">السعر (ج)</th>
+                    <th className="px-3 py-2">الافتراضي</th>
+                  </tr>
+                </thead>
                 <tbody>
-                  {settings?.shipping_rates.map((rate, index) => (
-                    <tr key={index} className="border-b hover:bg-gray-50">
-                      <td className="p-3 arabic font-medium">{rate.province}</td>
-                      <td className="p-3 arabic">
-                        <input
-                          type="number"
-                          value={rate.price}
-                          onChange={(e) =>
-                            setSettings({
-                              ...settings,
-                              shipping_rates: settings.shipping_rates.map((r, i) =>
-                                i === index ? { ...r, price: Number(e.target.value) } : r
-                              ),
-                            })
-                          }
-                          className="w-full px-3 py-2 border rounded text-arabic"
-                        />
-                      </td>
-                      <td className="p-3 arabic">
-                        <input
-                          type="number"
-                          value={rate.free_above ?? ''}
-                          onChange={(e) =>
-                            setSettings({
-                              ...settings,
-                              shipping_rates: settings.shipping_rates.map((r, i) =>
-                                i === index ? { ...r, free_above: e.target.value === '' ? null : Number(e.target.value) } : r
-                              ),
-                            })
-                          }
-                          className="w-full px-3 py-2 border rounded text-arabic"
-                          placeholder="150"
-                        />
-                        <span className="text-xs text-gray-500 arabic"> فوق (اختياري)</span>
-                      </td>
-                      <td className="p-3 arabic">
-                        <label className="flex items-center cursor-pointer select-none">
+                  {EGYPT_PROVINCES.map((province) => {
+                    const changed = rates[province] !== EGYPT_SHIPPING_RATES[province]
+                    return (
+                      <tr key={province} className="border-t border-gray-100">
+                        <td className="px-3 py-1.5 font-medium text-gray-800">{province}</td>
+                        <td className="px-3 py-1.5">
                           <input
-                            type="checkbox"
-                            checked={rate.is_free}
-                            onChange={() =>
-                              setSettings({
-                                ...settings,
-                                shipping_rates: settings.shipping_rates.map((r, i) =>
-                                  i === index ? { ...r, is_free: !rate.is_free } : r
-                                ),
-                              })
+                            type="number"
+                            min={0}
+                            value={rates[province]}
+                            onChange={(event) =>
+                              setRates((current) => ({
+                                ...current,
+                                [province]: Number(event.target.value),
+                              }))
                             }
-                            className="w-4 h-4 rounded border-gray-500 focus:ring-primary-600"
-                          />free
-                        </label>
-                      </td>
-                    </tr>
-                  ))}
+                            className={`input-field max-w-32 py-1 ${changed ? "border-amber-400 bg-amber-50" : ""}`}
+                            aria-label={`سعر الشحن إلى ${province}`}
+                          />
+                        </td>
+                        <td className="px-3 py-1.5 text-xs text-gray-500">
+                          {EGYPT_SHIPPING_RATES[province]} ج
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
+          </section>
 
-            {/* Payment Methods Section */}
-            <div>
-              <h2 className="font-bold text-lg mb-4 arabic">
-                طرق الدفع
-              </h2>
-              <p className="text-sm text-gray-500 arabic">
-                تفعيل/تعطيل طرق الدفع المتاحة في المتجر
-              </p>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="flex items-center cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={settings?.payment_methods?.cod ?? true}
-                      onChange={() =>
-                        setSettings({
-                          ...settings,
-                          payment_methods: {
-                            ...settings.payment_methods,
-                            cod: !settings.payment_methods?.cod,
-                          },
-                        })
-                      }
-                      className="w-4 h-4 rounded border-gray-500 focus:ring-primary-600"
-                    />
-                    <span className="ml-3 text-arabic">
-                      الدفع عند الاستلام (COD)
-                    </span>
-                  </label>
-                </div>
-                <div>
-                  <label className="flex items-center cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={settings?.payment_methods?.wallet ?? true}
-                      onChange={() =>
-                        setSettings({
-                          ...settings,
-                          payment_methods: {
-                            ...settings.payment_methods,
-                            wallet: !settings.payment_methods?.wallet,
-                          },
-                        })
-                      }
-                      className="w-4 h-4 rounded border-gray-500 focus:ring-primary-600"
-                    />
-                    <span className="ml-3 text-arabic">
-                      المحافظ الإلكترونية
-                    </span>
-                  </label>
-                </div>
-              </div>
-            </div>
+          {/* الدفع */}
+          <section className="card" aria-labelledby="payment-title">
+            <h2 id="payment-title" className="text-lg font-bold text-primary-950">الدفع</h2>
+            <p className="mt-1 text-sm text-gray-600">
+              فعّلي أو أوقفي طرق الدفع، وحدّثي بيانات التحويل للمحافظ الإلكترونية.
+            </p>
 
-            {/* WhatsApp Number */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2 arabic">
-                رقم واتساب
+            <div className="mt-4 flex flex-wrap gap-6">
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={payment.codEnabled}
+                  onChange={(event) =>
+                    setPayment((current) => ({ ...current, codEnabled: event.target.checked }))
+                  }
+                  className="h-4 w-4"
+                />
+                الدفع عند الاستلام (COD)
               </label>
-              <input
-                type="text"
-                value={settings?.whatsapp_number ?? ''}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    whatsapp_number: e.target.value,
-                  })
-                }
-                className="w-full px-3 py-2 border rounded text-arabic"
-                placeholder="01107125799"
-              />
-            </div>
-
-            {/* Social Media Links */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2 arabic">
-                روابط السوشيال ميديا
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={payment.walletEnabled}
+                  onChange={(event) =>
+                    setPayment((current) => ({ ...current, walletEnabled: event.target.checked }))
+                  }
+                  className="h-4 w-4"
+                />
+                المحافظ الإلكترونية
               </label>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2 arabic">
-                    إنستجرام
-                  </label>
-                  <input
-                    type="text"
-                    value={settings?.instagram_url ?? ''}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings,
-                        instagram_url: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 border rounded text-arabic"
-                    placeholder="https://instagram.com/mirad.store"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2 arabic">
-                    فيسبوك
-                  </label>
-                  <input
-                    type="text"
-                    value={settings?.facebook_url ?? ''}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings,
-                        facebook_url: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 border rounded text-arabic"
-                    placeholder="https://facebook.com/mirad.store"
-                  />
-                </div>
-              </div>
             </div>
-
-            {/* Policy Pages */}
-            <div>
-              <h2 className="font-bold text-lg mb-4 arabic">
-                سياسات الموقع
-              </h2>
-              <p className="text-sm text-gray-500 arabic">
-                عدل نصوص politiques (الشحن، الإرجاع، الأسئلة الشائعة)
+            {!payment.codEnabled && !payment.walletEnabled ? (
+              <p className="mt-2 text-xs font-bold text-red-700">
+                يجب تفعيل طريقة دفع واحدة على الأقل — سيُعاد تفعيل الدفع عند الاستلام تلقائياً.
               </p>
+            ) : null}
 
-              {/* Shipping Policy */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2 arabic">
-                  سياسة الشحن
-                  <span className="text-xs text-gray-500 ml-2">(مطلوب)</span>
-                </label>
-                <textarea
-                  value={settings?.policy_shipping ?? ''}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      policy_shipping: e.target.value,
-                    })
+            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+              <label className="block text-sm">
+                <span className="mb-1 block text-xs font-medium text-gray-600">رقم المحفظة</span>
+                <input
+                  value={payment.walletNumber}
+                  onChange={(event) =>
+                    setPayment((current) => ({ ...current, walletNumber: event.target.value }))
                   }
-                  className="w-full px-3 py-2 border rounded text-arabic h-24"
-                  rows={3}
-                  placeholder="يتم الشحن خلال 2-5 أيام عمل للمحافظات المذكورة."
-                ></textarea>
-              </div>
-
-              {/* Return Policy */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2 arabic">
-                  سياسة الإرجاع
-                  <span className="text-xs text-gray-500 ml-2">(مطلوب)</span>
-                </label>
-                <textarea
-                  value={settings?.policy_return ?? ''}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      policy_return: e.target.value,
-                    })
+                  className="input-field numeric"
+                  dir="ltr"
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block text-xs font-medium text-gray-600">اسم المستفيد</span>
+                <input
+                  value={payment.walletName}
+                  onChange={(event) =>
+                    setPayment((current) => ({ ...current, walletName: event.target.value }))
                   }
-                  className="w-full px-3 py-2 border rounded text-arabic h-24"
-                  rows={3}
-                  placeholder="يمكن إرجاع المنتج خلال 7 أيام في حالته الأصلية."
-                ></textarea>
-              </div>
-
-              {/* FAQ Policy */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2 arabic">
-                  الأسئلة الشائعة
-                  <span className="text-xs text-gray-500 ml-2">(مطلوب)</span>
-                </label>
-                <textarea
-                  value={settings?.policy_faq ?? ''}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      policy_faq: e.target.value,
-                    })
+                  className="input-field"
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block text-xs font-medium text-gray-600">قنوات المحافظ</span>
+                <input
+                  value={payment.walletChannels}
+                  onChange={(event) =>
+                    setPayment((current) => ({ ...current, walletChannels: event.target.value }))
                   }
-                  className="w-full px-3 py-2 border rounded text-arabic h-48"
-                  rows={6}
-                  placeholder="أسئلة شائعة: كيف يمكنني الطلب؟ سياسة الشحن والاستبدال، طرق الدفع المتاحة."
-                ></textarea>
-              </div>
+                  className="input-field"
+                />
+              </label>
             </div>
-          </div>
+          </section>
 
-          {/* Save button */}
-          <div className="mt-8 flex justify-end">
-            <button
-              type="submit"
-              className="w-full bg-primary-600 text-white px-6 py-3 rounded text-lg hover:bg-primary-500 transition-colors"
-            >
-              حفظ التغييرات
+          {/* بيانات المتجر */}
+          <section className="card" aria-labelledby="store-info-title">
+            <h2 id="store-info-title" className="text-lg font-bold text-primary-950">بيانات المتجر</h2>
+            <p className="mt-1 text-sm text-gray-600">
+              رقم واتساب الرسمي وروابط السوشيال ميديا — تظهر في الهيدر والفوتر وصفحة التواصل.
+            </p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+              <label className="block text-sm">
+                <span className="mb-1 block text-xs font-medium text-gray-600">رقم واتساب</span>
+                <input
+                  value={content.whatsappNumber}
+                  onChange={(event) =>
+                    setContent((current) => ({ ...current, whatsappNumber: event.target.value }))
+                  }
+                  className="input-field numeric"
+                  dir="ltr"
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block text-xs font-medium text-gray-600">رابط إنستغرام</span>
+                <input
+                  value={content.instagramUrl}
+                  onChange={(event) =>
+                    setContent((current) => ({ ...current, instagramUrl: event.target.value }))
+                  }
+                  className="input-field"
+                  dir="ltr"
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block text-xs font-medium text-gray-600">رابط فيسبوك</span>
+                <input
+                  value={content.facebookUrl}
+                  onChange={(event) =>
+                    setContent((current) => ({ ...current, facebookUrl: event.target.value }))
+                  }
+                  className="input-field"
+                  dir="ltr"
+                />
+              </label>
+            </div>
+          </section>
+
+          {/* السياسات */}
+          <section className="card" aria-labelledby="policies-title">
+            <h2 id="policies-title" className="text-lg font-bold text-primary-950">السياسات</h2>
+            <p className="mt-1 text-sm text-gray-600">
+              نص إضافي يظهر أعلى قسم السياسة المقابل في صفحة «الشحن والسياسات». اتركيه
+              فارغاً للإبقاء على النص الافتراضي.
+            </p>
+            <div className="mt-4 space-y-4">
+              <label className="block text-sm">
+                <span className="mb-1 block text-xs font-medium text-gray-600">سياسة الشحن</span>
+                <textarea
+                  value={content.policyShipping}
+                  onChange={(event) =>
+                    setContent((current) => ({ ...current, policyShipping: event.target.value }))
+                  }
+                  className="input-field min-h-20"
+                  rows={3}
+                  placeholder="مثال: الشحن خلال 2–5 أيام عمل لكل المحافظات."
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block text-xs font-medium text-gray-600">الاستبدال والإرجاع</span>
+                <textarea
+                  value={content.policyReturn}
+                  onChange={(event) =>
+                    setContent((current) => ({ ...current, policyReturn: event.target.value }))
+                  }
+                  className="input-field min-h-20"
+                  rows={3}
+                  placeholder="مثال: الاستبدال خلال 7 أيام للعبوة المغلقة."
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block text-xs font-medium text-gray-600">الأسئلة الشائعة</span>
+                <textarea
+                  value={content.policyFaq}
+                  onChange={(event) =>
+                    setContent((current) => ({ ...current, policyFaq: event.target.value }))
+                  }
+                  className="input-field min-h-24"
+                  rows={4}
+                  placeholder="سؤال وجواب مختصر يظهر أعلى قسم الأسئلة الشائعة."
+                />
+              </label>
+            </div>
+          </section>
+
+          <div className="sticky bottom-3 flex justify-end">
+            <button type="button" onClick={handleSave} className="btn-primary px-8 shadow-lg">
+              حفظ كل التغييرات
             </button>
           </div>
-        </form>
+        </div>
       </div>
     </main>
   )

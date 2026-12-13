@@ -1,0 +1,116 @@
+/**
+ * إعدادات محتوى المتجر القابلة للتعديل من لوحة التحكم:
+ * الشريط الإعلاني العلوي، بيانات التواصل، ونصوص السياسات.
+ *
+ * تُحفظ في localStorage (التصدير الثابت لا يملك خادماً)، مع قيم افتراضية
+ * مطابقة لبيانات مِيرَاد الرسمية. كل الصفحات التي تعرض هذه البيانات تقرأها
+ * من هنا حتى ينعكس التعديل فوراً في المتجر.
+ */
+
+import {
+  FACEBOOK_URL,
+  INSTAGRAM_URL,
+  WHATSAPP_URL,
+} from "@/lib/catalog/contact"
+import { putJson } from "@/lib/api/client"
+
+export const STORE_CONTENT_KEY = "mirad_store_content"
+export const STORE_CONTENT_UPDATED_EVENT = "mirad:store-content-updated"
+
+export type StoreContentSettings = {
+  /** نص الشريط الإعلاني أعلى المتجر. */
+  announcementText: string
+  /** رقم واتساب كما يُعرض (يمكن أن يحتوي مسافات ورموزاً). */
+  whatsappNumber: string
+  instagramUrl: string
+  facebookUrl: string
+  /** نص مخصّص لسياسة الشحن (فارغ = الافتراضي). */
+  policyShipping: string
+  /** نص مخصّص لسياسة الاستبدال والإرجاع. */
+  policyReturn: string
+  /** نص مخصّص للأسئلة الشائعة. */
+  policyFaq: string
+}
+
+export const DEFAULT_STORE_CONTENT: StoreContentSettings = {
+  announcementText: "شحن مجاني لباكدجي الفخامة والملكة • عناية طبيعية 100% من قلب الطبيعة",
+  whatsappNumber: "01107125799",
+  instagramUrl: INSTAGRAM_URL,
+  facebookUrl: FACEBOOK_URL,
+  policyShipping: "",
+  policyReturn: "",
+  policyFaq: "",
+}
+
+function clean(value: unknown, fallback: string): string {
+  return typeof value === "string" && value.trim() ? value.trim() : fallback
+}
+
+export function readStoreContent(): StoreContentSettings {
+  if (typeof window === "undefined") return DEFAULT_STORE_CONTENT
+  try {
+    const raw = window.localStorage.getItem(STORE_CONTENT_KEY)
+    if (!raw) return DEFAULT_STORE_CONTENT
+    const parsed = JSON.parse(raw) as Partial<StoreContentSettings>
+    return {
+      announcementText: clean(parsed.announcementText, DEFAULT_STORE_CONTENT.announcementText),
+      whatsappNumber: clean(parsed.whatsappNumber, DEFAULT_STORE_CONTENT.whatsappNumber),
+      instagramUrl: clean(parsed.instagramUrl, DEFAULT_STORE_CONTENT.instagramUrl),
+      facebookUrl: clean(parsed.facebookUrl, DEFAULT_STORE_CONTENT.facebookUrl),
+      policyShipping:
+        typeof parsed.policyShipping === "string" ? parsed.policyShipping : "",
+      policyReturn: typeof parsed.policyReturn === "string" ? parsed.policyReturn : "",
+      policyFaq: typeof parsed.policyFaq === "string" ? parsed.policyFaq : "",
+    }
+  } catch {
+    return DEFAULT_STORE_CONTENT
+  }
+}
+
+export function saveStoreContent(
+  patch: Partial<StoreContentSettings>,
+): StoreContentSettings {
+  const next = { ...readStoreContent(), ...patch }
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(STORE_CONTENT_KEY, JSON.stringify(next))
+      window.dispatchEvent(new Event(STORE_CONTENT_UPDATED_EVENT))
+    } catch {
+      // تجاهل تعذّر التخزين
+    }
+    void putJson("/api/admin/settings", { patch })
+  }
+  return next
+}
+
+export function resetStoreContentSection(
+  field: keyof StoreContentSettings,
+): StoreContentSettings {
+  return saveStoreContent({ [field]: DEFAULT_STORE_CONTENT[field] })
+}
+
+/** رقم واتساب دولي للاستخدام في روابط wa.me (مصر 20). */
+export function toWhatsAppDigits(raw: string): string {
+  const digits = raw.replace(/\D/g, "")
+  if (!digits) return "201107125799"
+  if (digits.startsWith("20")) return digits
+  if (digits.startsWith("0")) return `20${digits.slice(1)}`
+  if (digits.length === 10) return `20${digits}`
+  return digits
+}
+
+export function whatsAppUrlFrom(raw: string): string {
+  return `https://wa.me/${toWhatsAppDigits(raw)}`
+}
+
+/** رقم الهاتف بصيغة عرض مقروءة. */
+export function formatPhoneDisplay(raw: string): string {
+  const digits = toWhatsAppDigits(raw)
+  if (digits.startsWith("20") && digits.length >= 12) {
+    const rest = digits.slice(2)
+    return `+20 ${rest.slice(0, 2)} ${rest.slice(2)}`
+  }
+  return raw
+}
+
+export { WHATSAPP_URL }

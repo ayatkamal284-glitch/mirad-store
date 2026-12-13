@@ -1,15 +1,24 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: "export",
+  // النشر على Vercel كتطبيق Next.js ديناميكي (API Routes + Server Rendering).
+  // أُزيل output: "export" نهائياً؛ مسارات /api تحتاج خادماً حقيقياً.
+  trailingSlash: true,
   images: {
-    // Allow external images during development; restrict in production
-    unoptimized: true,
+    // صور Vercel Blob تصل عبر روابط عامة، مع دعم الصور المحلية في /public.
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "*.public.blob.vercel-storage.com",
+      },
+    ],
   },
-  // Disable typescript checking during build for static export
-  typescript: {
-    // !! WARN !!
-    // Dangerously allow build with TypeScript errors
-    ignoreBuildErrors: true,
+  eslint: {
+    // Linting is run explicitly through `npm run lint`
+    ignoreDuringBuilds: true,
+  },
+  experimental: {
+    // حزم Node الحديثة لا تُمرَّر عبر webpack (undici/private fields).
+    serverComponentsExternalPackages: ["@vercel/blob"],
   },
 }
 

@@ -1,0 +1,149 @@
+"use client"
+
+/**
+ * عرض موحّد لبانر القسم: صور متعددة (حتى 10)، تقليب تلقائي بمدة قابلة
+ * للضبط، توقف عند المرور بالماوس، وأزرار تنقل ونقاط. يعود فارغاً إذا لم
+ * تُضف صور للقسم، فلا يؤثر على الصفحات الافتراضية.
+ */
+
+import { useEffect, useState } from "react"
+import { useBannerConfig, type BannerSlot } from "@/lib/store/banners"
+
+export function SectionBanner({
+  slot,
+  className = "",
+}: {
+  slot: BannerSlot
+  className?: string
+}) {
+  const config = useBannerConfig(slot)
+  const slides = config.slides.slice(0, 10)
+  const [index, setIndex] = useState(0)
+  const [paused, setPaused] = useState(false)
+
+  useEffect(() => {
+    if (index >= slides.length) setIndex(0)
+  }, [slides.length, index])
+
+  useEffect(() => {
+    if (!config.autoPlay || slides.length <= 1 || paused) return
+    const delay = Math.max(1, Math.min(30, config.durationSeconds)) * 1000
+    const timer = window.setTimeout(() => {
+      setIndex((current) => (current + 1) % slides.length)
+    }, delay)
+    return () => window.clearTimeout(timer)
+  }, [index, slides.length, config.autoPlay, config.durationSeconds, paused])
+
+  if (slides.length === 0) return null
+
+  const active = slides[Math.min(index, slides.length - 1)]
+  const goPrev = () => setIndex((current) => (current - 1 + slides.length) % slides.length)
+  const goNext = () => setIndex((current) => (current + 1) % slides.length)
+
+  return (
+    <section
+      className={`arabic relative overflow-hidden rounded-brand border border-black/5 bg-primary-100 shadow-sm ${className}`}
+      aria-label="بانر القسم"
+      aria-roledescription="carousel"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
+    >
+      <div className="relative h-52 sm:h-64 lg:h-72">
+        {slides.map((slide, slideIndex) => {
+          const isActive = slideIndex === index
+          const media = (
+            <img
+              src={slide.image_url}
+              alt={slide.alt || slide.title || "بانر مِيرَاد"}
+              className="h-full w-full object-cover"
+              loading={slideIndex === 0 ? "eager" : "lazy"}
+            />
+          )
+          return (
+            <div
+              key={slide.id}
+              className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
+                isActive ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
+              }`}
+              aria-hidden={!isActive}
+            >
+              {slide.link_url ? (
+                <a
+                  href={slide.link_url}
+                  className="block h-full w-full"
+                  target={slide.link_url.startsWith("http") ? "_blank" : undefined}
+                  rel={slide.link_url.startsWith("http") ? "noopener noreferrer" : undefined}
+                  tabIndex={isActive ? 0 : -1}
+                >
+                  {media}
+                </a>
+              ) : (
+                media
+              )}
+
+              {(slide.title || slide.subtitle) && (
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-primary-950/90 via-primary-950/50 to-transparent p-5 sm:p-7">
+                  {slide.title ? (
+                    <h2 className="text-xl font-bold text-white sm:text-2xl">{slide.title}</h2>
+                  ) : null}
+                  {slide.subtitle ? (
+                    <p className="mt-1 max-w-2xl text-sm leading-7 text-primary-100">
+                      {slide.subtitle}
+                    </p>
+                  ) : null}
+                </div>
+              )}
+            </div>
+          )
+        })}
+
+        {slides.length > 1 ? (
+          <>
+            <button
+              type="button"
+              onClick={goPrev}
+              className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/85 p-2 text-primary-950 shadow transition-colors hover:bg-white"
+              aria-label="الصورة السابقة"
+            >
+              ›
+            </button>
+            <button
+              type="button"
+              onClick={goNext}
+              className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-full bg-white/85 p-2 text-primary-950 shadow transition-colors hover:bg-white"
+              aria-label="الصورة التالية"
+            >
+              ‹
+            </button>
+
+            <div className="absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 gap-1.5">
+              {slides.map((slide, slideIndex) => (
+                <button
+                  key={slide.id}
+                  type="button"
+                  onClick={() => setIndex(slideIndex)}
+                  className={`h-2 rounded-full transition-all ${
+                    slideIndex === index ? "w-6 bg-accent-400" : "w-2 bg-white/70 hover:bg-white"
+                  }`}
+                  aria-label={`عرض الصورة ${slideIndex + 1}`}
+                  aria-current={slideIndex === index}
+                />
+              ))}
+            </div>
+          </>
+        ) : null}
+      </div>
+
+      {slides.length > 1 ? (
+        <p className="bg-white px-4 py-1.5 text-center text-[11px] text-gray-500">
+          {index + 1} / {slides.length}
+          {config.autoPlay ? ` • تقليب تلقائي كل ${config.durationSeconds} ثانية` : " • تقليب يدوي"}
+        </p>
+      ) : null}
+
+      <span className="sr-only">{active.title}</span>
+    </section>
+  )
+}

@@ -1,0 +1,54 @@
+"use client"
+
+import { createElement, useEffect, useState } from "react"
+import {
+  PAGE_CONTENT_UPDATED_EVENT,
+  getPageField,
+  type PageKey,
+} from "@/lib/store/page-content"
+
+type EditableTextProps = {
+  page: PageKey
+  field: string
+  fallback: string
+  as?: keyof JSX.IntrinsicElements
+  className?: string
+  preserveLines?: boolean
+}
+
+/**
+ * نص قابل للتحرير من Live Editor: يعرض القيمة المحفوظة إن وُجدت
+ * وإلا النص الأصلي، ويتحدّث فوراً عند الحفظ. القيمة الابتدائية هي
+ * النص الأصلي حتى تتطابق نسخة التصدير الثابت مع أول رسم في المتصفح.
+ */
+export function EditableText({
+  page,
+  field,
+  fallback,
+  as = "span",
+  className,
+  preserveLines = false,
+}: EditableTextProps) {
+  const [value, setValue] = useState(fallback)
+
+  useEffect(() => {
+    const sync = () => setValue(getPageField(page, field))
+    sync()
+    window.addEventListener(PAGE_CONTENT_UPDATED_EVENT, sync)
+    window.addEventListener("storage", sync)
+    return () => {
+      window.removeEventListener(PAGE_CONTENT_UPDATED_EVENT, sync)
+      window.removeEventListener("storage", sync)
+    }
+  }, [page, field])
+
+  const classes = preserveLines
+    ? `whitespace-pre-line ${className ?? ""}`.trim()
+    : className
+
+  return createElement(
+    as,
+    { className: classes },
+    value && value.trim() ? value : fallback,
+  )
+}

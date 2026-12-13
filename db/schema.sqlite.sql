@@ -1,0 +1,293 @@
+-- ============================================================
+-- Mirad Static Store — Cloudflare D1 (SQLite) schema
+-- Brand isolation: brand_id ('mirad' | 'dreyyoo')
+-- ============================================================
+-- ملاحظات:
+-- * SQLite لا يدعم أنواع ENUM/JSONB، لذا تُستخدم TEXT + CHECK.
+-- * كل قيد UNIQUE يشمل brand_id حتى لا تتعارض بيانات مِيرَاد مع DrEyYoO.
+-- * كل جدول يحمل brand_id (بما فيها reviews و stock_notifications).
+-- ============================================================
+
+PRAGMA foreign_keys = ON;
+
+-- Table: brands
+CREATE TABLE IF NOT EXISTS brands (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name_ar TEXT NOT NULL,
+  name_en TEXT,
+  logo_url TEXT,
+  description_ar TEXT,
+  description_en TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Table: users
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  full_name_ar TEXT NOT NULL,
+  full_name_en TEXT,
+  email TEXT NOT NULL,
+  -- لا تُخزَّن كلمات مرور نصية. عند أول دخول تُثبَّت تجزئة PBKDF2-SHA256 هنا.
+  password_hash TEXT,
+  password_salt TEXT,
+  password_iterations INTEGER,
+  password_set_at TEXT,
+  phone TEXT,
+  role TEXT NOT NULL DEFAULT 'customer'
+    CHECK (role IN ('customer', 'guest', 'admin', 'moderator', 'super_admin')),
+  is_email_verified INTEGER NOT NULL DEFAULT 0 CHECK (is_email_verified IN (0, 1)),
+  last_login_at TEXT,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (brand_id, email)
+);
+
+-- Table: site_content
+CREATE TABLE IF NOT EXISTS site_content (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  key_name TEXT NOT NULL,
+  value_ar TEXT NOT NULL,
+  value_en TEXT,
+  locale TEXT NOT NULL DEFAULT 'ar' CHECK (locale IN ('ar', 'en')),
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (brand_id, key_name)
+);
+
+-- Table: banners
+-- كل بانر = صورة واحدة، ويمكن ربط 1..10 بانرات كمجموعة تقليب
+CREATE TABLE IF NOT EXISTS banners (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title_ar TEXT NOT NULL,
+  title_en TEXT,
+  description_ar TEXT,
+  description_en TEXT,
+  image_url TEXT NOT NULL,
+  link_url TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  carousel_duration INTEGER NOT NULL DEFAULT 5000, -- مدة التقليب بالمللي ثانية
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Table: catalog_items
+-- type = 'product' (منتج فردي) أو 'package' (باكدجة)
+CREATE TABLE IF NOT EXISTS catalog_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  name_ar TEXT NOT NULL,
+  name_en TEXT,
+  description_ar TEXT,
+  description_en TEXT,
+  type TEXT NOT NULL DEFAULT 'product' CHECK (type IN ('product', 'package')),
+  weight REAL,                              -- الوزن بالكيلوجرام
+  price REAL NOT NULL,
+  compare_at_price REAL,                    -- السعر قبل الخصم
+  sku TEXT,
+  stock_quantity INTEGER NOT NULL DEFAULT 0,
+  is_available INTEGER NOT NULL DEFAULT 1 CHECK (is_available IN (0, 1)),
+  is_featured INTEGER NOT NULL DEFAULT 0 CHECK (is_featured IN (0, 1)),
+  image_url TEXT,
+  package_items_json TEXT,                  -- عناصر الباكدجة (JSON)
+  metadata_json TEXT,                       -- المكونات وطريقة الاستخدام وغيرها (JSON)
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (brand_id, sku)
+);
+
+-- Table: stock_notifications
+CREATE TABLE IF NOT EXISTS stock_notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  catalog_item_id INTEGER NOT NULL REFERENCES catalog_items(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  is_notified INTEGER NOT NULL DEFAULT 0 CHECK (is_notified IN (0, 1)),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (brand_id, catalog_item_id, email)
+);
+
+-- Table: reviews
+CREATE TABLE IF NOT EXISTS reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  catalog_item_id INTEGER NOT NULL REFERENCES catalog_items(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  title_ar TEXT,
+  title_en TEXT,
+  comment_ar TEXT NOT NULL,
+  comment_en TEXT,
+  is_approved INTEGER NOT NULL DEFAULT 0 CHECK (is_approved IN (0, 1)),
+  is_featured INTEGER NOT NULL DEFAULT 0 CHECK (is_featured IN (0, 1)),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Table: coupons
+CREATE TABLE IF NOT EXISTS coupons (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL,
+  name_ar TEXT NOT NULL,
+  name_en TEXT,
+  type TEXT NOT NULL CHECK (type IN ('percentage', 'fixed')),
+  value REAL NOT NULL,
+  min_order_amount REAL,
+  max_uses INTEGER,
+  uses_count INTEGER NOT NULL DEFAULT 0,
+  is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  expires_at TEXT,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (brand_id, code)
+);
+
+-- Table: shipping_rates
+CREATE TABLE IF NOT EXISTS shipping_rates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  province TEXT NOT NULL,
+  price REAL NOT NULL,
+  is_free_above_amount REAL,
+  is_free INTEGER NOT NULL DEFAULT 0 CHECK (is_free IN (0, 1)),
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (brand_id, province)
+);
+
+-- Table: orders
+CREATE TABLE IF NOT EXISTS orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled')),
+
+  payment_method TEXT NOT NULL DEFAULT 'cash_on_delivery'
+    CHECK (payment_method IN ('cash_on_delivery', 'wallet', 'mada', 'paypal')),
+  payment_status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (payment_status IN ('pending', 'paid', 'failed', 'refunded')),
+
+  subtotal REAL NOT NULL DEFAULT 0,
+  discount_amount REAL NOT NULL DEFAULT 0,
+  shipping_amount REAL NOT NULL DEFAULT 0,
+  total_amount REAL NOT NULL DEFAULT 0,
+
+  province TEXT,
+  city TEXT,
+  address_detail TEXT,
+  postal_code TEXT,
+
+  customer_name_ar TEXT NOT NULL,
+  customer_name_en TEXT,
+  customer_phone TEXT,
+  customer_email TEXT,
+
+  notes_ar TEXT,
+  notes_en TEXT,
+
+  coupon_code TEXT,
+  payment_reference TEXT,
+  receipt_url TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  completed_at TEXT
+);
+
+-- Table: order_items
+-- بنود الطلب: منتج/باكدج + المتغيّر المختار (الوزن/الحجم) + الكمية والسعر وقت الطلب.
+CREATE TABLE IF NOT EXISTS order_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  catalog_item_id INTEGER REFERENCES catalog_items(id) ON DELETE SET NULL,
+  item_type TEXT NOT NULL DEFAULT 'product'
+    CHECK (item_type IN ('product', 'package')),
+  name_ar TEXT NOT NULL,
+  variant_id TEXT,
+  variant_label TEXT,
+  sku TEXT,
+  unit_price REAL NOT NULL DEFAULT 0,
+  quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
+  line_total REAL NOT NULL DEFAULT 0,
+  free_shipping INTEGER NOT NULL DEFAULT 0 CHECK (free_shipping IN (0, 1)),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- ============================================================
+-- Indexes for brand-scoped queries
+-- ============================================================
+CREATE INDEX IF NOT EXISTS idx_brands_brand_id ON brands(brand_id);
+CREATE INDEX IF NOT EXISTS idx_users_brand_id ON users(brand_id);
+CREATE INDEX IF NOT EXISTS idx_site_content_brand_id ON site_content(brand_id);
+CREATE INDEX IF NOT EXISTS idx_banners_brand_id ON banners(brand_id);
+CREATE INDEX IF NOT EXISTS idx_catalog_items_brand_id ON catalog_items(brand_id);
+CREATE INDEX IF NOT EXISTS idx_catalog_items_brand_type ON catalog_items(brand_id, type);
+CREATE INDEX IF NOT EXISTS idx_stock_notifications_brand_id ON stock_notifications(brand_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_brand_id ON reviews(brand_id);
+CREATE INDEX IF NOT EXISTS idx_reviews_item ON reviews(brand_id, catalog_item_id);
+CREATE INDEX IF NOT EXISTS idx_coupons_brand_id ON coupons(brand_id);
+CREATE INDEX IF NOT EXISTS idx_shipping_rates_brand_id ON shipping_rates(brand_id);
+CREATE INDEX IF NOT EXISTS idx_orders_brand_id ON orders(brand_id);
+CREATE INDEX IF NOT EXISTS idx_orders_brand_status ON orders(brand_id, status);
+CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id);
+CREATE INDEX IF NOT EXISTS idx_order_items_brand_id ON order_items(brand_id);
+
+-- ============================================================
+-- Default Mirad reference rows (idempotent)
+-- ============================================================
+INSERT OR IGNORE INTO brands (name_ar, name_en, logo_url, description_ar, brand_id, sort_order)
+VALUES ('مِيرَاد', 'Mirad', '/images/mirad/logo-mirad.jpg', 'متجر مِيرَاد للمنتجات الطبيعية والحنا والباكدجات', 'mirad', 1);
+
+INSERT OR IGNORE INTO site_content (key_name, value_ar, value_en, locale, brand_id)
+VALUES
+  ('brand_name', 'مِيرَاد', 'Mirad', 'ar', 'mirad'),
+  ('welcome_message', 'مرحباً بكم في متجر مِيرَاد', 'Welcome to Mirad Store', 'ar', 'mirad'),
+  ('shipping_policy', 'سياسة الشحن: نشحن إلى جميع محافظات مصر خلال 2-5 أيام عمل، والشحن مجاني لباكدجي الفخامة والملكة', 'Shipping policy: across Egypt within 2-5 business days; free for Fakhama and Queen bundles', 'ar', 'mirad'),
+  ('return_policy', 'سياسة الإرجاع: يمكن مناقشة الاستبدال خلال 14 يوماً للمنتجات المغلقة وغير المستخدمة', 'Return policy: exchange within 14 days for unopened unused products', 'ar', 'mirad');
+
+INSERT OR IGNORE INTO coupons (code, name_ar, name_en, type, value, brand_id)
+VALUES ('WELCOME10', 'كوبون ترحيبي 10%', 'Welcome Coupon', 'percentage', 10, 'mirad');
+
+-- أسعار الشحن المعتمدة للمحافظات الـ27 (بالجنيه المصري).
+-- المصدر الموحّد في الواجهة: src/lib/shipping/egypt.ts
+INSERT OR IGNORE INTO shipping_rates (province, price, is_free, is_free_above_amount, brand_id, sort_order)
+VALUES
+  ('القاهرة', 112.00, 0, NULL, 'mirad', 1),
+  ('الجيزة', 112.00, 0, NULL, 'mirad', 2),
+  ('الإسكندرية', 117.00, 0, NULL, 'mirad', 3),
+  ('القليوبية', 125.00, 0, NULL, 'mirad', 4),
+  ('الدقهلية', 125.00, 0, NULL, 'mirad', 5),
+  ('الشرقية', 125.00, 0, NULL, 'mirad', 6),
+  ('الغربية', 125.00, 0, NULL, 'mirad', 7),
+  ('المنوفية', 125.00, 0, NULL, 'mirad', 8),
+  ('البحيرة', 125.00, 0, NULL, 'mirad', 9),
+  ('كفر الشيخ', 125.00, 0, NULL, 'mirad', 10),
+  ('دمياط', 125.00, 0, NULL, 'mirad', 11),
+  ('بورسعيد', 125.00, 0, NULL, 'mirad', 12),
+  ('الإسماعيلية', 125.00, 0, NULL, 'mirad', 13),
+  ('السويس', 125.00, 0, NULL, 'mirad', 14),
+  ('الفيوم', 155.00, 0, NULL, 'mirad', 15),
+  ('بني سويف', 155.00, 0, NULL, 'mirad', 16),
+  ('المنيا', 155.00, 0, NULL, 'mirad', 17),
+  ('أسيوط', 155.00, 0, NULL, 'mirad', 18),
+  ('سوهاج', 155.00, 0, NULL, 'mirad', 19),
+  ('قنا', 155.00, 0, NULL, 'mirad', 20),
+  ('الأقصر', 155.00, 0, NULL, 'mirad', 21),
+  ('أسوان', 155.00, 0, NULL, 'mirad', 22),
+  ('البحر الأحمر', 155.00, 0, NULL, 'mirad', 23),
+  ('مطروح', 155.00, 0, NULL, 'mirad', 24),
+  ('شمال سيناء', 300.00, 0, NULL, 'mirad', 25),
+  ('جنوب سيناء', 300.00, 0, NULL, 'mirad', 26),
+  ('الوادي الجديد', 300.00, 0, NULL, 'mirad', 27);

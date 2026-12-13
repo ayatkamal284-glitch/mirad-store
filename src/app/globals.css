@@ -1,30 +1,115 @@
-/* @tailwind base;
-/* @tailwind components;
-/* @tailwind utilities; */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-/* RTL direction — اعمال اتجاهrtl لجميع العناصر */
-html[dir="rtl"],
-body[dir="rtl"] {
+/* ============================================================
+   مِيرَاد — نظام الألوان والاتجاه RTL
+   القيم الافتراضية هي هوية مِيرَاد، ويمكن تبديلها لكل براند
+   عبر متغيّرات CSS (انظر src/lib/theme) دون تغيير المكوّنات.
+   ============================================================ */
+:root {
+  /* Primary — الأخضر الحرجي المستمد من شعار مِيرَاد */
+  --color-primary-50: 241 247 243;
+  --color-primary-100: 221 238 228;
+  --color-primary-200: 187 220 203;
+  --color-primary-300: 143 196 171;
+  --color-primary-400: 95 167 135;
+  --color-primary-500: 46 125 91;
+  --color-primary-600: 37 106 76;
+  --color-primary-700: 28 84 60;
+  --color-primary-800: 18 61 43;
+  --color-primary-900: 11 46 30;
+  --color-primary-950: 8 28 20;
+
+  /* Accent — ذهبي دافئ للتفاصيل والعروض */
+  --color-accent-50: 253 249 235;
+  --color-accent-100: 250 240 208;
+  --color-accent-200: 244 224 160;
+  --color-accent-300: 236 203 106;
+  --color-accent-400: 226 181 63;
+  --color-accent-500: 201 155 38;
+  --color-accent-600: 170 125 28;
+  --color-accent-700: 136 97 23;
+  --color-accent-800: 108 77 20;
+  --color-accent-900: 88 63 19;
+
+  /* Surface / Ink */
+  --color-surface: 250 249 245;
+  --color-ink: 24 33 29;
+
+  --font-arabic: "Tajawal", "Noto Naskh Arabic", "Segoe UI", sans-serif;
+}
+
+html,
+body {
   direction: rtl;
   text-align: right;
 }
 
-/* Override Tailwind's default left/right utilities for RTL */
-.rtl\:left {
-  left: 0 !important;
-}
-.rtl\:right {
-  right: 0 !important;
+html {
+  scroll-behavior: smooth;
 }
 
-/* Arabic typography enhancements */
+body {
+  font-family: var(--font-arabic);
+  background-color: rgb(var(--color-surface));
+  color: rgb(var(--color-ink));
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
 .arabic {
-  font-family: "Tajawal", "Noto Naskh Arabic", sans-serif;
+  font-family: var(--font-arabic);
   text-align: right;
 }
 
-/* Focus styles for accessibility */
+/* Arabic numerals stay LTR inside RTL text (prices, phone numbers) */
+.numeric {
+  direction: ltr;
+  unicode-bidi: embed;
+  display: inline-block;
+}
+
+/* Elements that must mirror in RTL */
+.rtl-flip {
+  transform: scaleX(-1);
+}
+
+/* Visible focus for keyboard users */
 *:focus-visible {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid rgb(var(--color-primary-500));
   outline-offset: 2px;
+}
+
+/* Accessible skip link */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  right: 1rem;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  background: rgb(var(--color-primary-700));
+  color: #fff;
+}
+.skip-link:focus {
+  top: 1rem;
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-brand bg-primary-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-accent {
+    @apply inline-flex items-center justify-center gap-2 rounded-brand bg-accent-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-600 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .card {
+    @apply rounded-brand border border-black/5 bg-white p-4 shadow-sm;
+  }
+
+  .input-field {
+    @apply w-full rounded-brand border border-black/10 bg-white px-3 py-2 text-sm outline-none transition-colors focus:border-primary-500;
+  }
 }

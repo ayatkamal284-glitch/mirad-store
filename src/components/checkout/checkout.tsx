@@ -1,387 +1,765 @@
-import { useCart } from "@/lib/cart/cart"
-import { calculateSubtotal, calculateCartShipping, calculateFinalTotal, EgyptProvince } from "@/lib/pricing/pricing"
-import { applyCouponToCart, validateCoupon } from "@/lib/coupons/coupons"
-import { incrementCouponUsage } from "@/lib/coupons/coupons"
-import { useState, useEffect } from "react"
+"use client"
 
-interface CartItem {
-  id: number
-  type: 'product' | 'package'
-  name_ar: string
-  price: number
-  quantity: number
-  weight: number | null
-  metadata_json: string | null
+import Link from "next/link"
+import { useEffect, useMemo, useRef, useState } from "react"
+import {
+  clearCart,
+  getCartSubtotal,
+  hasFreeShippingItem,
+  useCart,
+} from "@/lib/cart/cart"
+import {
+  calculateShipping,
+  EGYPT_PROVINCES,
+  formatEGP,
+  readShippingSettings,
+} from "@/lib/shipping/egypt"
+import {
+  incrementCouponUsage,
+  readAppliedCoupon,
+  setAppliedCoupon,
+  validateCoupon,
+} from "@/lib/coupons/coupons"
+import {
+  fileToDataUrl,
+  getCustomerByPhone,
+  normalizePhone,
+  placeOrder,
+  type OrderRecord,
+  type PaymentMethod,
+} from "@/lib/checkout/orders"
+import { readPaymentSettings } from "@/lib/checkout/payment-config"
+import { WHATSAPP_URL } from "@/lib/catalog/contact"
+
+const PROVINCE_STORAGE_KEY = "mirad_cart_province"
+const PENDING_KEY = "mirad_checkout_pending"
+
+type CheckoutForm = {
+  name: string
+  phone: string
+  email: string
+  province: string
+  city: string
+  address: string
+  notes: string
 }
 
-export default function CheckoutPage() {
-  const cartState = useCart()
-  const [formData, setFormData] = useState<{
-    full_name_ar: string
-    full_name_en: string
-    email: string
-    phone: string
-    province: EgyptProvince
-    payment_method: 'cod' | 'wallet'
-    wallet_number: string
-    notes_ar: string
-  }>({
-    full_name_ar: '',
-    full_name_en: '',
-    email: '',
-    phone: '',
-    province: 'الرياض',
-    payment_method: 'cod',
-    wallet_number: '',
-    notes_ar: '',
-  })
+const EMPTY_FORM: CheckoutForm = {
+  name: "",
+  phone: "",
+  email: "",
+  province: "",
+  city: "",
+  address: "",
+  notes: "",
+}
 
-  const [couponCode, setCouponCode] = useState<string>('')
-  const [couponError, setCouponError] = useState<string>('')
-  const [couponDiscount, setCouponDiscount] = useState<number>(0)
-  const [isSubmitting, setIsSubmitting] = useState(false)
+function validatePhone(phone: string): boolean {
+  const digits = normalizePhone(phone).replace(/\D/g, "")
+  return digits.length >= 10
+}
 
-  // Calculate cart totals
-  const subtotal = cartState.items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
+export default function CheckoutView() {
+  const { cart, ready } = useCart()
+  const [form, setForm] = useState<CheckoutForm>(EMPTY_FORM)
+  const [lookupPhone, setLookupPhone] = useState("")
+  const [lookupMessage, setLookupMessage] = useState<string | null>(null)
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash_on_delivery")
+  const [walletReference, setWalletReference] = useState("")
+  const [receiptDataUrl, setReceiptDataUrl] = useState<string | null>(null)
+  const [receiptName, setReceiptName] = useState("")
+  const [receiptError, setReceiptError] = useState("")
+  const [couponInput, setCouponInput] = useState("")
+  const [appliedCoupon, setAppliedCouponState] = useState<string | null>(null)
+  const [couponMessage, setCouponMessage] = useState<{ type: "error" | "success"; text: string } | null>(null)
+  const [agree, setAgree] = useState(false)
+  const [error, setError] = useState("")
+  const [submitting, setSubmitting] = useState(false)
+  const [placedOrder, setPlacedOrder] = useState<OrderRecord | null>(null)
+  const receiptInputRef = useRef<HTMLInputElement | null>(null)
+
+  const paymentSettings = useMemo(() => readPaymentSettings(), [])
+  const shippingSettings = useMemo(() => readShippingSettings(), [])
+
+  // ضبط طريقة الدفع حسب ما هو مفعّل من الإعدادات
+  useEffect(() => {
+    if (paymentMethod === "cash_on_delivery" && !paymentSettings.codEnabled && paymentSettings.walletEnabled) {
+      setPaymentMethod("wallet")
+    }
+    if (paymentMethod === "wallet" && !paymentSettings.walletEnabled && paymentSettings.codEnabled) {
+      setPaymentMethod("cash_on_delivery")
+    }
+  }, [paymentMethod, paymentSettings])
+
+  useEffect(() => {
+    if (!ready) return
+    try {
+      const savedProvince = window.localStorage.getItem(PROVINCE_STORAGE_KEY)
+      const savedCoupon = readAppliedCoupon()
+
+      let savedForm: Partial<CheckoutForm> = {}
+      const pending = window.localStorage.getItem(PENDING_KEY)
+      if (pending) savedForm = JSON.parse(pending) as Partial<CheckoutForm>
+
+      setForm((previous) => ({
+        ...previous,
+        ...savedForm,
+        province:
+          savedProvince && (EGYPT_PROVINCES as readonly string[]).includes(savedProvince)
+            ? savedProvince
+            : previous.province,
+      }))
+
+      if (savedCoupon) {
+        setAppliedCouponState(savedCoupon)
+        setCouponInput(savedCoupon)
+      }
+    } catch {
+      // تجاهل
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready])
+
+  useEffect(() => {
+    if (!ready) return
+    try {
+      window.localStorage.setItem(PENDING_KEY, JSON.stringify(form))
+    } catch {
+      // تجاهل
+    }
+  }, [form, ready])
+
+  const subtotal = useMemo(() => getCartSubtotal(cart), [cart])
+  const freeShippingItem = useMemo(() => hasFreeShippingItem(cart), [cart])
+  const shipping = useMemo(
+    () =>
+      calculateShipping({
+        province: form.province || null,
+        subtotal,
+        hasFreeShippingItem: freeShippingItem,
+        settings: shippingSettings,
+      }),
+    [form.province, subtotal, freeShippingItem, shippingSettings],
   )
 
-  // Calculate shipping
-  const shipping = calculateCartShipping(cartState.items.map((i: any) => ({
-    price: i.price,
-    metadata_json: i.metadata_json,
-    quantity: i.quantity,
-  })))
+  const couponValidation = useMemo(() => {
+    if (!appliedCoupon) return null
+    return validateCoupon(appliedCoupon, subtotal)
+  }, [appliedCoupon, subtotal])
+  const discount = couponValidation?.isValid ? couponValidation.discountAmount : 0
+  const total = Math.max(0, subtotal - discount + shipping.amount)
 
-  // Calculate totals
-  const totalBeforeCoupon = subtotal + shipping.price
-  const totalAfterShipping = totalBeforeCoupon
+  const updateField = (field: keyof CheckoutForm, value: string) => {
+    setForm((previous) => ({ ...previous, [field]: value }))
+  }
 
-  // Coupon handling
-  useEffect(() => {
-    if (couponCode) {
-      const result = validateCoupon(couponCode, cartState.totalBeforeDiscount)
-      if (result.isValid) {
-        setCouponDiscount(result.discountAmount)
-        setCouponError('')
-        // Increment usage after validation
-        incrementCouponUsage(couponCode)
-      } else {
-        setCouponError(result.error || 'كوبون غير صالح')
-        setCouponDiscount(0)
-      }
+  const handleLookup = () => {
+    const profile = getCustomerByPhone(lookupPhone)
+    if (!profile) {
+      setLookupMessage("لا يوجد طلب سابق بهذا الرقم — يمكنك المتابعة كزائرة دون أي مشكلة.")
+      return
     }
-  }, [couponCode])
+    setForm((previous) => ({
+      ...previous,
+      name: profile.name || previous.name,
+      phone: profile.phone || previous.phone,
+      email: profile.email || previous.email,
+      province: profile.province || previous.province,
+      city: profile.city || previous.city,
+      address: profile.address_detail || previous.address,
+    }))
+    setLookupMessage(`أهلاً بك مجدداً يا ${profile.name}. تم استرجاع بياناتك.`)
+  }
 
-  // Apply coupon to cart totals
-  const finalTotal = calculateFinalTotal(totalAfterShipping, couponDiscount)
+  const handleApplyCoupon = () => {
+    const validation = validateCoupon(couponInput, subtotal)
+    if (!validation.isValid) {
+      setCouponMessage({ type: "error", text: validation.error ?? "كود غير صالح" })
+      setAppliedCouponState(null)
+      setAppliedCoupon(null)
+      return
+    }
+    const code = validation.coupon?.code ?? couponInput.trim().toUpperCase()
+    setAppliedCouponState(code)
+    setCouponInput(code)
+    setAppliedCoupon(code)
+    setCouponMessage({ type: "success", text: `تم تطبيق خصم ${formatEGP(validation.discountAmount)}` })
+  }
 
-  // Handle form submission
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setIsSubmitting(true)
+  const handleRemoveCoupon = () => {
+    setAppliedCouponState(null)
+    setAppliedCoupon(null)
+    setCouponInput("")
+    setCouponMessage(null)
+  }
 
+  const handleReceipt = async (file: File | undefined) => {
+    setReceiptError("")
+    if (!file) {
+      setReceiptDataUrl(null)
+      setReceiptName("")
+      return
+    }
     try {
-      // Create order
-      const orderNumber = `ORDER-${new Date().toISOString().slice(0, 10)}-${Math.floor(1000 + Math.random() * 9000)}`
-
-      const newOrder = {
-        id: Date.now(),
-        user_id: 0, // Guest — no user ID
-        brand_id: 'mirad',
-        status: 'pending',
-        payment_method: formData.payment_method,
-        payment_status: 'pending',
-        subtotal: cartState.totalBeforeDiscount,
-        discount_amount: couponDiscount,
-        shipping_amount: shipping.price,
-        total_amount: finalTotal,
-        province: formData.province,
-        city: '',
-        address_detail: '',
-        postal_code: '',
-        customer_name_ar: formData.full_name_ar,
-        customer_name_en: formData.full_name_en,
-        customer_phone: formData.phone,
-        notes_ar: formData.notes_ar,
-        coupon_code: couponCode,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      }
-
-      // In real app, would save to DB via API
-      // For now, just store in localStorage
-      const orders = JSON.parse(localStorage.getItem('mirad_orders') || '[]')
-      orders.unshift(newOrder)
-      localStorage.setItem('mirad_orders', JSON.stringify(orders))
-
-      // Increment coupon usage if applied
-      if (couponCode) {
-        incrementCouponUsage(couponCode)
-      }
-
-      // Clear cart
-      // cartInstance.clearCart() — would use context
-
-      // Redirect to order success page
-      // window.location.href = `/order-success/${orderNumber}`
-      alert('تم نجاح طلبك!\nرقم الطلب: ' + orderNumber)
-    } catch (error) {
-      console.error('Checkout error:', error)
-      alert('حدث خطأ أثناء معالجة الطلب، يرجى المحاولة مرة أخرى')
-    } finally {
-      setIsSubmitting(false)
+      const dataUrl = await fileToDataUrl(file)
+      setReceiptDataUrl(dataUrl)
+      setReceiptName(file.name)
+    } catch (err) {
+      setReceiptDataUrl(null)
+      setReceiptName("")
+      setReceiptError(err instanceof Error ? err.message : "تعذّر رفع الصورة")
     }
   }
 
-  // If cart is empty, redirect
-  if (cartState.itemCount === 0) {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError("")
+
+    if (cart.items.length === 0) {
+      setError("سلتك فارغة، أضيفي منتجاً أولاً.")
+      return
+    }
+    if (!form.name.trim()) {
+      setError("اكتبي الاسم الكامل.")
+      return
+    }
+    if (!validatePhone(form.phone)) {
+      setError("اكتبي رقم هاتف صحيح (11 رقماً على الأقل).")
+      return
+    }
+    if (!form.province) {
+      setError("اختاري المحافظة لحساب الشحن.")
+      return
+    }
+    if (!form.address.trim()) {
+      setError("اكتبي العنوان بالتفصيل (الشارع/العلامة المميزة).")
+      return
+    }
+    if (paymentMethod === "wallet" && !receiptDataUrl) {
+      setError("أرفقي صورة إيصال التحويل، أو اختاري الدفع عند الاستلام.")
+      return
+    }
+    if (!agree) {
+      setError("يرجى الموافقة على سياسة الشحن والاستبدال.")
+      return
+    }
+    if (paymentMethod === "cash_on_delivery" && !paymentSettings.codEnabled) {
+      setError("الدفع عند الاستلام غير مفعّل حالياً، اختاري المحافظ الإلكترونية.")
+      return
+    }
+    if (paymentMethod === "wallet" && !paymentSettings.walletEnabled) {
+      setError("الدفع بالمحافظ الإلكترونية غير مفعّل حالياً، اختاري الدفع عند الاستلام.")
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const { order } = await placeOrder({
+        customer_name_ar: form.name.trim(),
+        customer_phone: form.phone.trim(),
+        customer_email: form.email.trim(),
+        province: form.province,
+        city: form.city.trim(),
+        address_detail: form.address.trim(),
+        notes_ar: form.notes.trim(),
+        payment_method: paymentMethod,
+        payment_reference: paymentMethod === "wallet" ? walletReference.trim() || null : null,
+        receipt_data_url: paymentMethod === "wallet" ? receiptDataUrl : null,
+        coupon_code: appliedCoupon,
+        items: cart.items,
+        subtotal,
+        discount_amount: discount,
+        shipping_amount: shipping.amount,
+        total_amount: total,
+      })
+
+      if (appliedCoupon) incrementCouponUsage(appliedCoupon)
+      clearCart()
+      setAppliedCoupon(null)
+      try {
+        window.localStorage.removeItem(PENDING_KEY)
+      } catch {
+        // تجاهل
+      }
+      setPlacedOrder(order)
+      window.scrollTo({ top: 0, behavior: "smooth" })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "حدث خطأ أثناء تسجيل الطلب، حاولي مرة أخرى.")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (placedOrder) {
     return (
-      <div className="arabic min-h-screen flex items-center justify-center px-4">
-        <p className="text-xl text-gray-600">
-          السلة فارغة، يرجى إضافة منتجات لإتمام الطلب
-        </p>
+      <div className="mx-auto max-w-3xl px-4 py-12">
+        <div className="rounded-brand border border-primary-200 bg-white p-8 shadow-sm">
+          <div className="text-center">
+            <span className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-primary-100 text-3xl" aria-hidden="true">
+              ✓
+            </span>
+            <h1 className="mt-4 text-3xl font-bold text-primary-950">تم تسجيل طلبك بنجاح</h1>
+            <p className="mt-2 text-sm leading-7 text-gray-600">
+              وصل طلبك إلى مِيرَاد مباشرة، ولا تحتاجين لأي تأكيد على واتساب. سنبدأ تجهيزه
+              ونتواصل معك عند الشحن.
+            </p>
+          </div>
+
+          <div className="mt-6 rounded-brand bg-primary-50 p-4 text-center">
+            <p className="text-sm text-primary-800">رقم الطلب</p>
+            <p className="numeric mt-1 text-2xl font-bold text-primary-950">{placedOrder.order_number}</p>
+          </div>
+
+          <dl className="mt-6 space-y-2 border-t border-black/5 pt-4 text-sm">
+            {placedOrder.items.map((line) => (
+              <div key={`${line.type}-${line.id}-${line.variantId}`} className="flex items-center justify-between gap-3">
+                <dt className="text-gray-700">
+                  {line.name} <span className="text-xs text-gray-500">({line.variantLabel}) × {line.quantity}</span>
+                </dt>
+                <dd className="font-bold text-primary-950">{formatEGP(line.lineTotal)}</dd>
+              </div>
+            ))}
+            <div className="flex items-center justify-between border-t border-black/5 pt-2">
+              <dt className="text-gray-600">الشحن</dt>
+              <dd className="font-bold text-primary-950">
+                {placedOrder.shipping_amount === 0 ? "مجاني" : formatEGP(placedOrder.shipping_amount)}
+              </dd>
+            </div>
+            {placedOrder.discount_amount > 0 && (
+              <div className="flex items-center justify-between">
+                <dt className="text-gray-600">خصم الكوبون</dt>
+                <dd className="font-bold text-primary-700">− {formatEGP(placedOrder.discount_amount)}</dd>
+              </div>
+            )}
+            <div className="flex items-center justify-between border-t border-black/5 pt-2 text-base">
+              <dt className="font-bold text-primary-950">الإجمالي</dt>
+              <dd className="text-xl font-bold text-primary-900">{formatEGP(placedOrder.total_amount)}</dd>
+            </div>
+          </dl>
+
+          {placedOrder.payment_method === "wallet" ? (
+            <div className="mt-5 rounded-brand border border-accent-300 bg-accent-50 p-4 text-sm leading-7 text-gray-700">
+              <p className="font-bold text-primary-900">الدفع بالمحفظة الإلكترونية</p>
+              <p className="mt-1">
+                حوّلي <strong>{formatEGP(placedOrder.total_amount)}</strong> إلى{" "}
+                <span className="numeric font-bold" dir="ltr">{paymentSettings.walletNumber}</span>{" "}
+                ({paymentSettings.walletName}) عبر {paymentSettings.walletChannels}.
+              </p>
+              <p className="mt-1">تم ربط إيصال التحويل بطلبك، وسيتم تأكيد الدفع من فريق مِيرَاد.</p>
+            </div>
+          ) : (
+            <div className="mt-5 rounded-brand border border-accent-300 bg-accent-50 p-4 text-sm leading-7 text-gray-700">
+              <p className="font-bold text-primary-900">الدفع عند الاستلام</p>
+              <p className="mt-1">ادفعي المبلغ نقداً عند استلام الطلب من مندوب الشحن.</p>
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+            <Link
+              href="/products/"
+              className="rounded-brand bg-primary-800 px-6 py-3 text-center text-sm font-bold text-white transition-colors hover:bg-primary-700"
+            >
+              متابعة التسوق
+            </Link>
+            <a
+              href={WHATSAPP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-brand border border-primary-700 px-6 py-3 text-center text-sm font-bold text-primary-800 transition-colors hover:bg-primary-50"
+            >
+              تواصلي معنا على واتساب
+            </a>
+          </div>
+          <p className="mt-3 text-center text-xs text-gray-500">
+            احتفظي برقم الطلب للمتابعة. يمكنك أيضاً استرجاع بياناتك برقم الهاتف في طلبك القادم.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!ready) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-16">
+        <p className="text-center text-sm text-gray-500">جارٍ تحميل بيانات الطلب…</p>
+      </div>
+    )
+  }
+
+  if (cart.items.length === 0) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 text-center">
+        <h1 className="text-2xl font-bold text-primary-950">لا يوجد ما يمكن إتمامه الآن</h1>
+        <p className="mt-3 text-sm text-gray-600">سلتك فارغة، أضيفي منتجاً أو باكدجاً ثم عودي لإتمام الطلب.</p>
+        <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+          <Link href="/products/" className="rounded-brand bg-primary-800 px-6 py-3 text-sm font-bold text-white hover:bg-primary-700">
+            تصفّحي المنتجات
+          </Link>
+          <Link href="/packages/" className="rounded-brand border border-primary-700 px-6 py-3 text-sm font-bold text-primary-800 hover:bg-primary-50">
+            تصفّحي الباكدجات
+          </Link>
+        </div>
       </div>
     )
   }
 
   return (
-    <main className="arabic">
-      <div className="max-w-3xl mx-auto px-4 py-8">
-        <h1 className="text-3xl font-bold mb-6 arabic">
-          إنهاء عملية الشراء
-        </h1>
+    <div className="mx-auto max-w-7xl px-4 py-10">
+      <form onSubmit={handleSubmit} className="grid gap-8 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          {/* استرجاع البيانات */}
+          <section className="rounded-brand border border-black/5 bg-white p-5 shadow-sm">
+            <h2 className="text-lg font-bold text-primary-950">لديك طلب سابق؟ (اختياري)</h2>
+            <p className="mt-1 text-xs text-gray-500">
+              لا تحتاجين إنشاء حساب. أدخلي رقم هاتفك لاسترجاع بياناتك، أو تابعي كزائرة.
+            </p>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <input
+                type="tel"
+                value={lookupPhone}
+                onChange={(event) => setLookupPhone(event.target.value)}
+                placeholder="رقم الهاتف المستخدم سابقاً"
+                className="input-field"
+                dir="ltr"
+              />
+              <button
+                type="button"
+                onClick={handleLookup}
+                className="shrink-0 rounded-brand border border-primary-700 px-4 py-2 text-sm font-bold text-primary-800 hover:bg-primary-50"
+              >
+                استرجاع بياناتي
+              </button>
+            </div>
+            {lookupMessage && <p className="mt-2 text-xs font-bold text-primary-700">{lookupMessage}</p>}
+          </section>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Customer Information */}
-          <div>
-            <h2 className="font-bold text-lg mb-4 arabic">
-              بيانات العميلة
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2 arabic">
-                  الاسم الكامل (العربي)
-                </label>
+          {/* بيانات العميلة */}
+          <section className="rounded-brand border border-black/5 bg-white p-5 shadow-sm">
+            <h2 className="text-lg font-bold text-primary-950">بيانات العميلة</h2>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <label className="block text-sm">
+                <span className="mb-1 block font-bold text-primary-900">الاسم الكامل *</span>
                 <input
                   type="text"
-                  value={formData.full_name_ar}
-                  onChange={(e) =>
-                    setFormData({ ...formData, full_name_ar: e.target.value })}
-                  className="w-full px-3 py-2 border rounded text-arabic"
                   required
+                  value={form.name}
+                  onChange={(event) => updateField("name", event.target.value)}
+                  className="input-field"
+                  placeholder="اسمك الكامل"
                 />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2 arabic">
-                  الاسم الإنجليزي (اختياري)
-                </label>
-                <input
-                  type="text"
-                  value={formData.full_name_en}
-                  onChange={(e) =>
-                    setFormData({ ...formData, full_name_en: e.target.value })}
-                  className="w-full px-3 py-2 border rounded text-arabic"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2 arabic">
-                  البريد الإلكتروني
-                </label>
-                <input
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) =>
-                    setFormData({ ...formData, email: e.target.value })}
-                  className="w-full px-3 py-2 border rounded text-arabic"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2 arabic">
-                  رقم الهاتف
-                </label>
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block font-bold text-primary-900">رقم الهاتف / واتساب *</span>
                 <input
                   type="tel"
-                  value={formData.phone}
-                  onChange={(e) =>
-                    setFormData({ ...formData, phone: e.target.value })}
-                  className="w-full px-3 py-2 border rounded text-arabic"
                   required
+                  value={form.phone}
+                  onChange={(event) => updateField("phone", event.target.value)}
+                  className="input-field numeric"
+                  placeholder="01X XXXX XXXX"
+                  dir="ltr"
                 />
-              </div>
+              </label>
+              <label className="block text-sm sm:col-span-2">
+                <span className="mb-1 block font-bold text-primary-900">البريد الإلكتروني (اختياري)</span>
+                <input
+                  type="email"
+                  value={form.email}
+                  onChange={(event) => updateField("email", event.target.value)}
+                  className="input-field numeric"
+                  placeholder="name@example.com"
+                  dir="ltr"
+                />
+              </label>
             </div>
-          </div>
+          </section>
 
-          {/* Shipping Address */}
-          <div>
-            <h2 className="font-bold text-lg mb-4 arabic">
-              عنوان الشحن
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2 arabic">
-                  المحافظة
-                </label>
+          {/* عنوان الشحن */}
+          <section className="rounded-brand border border-black/5 bg-white p-5 shadow-sm">
+            <h2 className="text-lg font-bold text-primary-950">عنوان الشحن</h2>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <label className="block text-sm">
+                <span className="mb-1 block font-bold text-primary-900">المحافظة *</span>
                 <select
-                  value={formData.province}
-                  onChange={(e) => setFormData({ ...formData, province: e.target.value as EgyptProvince })}
-                  className="w-full px-3 py-2 border rounded text-arabic"
+                  required
+                  value={form.province}
+                  onChange={(event) => updateField("province", event.target.value)}
+                  className="input-field"
                 >
-                  <option value="الرياض">الرياض</option>
-                  <option value="جدة">جدة</option>
-                  <option value="المدينة المنورة">المدينة المنورة</option>
-                  <option value="الدمام">الدمام</option>
-                  <option value="مكة المكرمة">مكة المكرمة</option>
+                  <option value="">اختاري المحافظة</option>
+                  {EGYPT_PROVINCES.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
                 </select>
-              </div>
-              <div>
-                {/*Coupon Section */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2 arabic">
-                    كوبون خصم (اختياري)
-                  </label>
-                  <div className="relative">
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block font-bold text-primary-900">المدينة / المنطقة</span>
+                <input
+                  type="text"
+                  value={form.city}
+                  onChange={(event) => updateField("city", event.target.value)}
+                  className="input-field"
+                  placeholder="المدينة أو الحي"
+                />
+              </label>
+              <label className="block text-sm sm:col-span-2">
+                <span className="mb-1 block font-bold text-primary-900">العنوان بالتفصيل *</span>
+                <textarea
+                  required
+                  value={form.address}
+                  onChange={(event) => updateField("address", event.target.value)}
+                  className="input-field min-h-20"
+                  placeholder="الشارع، رقم العقار، الدور، أقرب علامة مميزة"
+                  rows={3}
+                />
+              </label>
+              <label className="block text-sm sm:col-span-2">
+                <span className="mb-1 block font-bold text-primary-900">ملاحظات (اختياري)</span>
+                <textarea
+                  value={form.notes}
+                  onChange={(event) => updateField("notes", event.target.value)}
+                  className="input-field min-h-16"
+                  placeholder="أي ملاحظات خاصة بالطلب أو التغليف"
+                  rows={2}
+                />
+              </label>
+            </div>
+          </section>
+
+          {/* طريقة الدفع */}
+          <section className="rounded-brand border border-black/5 bg-white p-5 shadow-sm">
+            <h2 className="text-lg font-bold text-primary-950">طريقة الدفع</h2>
+            <div className="mt-4 space-y-3">
+              {paymentSettings.codEnabled ? (
+                <label className="flex cursor-pointer items-start gap-3 rounded-brand border border-black/10 p-3">
+                  <input
+                    type="radio"
+                    name="payment"
+                    checked={paymentMethod === "cash_on_delivery"}
+                    onChange={() => setPaymentMethod("cash_on_delivery")}
+                    className="mt-1 h-4 w-4"
+                  />
+                  <span>
+                    <span className="block text-sm font-bold text-primary-900">الدفع عند الاستلام</span>
+                    <span className="block text-xs text-gray-600">ادفعي نقداً عند وصول الطلب.</span>
+                  </span>
+                </label>
+              ) : null}
+
+              {paymentSettings.walletEnabled ? (
+                <label className="flex cursor-pointer items-start gap-3 rounded-brand border border-black/10 p-3">
+                  <input
+                    type="radio"
+                    name="payment"
+                    checked={paymentMethod === "wallet"}
+                    onChange={() => setPaymentMethod("wallet")}
+                    className="mt-1 h-4 w-4"
+                  />
+                  <span>
+                    <span className="block text-sm font-bold text-primary-900">المحافظ الإلكترونية</span>
+                    <span className="block text-xs text-gray-600">{paymentSettings.walletChannels}</span>
+                  </span>
+                </label>
+              ) : null}
+
+              {!paymentSettings.codEnabled && !paymentSettings.walletEnabled ? (
+                <p className="rounded-brand border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                  لا توجد طريقة دفع مفعّلة حالياً — تواصلي مع المتجر على واتساب.
+                </p>
+              ) : null}
+            </div>
+
+            {paymentMethod === "wallet" && paymentSettings.walletEnabled && (
+              <div className="mt-4 rounded-brand border border-accent-300 bg-accent-50 p-4">
+                <p className="text-sm text-gray-700">
+                  حوّلي <strong>{formatEGP(total)}</strong> إلى{" "}
+                  <span className="numeric font-bold" dir="ltr">{paymentSettings.walletNumber}</span>{" "}
+                  ({paymentSettings.walletName})، ثم ارفعي صورة الإيصال.
+                </p>
+                <label className="mt-3 block text-sm">
+                  <span className="mb-1 block font-bold text-primary-900">رقم المحفظة المحوّلة منها (اختياري)</span>
+                  <input
+                    type="text"
+                    value={walletReference}
+                    onChange={(event) => setWalletReference(event.target.value)}
+                    className="input-field numeric"
+                    placeholder="01X XXXX XXXX"
+                    dir="ltr"
+                  />
+                </label>
+                <div className="mt-3">
+                  <span className="mb-1 block text-sm font-bold text-primary-900">صورة إيصال التحويل *</span>
+                  <div className="flex flex-wrap items-center gap-2">
                     <input
-                      type="text"
-                      value={couponCode}
-                      onChange={(e) => setCouponCode(e.target.value)}
-                      onBlur={() => validateCoupon(couponCode, cartState.totalBeforeDiscount)}
-                      className="w-full px-3 py-2 border rounded text-arabic pl-10"
-                      placeholder="كود الكوبون"
+                      ref={receiptInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={(event) => handleReceipt(event.target.files?.[0])}
+                      className="block w-full text-xs text-gray-600 file:mr-3 file:rounded-brand file:border-0 file:bg-primary-800 file:px-3 file:py-2 file:text-xs file:font-bold file:text-white"
                     />
-                    {couponError && (
-                      <p className="absolute right-2 top-1/2 -translate-y-1/2 text-sm text-red-600">
-                        {couponError}
-                      </p>
+                    {receiptDataUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReceiptDataUrl(null)
+                          setReceiptName("")
+                          if (receiptInputRef.current) receiptInputRef.current.value = ""
+                        }}
+                        className="text-xs font-bold text-red-600 hover:underline"
+                      >
+                        إزالة الصورة
+                      </button>
                     )}
                   </div>
-                  {couponDiscount > 0 && (
-                    <p className="mt-2 arabic">
-                      خصم {couponDiscount} ر.س (تم التطبيق)
-                    </p>
+                  {receiptError && <p className="mt-1 text-xs font-bold text-red-600">{receiptError}</p>}
+                  {receiptDataUrl && (
+                    <div className="mt-3">
+                      <img
+                        src={receiptDataUrl}
+                        alt="معاينة إيصال التحويل"
+                        className="h-40 w-auto rounded-brand border border-black/10 object-contain"
+                      />
+                      <p className="mt-1 text-xs text-gray-500">{receiptName}</p>
+                    </div>
                   )}
+                  <p className="mt-2 text-xs text-gray-500">
+                    الحد الأقصى 5 ميجابايت. تُحفظ الصورة مع طلبك وتُرفع للـ API عند نشره.
+                  </p>
                 </div>
               </div>
-            </div>
-          </div>
+            )}
+          </section>
 
-          {/* Payment Method */}
-          <div>
-            <h2 className="font-bold text-lg mb-4 arabic">
-              طريقة الدفع
-            </h2>
-            <div className="grid grid-cols-1 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2 arabic cursor-pointer select-none">
-                  <input
-                    type="radio"
-                    name="payment"
-                    value="cod"
-                    checked={formData.payment_method === 'cod'}
-                    onChange={() => setFormData({ ...formData, payment_method: 'cod' })}
-                    className="w-4 h-4 rounded border-gray-500 focus:ring-primary-600"
-                  />
-                  الدفع عند الاستلام (Cash on Delivery)
-                </label>
-                <p className="mt-1 text-sm text-gray-500 arabic">
-                  دفع المبلغ عند استلام الطلب من قبل العميلة
-                </p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2 arabic cursor-pointer select-none">
-                  <input
-                    type="radio"
-                    name="payment"
-                    value="wallet"
-                    checked={formData.payment_method === 'wallet'}
-                    onChange={() => setFormData({ ...formData, payment_method: 'wallet' })}
-                    className="w-4 h-4 rounded border-gray-500 focus:ring-primary-600"
-                  />
-                  المحافظ الإلكترونية
-                </label>
-                <p className="mt-1 text-sm text-gray-500 arabic">
-                  تحويل المبلغ لحافظة إلكترونية وإرفاق صورة الإيصال
-                </p>
-                {formData.payment_method === 'wallet' && (
-                  <div className="mt-3 p-3 border rounded bg-gray-50">
-                    <label className="block text-sm font-medium text-gray-700 mb-1 arabic">
-                      رقم المحفظة
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.wallet_number}
-                      onChange={(e) =>
-                        setFormData({ ...formData, wallet_number: e.target.value })}
-                      className="w-full px-3 py-2 border rounded text-arabic"
-                      placeholder="رقم المحفظة (مثلاً: PayPal, Mada ending...)"
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+          {error && (
+            <p className="rounded-brand border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
 
-          {/* Notes */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2 arabic">
-              ملاحظات (اختيارية)
+        {/* الملخص */}
+        <aside className="space-y-4 lg:sticky lg:top-32 lg:self-start">
+          <div className="rounded-brand border border-black/5 bg-white p-5 shadow-sm">
+            <h2 className="text-xl font-bold text-primary-950">ملخص الطلب</h2>
+
+            <ul className="mt-4 space-y-3">
+              {cart.items.map((line) => (
+                <li key={line.key} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="text-gray-700">
+                    {line.name}
+                    <span className="block text-xs text-gray-500">{line.variantLabel} × {line.quantity}</span>
+                  </span>
+                  <span className="font-bold text-primary-950">{formatEGP(line.unitPrice * line.quantity)}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-4">
+              <span className="mb-1 block text-sm font-bold text-primary-900">كوبون خصم</span>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={couponInput}
+                  onChange={(event) => setCouponInput(event.target.value.toUpperCase())}
+                  placeholder="كود الكوبون"
+                  className="input-field"
+                  dir="ltr"
+                />
+                <button
+                  type="button"
+                  onClick={handleApplyCoupon}
+                  className="shrink-0 rounded-brand bg-primary-800 px-4 py-2 text-sm font-bold text-white hover:bg-primary-700"
+                >
+                  تطبيق
+                </button>
+              </div>
+              {couponMessage && (
+                <p
+                  className={`mt-2 text-xs font-bold ${
+                    couponMessage.type === "success" ? "text-primary-700" : "text-red-600"
+                  }`}
+                  role="status"
+                >
+                  {couponMessage.text}
+                </p>
+              )}
+              {appliedCoupon && (
+                <div className="mt-2 flex items-center justify-between rounded-brand bg-primary-50 px-3 py-2 text-xs">
+                  <span className="font-bold text-primary-800">مطبّق: {appliedCoupon}</span>
+                  <button type="button" onClick={handleRemoveCoupon} className="text-red-600 hover:underline">
+                    إزالة
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <dl className="mt-4 space-y-2 border-t border-black/5 pt-4 text-sm">
+              <div className="flex items-center justify-between">
+                <dt className="text-gray-600">المجموع الفرعي</dt>
+                <dd className="font-bold text-primary-950">{formatEGP(subtotal)}</dd>
+              </div>
+              {discount > 0 && (
+                <div className="flex items-center justify-between">
+                  <dt className="text-gray-600">خصم الكوبون</dt>
+                  <dd className="font-bold text-primary-700">− {formatEGP(discount)}</dd>
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <dt className="text-gray-600">الشحن</dt>
+                <dd className="font-bold text-primary-950">
+                  {shipping.pending ? (
+                    <span className="text-xs font-normal text-gray-500">اختاري المحافظة</span>
+                  ) : shipping.isFree ? (
+                    <span className="text-primary-700">مجاني</span>
+                  ) : (
+                    formatEGP(shipping.amount)
+                  )}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between border-t border-black/5 pt-3 text-base">
+                <dt className="font-bold text-primary-950">الإجمالي</dt>
+                <dd className="text-xl font-bold text-primary-900">{formatEGP(total)}</dd>
+              </div>
+            </dl>
+
+            <label className="mt-4 flex items-start gap-2 text-xs leading-6 text-gray-600">
+              <input
+                type="checkbox"
+                checked={agree}
+                onChange={(event) => setAgree(event.target.checked)}
+                className="mt-1 h-4 w-4"
+              />
+              <span>
+                أوافق على سياسة الشحن والاستبدال.{" "}
+                <Link href="/policies/" className="font-bold text-primary-700 hover:underline">
+                  اقرئيها هنا
+                </Link>
+                .
+              </span>
             </label>
-            <textarea
-              value={formData.notes_ar}
-              onChange={(e) =>
-                setFormData({ ...formData, notes_ar: e.target.value })}
-              className="w-full px-3 py-2 border rounded h-24 text-arabic"
-              placeholder="أي ملاحظات خاصة بالطلب..."
-              rows={3}
-            ></textarea>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="mt-4 w-full rounded-brand bg-primary-800 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-primary-700 disabled:opacity-60"
+            >
+              {submitting ? "جارٍ تسجيل الطلب…" : "تأكيد الطلب"}
+            </button>
+            <p className="mt-2 text-center text-[11px] leading-5 text-gray-500">
+              يُسجَّل الطلب مباشرة في نظام مِيرَاد، دون الحاجة لتأكيده على واتساب.
+            </p>
           </div>
 
-          {/* Order Summary */}
-          <div>
-            <h2 className="font-bold text-lg mb-4 arabic">
-              ملخص الطلب
-            </h2>
-            <div className="arabic space-y-3">
-              <p className="text-gray-600">
-                إجمالي المنتجات: {cartState.itemCount} item(s)
-              </p>
-              <p className="text-gray-600">
-                سعر المنتج قبل الشحن: {subtotal} ر.س
-              </p>
-              {shipping.isFree ? (
-                <p className="text-green-600">
-                  الشحن: مجاني
-                </p>
-              ) : (
-                <p className="text-gray-600">
-                  الشحن إلى {shipping.province}: {shipping.price} ر.س
-                </p>
-              )}
-              {couponDiscount > 0 && (
-                <p className="text-gray-600">
-                  خصم الكوبون: -{couponDiscount} ر.س
-                </p>
-              )}
-              <p className="font-bold text-xl arabic">
-                الإجمالي: {finalTotal} ر.س
-              </p>
-            </div>
+          <div className="rounded-brand border border-accent-200 bg-accent-50 p-4 text-xs leading-6 text-gray-700">
+            <p className="font-bold text-primary-900">الشحن إلى</p>
+            <p className="mt-1">
+              {form.province ? `${form.province} — ${shipping.isFree ? "مجاني" : formatEGP(shipping.amount)}` : "لم تُختَر المحافظة بعد"}
+            </p>
           </div>
-
-          {/* Submit button */}
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full bg-primary-600 text-white px-6 py-3 rounded text-lg hover:bg-primary-500 transition-colors disabled:bg-gray-400"
-          >
-            {isSubmitting
-              ? <span className="inline-block animate-spin h-4 w-4 mr-2"></span>
-              : 'تأكيد الطلب'}
-          </button>
-        </form>
-      </div>
-    </main>
+        </aside>
+      </form>
+    </div>
   )
 }

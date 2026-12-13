@@ -1,407 +1,346 @@
-import { useState, useEffect } from "react"
-import { hasPermission } from "../../../lib/auth/auth"
+"use client"
 
-// Content state type — mirrors what would be in DB/storage
-type ContentState = {
-  // Home page content
-  home_banner_text: string
-  home_section_products_title: string
-  home_section_packages_title: string
-  home_about_title: string
-  home_contact_title: string
-  home_policy_title: string
+/**
+ * المحرر المباشر (Live Editor) — تحرير نصوص صفحات المتجر الأساسية من حقول
+ * منظّمة (بدون JSON)، مع معاينة فورية على قياس الموبايل أو الكمبيوتر،
+ * وإدارة بانرات الأقسام. الوصول محصور بالمديرة العامة عبر حارس المسارات.
+ */
 
-  // Product page content
-  product_page_title: string
-  product_page_no_reviews: string
-  product_page_see_all_reviews: string
+import { useEffect, useMemo, useState } from "react"
+import Link from "next/link"
+import {
+  PAGE_CONTENT_SCHEMA,
+  countCustomFields,
+  getPageSchema,
+  getPageValues,
+  resetPageValues,
+  savePageValues,
+  type PageKey,
+} from "@/lib/store/page-content"
+import { BannerManager } from "./banner-manager"
 
-  // Package page content
-  packages_page_title: string
+type PreviewDevice = "mobile" | "desktop"
+type Tab = "pages" | "banners"
 
-  // About page content
-  about_page_title: string
-  about_mission: string
-  about_values_title: string
-
-  // Contact page content
-  contact_page_title: string
-  contact_whatsapp: string
-  contact_instagram: string
-  contact_facebook: string
-
-  // Policy page content
-  policy_shipping: string
-  policy_return: string
-  policy_faq: string
-}
-
-// Initial content — would be loaded from DB in production
-const initialContent: ContentState = {
-  // Home page
-  home_banner_text: "تخفيضات خاصة - خصم حتى 30%",
-  home_section_products_title: "منتجات مميزة",
-  home_section_packages_title: "باكدجات مميزة",
-  home_about_title: "حكاية مِيرَاد",
-  home_contact_title: "تواصل معنا",
-  home_policy_title: "سياسات",
-
-  // Product page
-  product_page_title: "تفاصيل المنتج",
-  product_page_no_reviews: "لا توجد تقييمات بعد",
-  product_page_see_all_reviews: "عرض جميع التقييمات",
-
-  // Package page
-  packages_page_title: "باكدجات مِيرَاد",
-
-  // About page
-  about_page_title: "حكاية مِيرَاد",
-  about_mission: "مِيرَاد، اسم يعني 'المعطاء' و 'الضيافة'. نؤمن في متجر مِيرَاد بأن الجمال الحقيقي يأتي من المكونات الطبيعية والعناية الذاتية الواعية. تم إنشاؤنا لتقديم أجود أنواع الحنا والباكدجات والمنتجات الطبيعية التي تحترم طبيعة بشرتك و شعرك.",
-  about_values_title: "قيمنا",
-
-  // Contact page
-  contact_page_title: "تواصل معنا",
-  contact_whatsapp: "01107125799",
-  contact_instagram: "https://instagram.com/mirad.store",
-  contact_facebook: "https://facebook.com/mirad.store",
-
-  // Policy page
-  policy_shipping: "يتم الشحن خلال 2-5 أيام عمل للمحافظات mentioned. يمكن إرجاع المنتج خلال 7 أيام في حالته الأصلية.",
-  policy_return: "يمكن إرجاع المنتج خلال 7 أيام في حالته الأصلية.",
-  policy_faq: "أسئلة شائعة: كيف يمكنني الطلب؟ سياسة الشحن والاستبدال، الأسئلة الشائعة.",
-}
-
-// Live Editor state
-interface LiveEditorState {
-  isEditing: boolean
-  currentPage: keyof ContentState
-  showMobilePreview: boolean
-  showDesktopPreview: boolean
-  editedContent: ContentState
-  isUnsavedChanges: boolean
-}
-
-// Initialize content from DB or initialContent
-function useContentState(): [ContentState, (newContent: ContentState) => void] {
-  const [content, setContent] = useState<ContentState>(initialContent)
-  return [content, setContent]
-}
-
-// Live Editor Component
 export default function LiveEditor() {
-  const [editorState, setEditorState] = useState<LiveEditorState>(() => ({
-    isEditing: false,
-    currentPage: "home_banner_text",
-    showMobilePreview: false,
-    showDesktopPreview: false,
-    editedContent: { ...initialContent },
-    isUnsavedChanges: false,
-  })
+  const [tab, setTab] = useState<Tab>("pages")
+  const [page, setPage] = useState<PageKey>("home")
+  const [values, setValues] = useState<Record<string, string>>(() => getPageValues("home"))
+  const [savedValues, setSavedValues] = useState<Record<string, string>>(() =>
+    getPageValues("home"),
+  )
+  const [device, setDevice] = useState<PreviewDevice>("desktop")
+  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(
+    null,
+  )
 
-  const [content, setContent] = useContentState()
+  const schema = useMemo(() => getPageSchema(page), [page])
+  const isDirty = useMemo(
+    () => JSON.stringify(values) !== JSON.stringify(savedValues),
+    [values, savedValues],
+  )
 
-  // Track changes
   useEffect(() => {
-    setEditorState((prev) => ({
-      ...prev,
-      isUnsavedChanges: JSON.stringify(prev.editedContent) !== JSON.stringify(content),
-    }))
-  }, [content])
+    const next = getPageValues(page)
+    setValues(next)
+    setSavedValues(next)
+    setMessage(null)
+  }, [page])
+
+  const handleChange = (key: string, value: string) => {
+    setValues((current) => ({ ...current, [key]: value }))
+  }
 
   const handleSave = () => {
-    // In production, would save to DB via API
-    setEditorState((prev) => ({
-      ...prev,
-      isEditing: false,
-      editedContent: { ...initialContent },
-      isUnsavedChanges: false,
-    }))
-    setContent((prev) => ({ ...prev, ...editorState.editedContent }))
+    savePageValues(page, values)
+    const next = getPageValues(page)
+    setValues(next)
+    setSavedValues(next)
+    setMessage({
+      type: "success",
+      text: `تم حفظ تعديلات «${schema.label}» — ظاهرة الآن في المتجر.`,
+    })
   }
 
-  const handlePageChange = (page: keyof ContentState) => {
-    setEditorState((prev) => ({ ...prev, currentPage: page }))
-    setContent((prev) => ({ ...prev, [page]: initialContent[page] }))
+  const handleReset = () => {
+    resetPageValues(page)
+    const next = getPageValues(page)
+    setValues(next)
+    setSavedValues(next)
+    setMessage({
+      type: "success",
+      text: `تمت استعادة النصوص الأصلية لصفحة «${schema.label}».`,
+    })
   }
 
-  const handleTogglePreview = (mode: "mobile" | "desktop") => {
-    setEditorState((prev) => ({
-      ...prev,
-      [`show${mode.charAt(0).toUpperCase() + mode.slice(1)}Preview`]: !prev[`show${mode.charAt(0).toUpperCase() + mode.slice(1)}Preview`],
-    }))
-  }
-
-  // Check permissions — only super_admin can access live editor
-  const user = getCurrentUser()
-  const isSuperAdmin = user?.role === "super_admin"
-
-  if (!isSuperAdmin) {
-    return null // Would redirect to login in real app
+  const handleCancel = () => {
+    setValues(savedValues)
+    setMessage(null)
   }
 
   return (
-    <div className="arabic min-h-screen bg-gray-50">
-      {/* Editor Toolbar */}
-      <div className="border-b bg-white shadow-sm pb-4">
-        <div className="max-w-7xl mx-auto px-4 flex items-center justify-between arabic">
+    <main className="arabic">
+      <div className="mx-auto max-w-7xl px-4 py-8">
+        <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold arabic">
-              Live Editor — Live Site Editor
-            </h2>
-            <p className="text-sm text-gray-500">
-              المحرر المباشر لتعديل محتوى الموقع
+            <h1 className="text-2xl font-bold text-primary-950">المحرر المباشر</h1>
+            <p className="mt-1 text-sm text-gray-600">
+              عدّلي نصوص الصفحات الأساسية من حقول واضحة، وشاهدي النتيجة على الموبايل أو
+              الكمبيوتر قبل الحفظ.
             </p>
           </div>
-
-          {/* Preview Toggles */}
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => handleTogglePreview("mobile")}
-              className={`rounded border px-4 py-2 text-sm font-medium transition-colors ${editorState.showMobilePreview ? "bg-primary-100 text-primary-600" : "text-gray-500 hover:bg-primary-100"} ${!editorState.isEditing ? "disabled opacity-50" : ""}`}
-              aria-label="معاينة الموبايل"
+          <div className="flex items-center gap-2">
+            <Link
+              href={schema.route}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-brand border border-primary-200 bg-white px-4 py-2 text-sm font-medium text-primary-800 hover:bg-primary-50"
             >
-              <svg
-                className="h-5 w-5 mr-1"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <path d="M13 2L1 7h5v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7h5l-2 5-2-5H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h3v2h9v-2h3a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Hz" />
-              </svg>
-              mobile
-            </button>
-
-            <button
-              onClick={() => handleTogglePreview("desktop")}
-              className={`rounded border px-4 py-2 text-sm font-medium transition-colors ${editorState.showDesktopPreview ? "bg-primary-100 text-primary-600" : "text-gray-500 hover:bg-primary-100"} ${!editorState.isEditing ? "disabled opacity-50" : ""}`}
-              aria-label="معاينة الكمبيوتر"
-            >
-              <svg
-                className="h-5 w-5 mr-1"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <rect x="3" y="3" width="20" height="20" rx="2" ry="2" />
-                <line x1="3" y1=9" x2="21" y2="9" />
-                <line x1="7" y1="21" x2="21" y2="21" />
-              </svg>
-              desktop
-            </button>
+              فتح الصفحة ↗
+            </Link>
           </div>
+        </header>
+
+        {/* تبويبات */}
+        <div className="mb-5 flex flex-wrap gap-2">
+          {(
+            [
+              ["pages", "محتوى الصفحات"],
+              ["banners", "بانرات الأقسام"],
+            ] as [Tab, string][]
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setTab(value)}
+              className={`rounded-full border px-4 py-2 text-sm font-bold transition-colors ${
+                tab === value
+                  ? "border-primary-700 bg-primary-700 text-white"
+                  : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+              }`}
+              aria-pressed={tab === value}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-      </div>
 
-      {/* Editing Interface */}
-      {editorState.isEditing && (
-        <div className="max-w-7xl mx-auto p-4">
-          {/* Page Navigator */}
-          <div className="mb-6 rounded-lg border p-4 bg-white shadow-sm arabic">
-            <h3 className="font-medium text-gray-700 mb-4 arabic">انتقل إلى الصفحة</h3>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                onClick={() => handlePageChange("home_banner_text")}
-                className={`rounded border px-3 py-2 text-xs font-medium ${
-                  editorState.currentPage === "home_banner_text"
-                    ? "bg-primary-100 text-primary-600 border-primary-500"
-                    : "text-gray-500 hover:bg-gray-100"
+        {tab === "banners" ? (
+          <BannerManager />
+        ) : (
+          <>
+            {message ? (
+              <div
+                className={`mb-5 rounded-brand border px-4 py-3 text-sm ${
+                  message.type === "success"
+                    ? "border-green-200 bg-green-50 text-green-800"
+                    : "border-red-200 bg-red-50 text-red-800"
                 }`}
-                aria-label="الصفحة الرئيسية"
+                role="status"
               >
-                الرئيسية
-              </button>
-              <button
-                onClick={() => handlePageChange("product_page_title")}
-                className={`rounded border px-3 py-2 text-xs font-medium ${
-                  editorState.currentPage === "product_page_title"
-                    ? "bg-primary-100 text-primary-600 border-primary-500"
-                    : "text-gray-500 hover:bg-gray-100"
-                }`}
-                aria-label="المنتجات"
-              >
-                المنتجات
-              </button>
-              <button
-                onClick={() => handlePageChange("packages_page_title")}
-                className={`rounded border px-3 py-2 text-xs font-medium ${
-                  editorState.currentPage === "packages_page_title"
-                    ? "bg-primary-100 text-primary-600 border-primary-500"
-                    : "text-gray-500 hover:bg-gray-100"
-                }`}
-                aria-label="الباكدجات"
-              >
-                الباكدجات
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-2 my-4">
-              <button
-                onClick={() => handlePageChange("about_page_title")}
-                className={`rounded border px-3 py-2 text-xs font-medium ${
-                  editorState.currentPage === "about_page_title"
-                    ? "bg-primary-100 text-primary-600 border-primary-500"
-                    : "text-gray-500 hover:bg-gray-100"
-                }`}
-                aria-label="حكاية البراند"
-              >
-                حكاية البراند
-              </button>
-              <button
-                onClick={() => handlePageChange("contact_page_title")}
-                className={`rounded border px-3 py-2 text-xs font-medium ${
-                  editorState.currentPage === "contact_page_title"
-                    ? "bg-primary-100 text-primary-600 border-primary-500"
-                    : "text-gray-500 hover:bg-gray-100"
-                }`}
-                aria-label "تواصل معنا"
-              >
-                تواصل معنا
-              </button>
-              <button
-                onClick={() => handlePageChange("policy_page_title")}
-                className={`rounded border px-3 py-2 text-xs font-medium ${
-                  editorState.currentPage === "policy_page_title"
-                    ? "bg-primary-100 text-primary-600 border-primary-500"
-                    : "text-gray-500 hover:bg-gray-100"
-                }`}
-                aria-label="السياسات"
-              >
-                السياسات
-              </button>
-            </div>
-          </div>
+                {message.text}
+              </div>
+            ) : null}
 
-          {/* Content Editor */}
-          <div className="space-y-6">
-            {/* Currently editing page preview */}
-            <div>
-              <h4 className="font-medium text-gray-700 mb-3 arabic">
-                المعاينة ({editorState.currentPage})
-              </h4>
+            <div className="grid gap-6 xl:grid-cols-[0.8fr_1.1fr_1fr]">
+              {/* التنقل بين الصفحات */}
+              <aside className="card self-start xl:sticky xl:top-32">
+                <h2 className="mb-2 font-bold text-primary-950">الصفحات</h2>
+                <p className="mb-3 text-[11px] leading-6 text-gray-500">
+                  اختاري الصفحة لتعديل نصوصها. تُحفظ كل صفحة على حدة.
+                </p>
+                <nav className="space-y-1.5" aria-label="صفحات المحرر">
+                  {PAGE_CONTENT_SCHEMA.map((entry) => {
+                    const custom = countCustomFields(entry.id)
+                    return (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        onClick={() => setPage(entry.id)}
+                        className={`flex w-full items-center justify-between gap-2 rounded-brand border px-3 py-2 text-right text-sm transition-colors ${
+                          page === entry.id
+                            ? "border-primary-700 bg-primary-700 font-bold text-white"
+                            : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                        }`}
+                        aria-pressed={page === entry.id}
+                      >
+                        <span>{entry.label}</span>
+                        {custom > 0 ? (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              page === entry.id
+                                ? "bg-accent-500 text-primary-950"
+                                : "bg-primary-100 text-primary-800"
+                            }`}
+                          >
+                            {custom} معدّل
+                          </span>
+                        ) : null}
+                      </button>
+                    )
+                  })}
+                </nav>
+              </aside>
 
-              {/* Mobile Preview */}
-              {editorState.showMobilePreview && (
-                <div className="arithmetic">
-                  {/* Mobile preview container */}
-                  <div className="bg-white p-6 rounded-lg shadow-md max-w-md">
-                    <h3 className="text-xl font-bold mb-4 arabic">
-                      {getPreviewTitle()}
-                    </h3>
-                    <p className="text-gray-600 line-clamp-3">
-                      {getPreviewContent()}
-                    </p>
-                    <p className="text-xs text-gray-500 mt-4">
-                      Showing mobile preview — changes will apply to live site
-                    </p>
-                  </div>
-                </div>
-              )}
+              {/* حقول التحرير */}
+              <section className="card">
+                <h2 className="font-bold text-primary-950">
+                  {schema.label} <span className="text-xs font-normal text-gray-500">({schema.route})</span>
+                </h2>
+                <p className="mt-1 text-sm text-gray-600">{schema.description}</p>
 
-              {/* Desktop Preview */}
-              {editorState.showDesktopPreview && (
-                <div className="arithmetic">
-                  {/* Desktop preview container */}
-                  <div className="bg-white p-8 rounded-lg shadow-md max-w-2xl">
-                    <h3 className="text-2xl font-bold mb-6 arabic">
-                      {getPreviewTitle()}
-                    </h3>
-                    <p className="text-gray-600 line-clamp-4">
-                      {getPreviewContent()}
-                    </p>
-                    <p className="text-xs text-gray-500 mt-4">
-                      Showing desktop preview — changes will apply to live site
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Edit Fields */}
-              <form onSubmit={e => e.preventDefault()} className="grid grid-cols-2 gap-4">
-                {/* Dynamic fields based on current page */}
-                {getEditableFields(content, editorState.currentPage).map((field) => (
-                  <div key={field.name} className="arabic">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      {field.label}
-                    </label>
-                    <input
-                      type={field.type}
-                      value={field.value}
-                      onChange={(e) =>
-                        setContent((prev) => ({
-                          ...prev,
-                          [editorState.currentPage]: {
-                            ...prev[editorState.currentPage],
-                            [field.name]: field.type === "textarea"
-                              ? e.target.value
-                              : e.target.value,
-                          },
-                        }))
-                      }
-                      className="w-full px-3 py-2 border rounded text-arabic"
-                      placeholder={field.placeholder}
-                      aria-label={field.label}
-                    />
-                  </div>
-                ))}
-                <button
-                  type="submit"
-                  className="col-span-2 bg-primary-600 text-white px-6 py-3 rounded text-sm hover:bg-primary-500 transition-colors"
+                <form
+                  className="mt-4 space-y-4"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    handleSave()
+                  }}
                 >
-                  تطبيق التغييرات
-                </button>
-              </form>
+                  {schema.fields.map((field) => (
+                    <label key={field.key} className="block text-sm">
+                      <span className="mb-1 flex items-center justify-between gap-2">
+                        <span className="font-bold text-primary-900">{field.label}</span>
+                        {field.multiline ? (
+                          <span className="text-[10px] text-gray-400">
+                            {values[field.key]?.length ?? 0} حرفاً
+                          </span>
+                        ) : null}
+                      </span>
+                      {field.multiline ? (
+                        <textarea
+                          value={values[field.key] ?? ""}
+                          onChange={(event) => handleChange(field.key, event.target.value)}
+                          className="input-field min-h-24"
+                          rows={4}
+                          aria-label={field.label}
+                        />
+                      ) : (
+                        <input
+                          value={values[field.key] ?? ""}
+                          onChange={(event) => handleChange(field.key, event.target.value)}
+                          className="input-field"
+                          aria-label={field.label}
+                        />
+                      )}
+                      {field.hint ? (
+                        <span className="mt-1 block text-[11px] text-gray-500">{field.hint}</span>
+                      ) : null}
+                    </label>
+                  ))}
+
+                  <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4">
+                    <button type="submit" disabled={!isDirty} className="btn-primary disabled:opacity-50">
+                      حفظ التعديلات
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCancel}
+                      disabled={!isDirty}
+                      className="rounded-brand border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+                    >
+                      إلغاء
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleReset}
+                      className="rounded-brand border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-800 hover:bg-amber-100"
+                    >
+                      استعادة الافتراضي
+                    </button>
+                    {isDirty ? (
+                      <span className="text-xs font-bold text-amber-700">
+                        توجد تغييرات غير محفوظة
+                      </span>
+                    ) : null}
+                  </div>
+                </form>
+              </section>
+
+              {/* المعاينة */}
+              <section className="card self-start xl:sticky xl:top-32">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-bold text-primary-950">معاينة</h2>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setDevice("mobile")}
+                      className={`rounded-brand border px-3 py-1.5 text-xs font-bold ${
+                        device === "mobile"
+                          ? "border-primary-700 bg-primary-700 text-white"
+                          : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                      }`}
+                      aria-pressed={device === "mobile"}
+                    >
+                      معاينة الموبايل
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDevice("desktop")}
+                      className={`rounded-brand border px-3 py-1.5 text-xs font-bold ${
+                        device === "desktop"
+                          ? "border-primary-700 bg-primary-700 text-white"
+                          : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                      }`}
+                      aria-pressed={device === "desktop"}
+                    >
+                      معاينة الكمبيوتر
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-brand bg-gray-100 p-3">
+                  <div
+                    className={`mx-auto overflow-hidden bg-white shadow-sm transition-all ${
+                      device === "mobile"
+                        ? "w-full max-w-[375px] rounded-[1.6rem] border-4 border-gray-800"
+                        : "w-full rounded-brand border border-gray-200"
+                    }`}
+                  >
+                    <div
+                      className={`flex items-center justify-between gap-2 bg-primary-900 px-3 text-[10px] text-primary-100 ${
+                        device === "mobile" ? "h-7" : "h-8"
+                      }`}
+                    >
+                      <span className="truncate">{schema.label}</span>
+                      <span className="numeric" dir="ltr">
+                        {device === "mobile" ? "375px" : "100%"}
+                      </span>
+                    </div>
+                    <div className="max-h-[26rem] space-y-3 overflow-y-auto p-4">
+                      {schema.fields.map((field) => {
+                        const value = values[field.key] ?? ""
+                        if (field.role === "eyebrow") {
+                          return (
+                            <p key={field.key} className="text-[11px] font-bold text-accent-700">
+                              {value}
+                            </p>
+                          )
+                        }
+                        if (field.role === "title") {
+                          return (
+                            <h3 key={field.key} className="text-lg font-bold leading-7 text-primary-950">
+                              {value}
+                            </h3>
+                          )
+                        }
+                        return (
+                          <p key={field.key} className="whitespace-pre-line text-xs leading-6 text-gray-600">
+                            {value}
+                          </p>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-2 text-[11px] leading-6 text-gray-500">
+                  المعاينة تعرض الحقول كما ستظهر في الصفحة. التغييرات تُنشر في المتجر بعد
+                  الضغط على «حفظ التعديلات».
+                </p>
+              </section>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* View Site Button (when not editing) */}
-      {!editorState.isEditing && (
-        <div className="max-w-7xl mx-auto p-4 text-center">
-          <button
-            onClick={() => setEditorState((prev) => ({ ...prev, isEditing: true }))}
-            className="w-full bg-primary-600 text-white px-6 py-3 rounded text-lg hover:bg-primary-500 transition-colors"
-          >
-            ابدأ التحرير في المحرر المباشر
-          </button>
-        </div>
-      )}
-    </div>
+          </>
+        )}
+      </div>
+    </main>
   )
-}
-
-// Helper functions for content preview
-function getPreviewTitle(): string {
-  const page = editorState.currentPage
-  const mapping: Record<keyof ContentState, string> = {
-    home_banner_text: "تخفيضات خاصة",
-    home_section_products_title: "منتجات مميزة",
-    // ... etc
-  }
-  return mapping[editorState.currentPage] || "محتوى الموقع"
-}
-
-function getPreviewContent(): string {
-  const page = editorState.currentPage
-  // Return appropriate content based on page
-  return initialContent[page] || "محتوى الموقع"
-}
-
-function getEditableFields(
-  content: ContentState,
-  page: keyof ContentState
-): Array<{ name: string; label: string; type: string; placeholder: string }> {
-  const fields: Array<{
-    name: string
-    label: string
-    type: string
-    placeholder: string
-  }> = []
-
-  // Map fields based on page type
-  if (page === "home_banner_text") {
-    fields.push(
-      { name: "home_banner_text", label: "نص البانر العلوي", type: "text", placeholder: "تخفيضات خاصة - خصم حتى 30%" }
-    )
-  }
-  // Add more field mappings for other pages...
-
-  return fields
 }

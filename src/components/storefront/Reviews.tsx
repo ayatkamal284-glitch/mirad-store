@@ -1,5 +1,7 @@
 "use client";
 
+import React from "react"
+
 /**
  * Product Reviews Component
  * Displays product reviews with star ratings

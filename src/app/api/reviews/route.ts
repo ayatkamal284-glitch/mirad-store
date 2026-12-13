@@ -1,0 +1,120 @@
+/**
+ * /api/reviews
+ * POST عام: إرسال تقييم جديد (يبقى بانتظار المراجعة).
+ * POST إداري: اعتماد/رفض/حذف/تمييز تقييم — Super Admin فقط.
+ * GET إداري: كل التقييمات بما فيها المعلّقة.
+ */
+import { authorize } from "@/lib/auth/server"
+import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
+import { dbMutate, dbQuery, isDatabaseConfigured } from "@/lib/db/neon"
+import { invalidateStorefrontCache } from "@/lib/cache/redis"
+import { rowToStoreReview, type ReviewRow } from "@/lib/db/mappers"
+import type { StoreReview } from "@/lib/reviews/store"
+
+export const runtime = "nodejs"
+export const dynamic = "force-dynamic"
+
+type Body = {
+  action?: "submit" | "approve" | "reject" | "delete" | "feature"
+  review?: Partial<StoreReview> & { itemId?: number; comment?: string; name?: string; rating?: number }
+  id?: string
+  featured?: boolean
+}
+
+const REVIEW_SELECT = `SELECT r.*, c.name_ar AS item_name, u.full_name_ar AS user_name
+  FROM reviews r
+  LEFT JOIN catalog_items c ON c.id = r.catalog_item_id
+  LEFT JOIN users u ON u.id = r.user_id`
+
+async function resolveReviewId(id: string | undefined, review?: Body["review"]): Promise<number | null> {
+  const direct = id?.match(/^db-(\d+)$/)
+  if (direct) return Number(direct[1])
+  if (!review?.itemId || !review.comment) return null
+  const rows = await dbQuery<{ id: number }>(
+    `SELECT id FROM reviews
+     WHERE brand_id = 'mirad' AND catalog_item_id = $1 AND comment_ar = $2
+     ORDER BY id DESC LIMIT 1`,
+    [review.itemId, review.comment],
+  )
+  return rows[0]?.id ?? null
+}
+
+export async function POST(request: Request) {
+  if (!isDatabaseConfigured()) {
+    return jsonError("قاعدة البيانات غير مربوطة على هذا النشر بعد.", 503)
+  }
+  const body = await readJsonBody<Body>(request)
+  const action = body?.action ?? "submit"
+
+  try {
+    if (action === "submit") {
+      const review = body?.review
+      const itemId = Number(review?.itemId)
+      const comment = (review?.comment ?? "").trim()
+      const name = (review?.name ?? "").trim().slice(0, 80) || "عميلة مِيرَاد"
+      const rating = Math.max(1, Math.min(5, Math.round(Number(review?.rating) || 5)))
+      if (!Number.isFinite(itemId) || itemId <= 0) return jsonError("الصنف غير صالح.")
+      if (comment.length < 3 || comment.length > 2000) {
+        return jsonError("نص التقييم يجب أن يكون بين 3 و2000 حرف.")
+      }
+      const item = await dbQuery<{ id: number }>(
+        `SELECT id FROM catalog_items WHERE brand_id = 'mirad' AND id = $1 LIMIT 1`,
+        [itemId],
+      )
+      if (!item[0]) return jsonError("الصنف غير موجود في الكتالوج.", 404)
+
+      const rows = await dbMutate<ReviewRow>(
+        `INSERT INTO reviews
+          (brand_id, catalog_item_id, author_name, rating, comment_ar,
+           is_approved, is_featured, status, source)
+         VALUES ('mirad', $1, $2, $3, $4, 0, 0, 'pending', 'submission')
+         RETURNING *, NULL::text AS item_name, NULL::text AS user_name`,
+        [itemId, name, rating, comment],
+      )
+      await invalidateStorefrontCache()
+      return Response.json({ ok: true, review: rows[0] ? rowToStoreReview(rows[0]) : null })
+    }
+
+    const { response } = await authorize("manage_reviews", request)
+    if (response) return response
+    const reviewId = await resolveReviewId(body?.id, body?.review)
+    if (!reviewId) return jsonError("التقييم غير موجود.", 404)
+
+    if (action === "approve") {
+      await dbMutate(
+        `UPDATE reviews SET status = 'approved', is_approved = 1, updated_at = now() WHERE id = $1`,
+        [reviewId],
+      )
+    } else if (action === "reject") {
+      await dbMutate(
+        `UPDATE reviews SET status = 'rejected', is_approved = 0, is_featured = 0, updated_at = now() WHERE id = $1`,
+        [reviewId],
+      )
+    } else if (action === "delete") {
+      await dbMutate(`DELETE FROM reviews WHERE id = $1`, [reviewId])
+    } else if (action === "feature") {
+      await dbMutate(
+        `UPDATE reviews SET is_featured = $2, updated_at = now()
+         WHERE id = $1 AND status = 'approved'`,
+        [reviewId, body?.featured ? 1 : 0],
+      )
+    } else {
+      return jsonError("عملية غير معروفة.")
+    }
+    await invalidateStorefrontCache()
+    return Response.json({ ok: true })
+  } catch (error) {
+    return apiError(error)
+  }
+}
+
+export async function GET(request: Request) {
+  const { response } = await authorize("manage_reviews", request)
+  if (response) return response
+  try {
+    const rows = await dbQuery<ReviewRow>(`${REVIEW_SELECT} ORDER BY r.created_at DESC LIMIT 500`)
+    return Response.json({ reviews: rows.map(rowToStoreReview) })
+  } catch (error) {
+    return apiError(error)
+  }
+}

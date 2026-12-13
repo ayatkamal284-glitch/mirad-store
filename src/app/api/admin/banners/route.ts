@@ -1,0 +1,63 @@
+/**
+ * /api/admin/banners
+ * حفظ بانر قسم واحد: من 1 إلى 10 صور، مدة التقليب بالثواني، والتشغيل التلقائي.
+ * Super Admin فقط (صلاحية المحرر المباشر).
+ */
+import { authorize } from "@/lib/auth/server"
+import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
+import { dbMutate } from "@/lib/db/neon"
+import { invalidateStorefrontCache } from "@/lib/cache/redis"
+import type { BannerConfig, BannerSlot } from "@/lib/store/banners"
+
+export const runtime = "nodejs"
+export const dynamic = "force-dynamic"
+
+type Body = { slot?: BannerSlot; config?: BannerConfig }
+
+const SLOTS: BannerSlot[] = ["home", "products", "packages", "about", "contact", "policies"]
+const MAX_SLIDES = 10
+
+export async function PUT(request: Request) {
+  const { response } = await authorize("manage_live_editor", request)
+  if (response) return response
+  const body = await readJsonBody<Body>(request)
+  const slot = body?.slot
+  const config = body?.config
+  if (!slot || !SLOTS.includes(slot)) return jsonError("القسم غير معروف.")
+  if (!config || !Array.isArray(config.slides)) return jsonError("بيانات البانر غير مكتملة.")
+  if (config.slides.length > MAX_SLIDES) {
+    return jsonError(`الحد الأقصى ${MAX_SLIDES} صور للبانر الواحد.`)
+  }
+  const seconds = Math.max(1, Math.min(30, Math.round(Number(config.durationSeconds) || 5)))
+  const slides = config.slides.filter(
+    (slide) => typeof slide.image_url === "string" && slide.image_url.trim(),
+  )
+
+  try {
+    await dbMutate(`DELETE FROM banners WHERE brand_id = 'mirad' AND slot = $1`, [slot])
+    for (let index = 0; index < slides.length; index += 1) {
+      const slide = slides[index]
+      await dbMutate(
+        `INSERT INTO banners
+          (title_ar, description_ar, image_url, link_url, is_active, sort_order,
+           carousel_duration, slot, alt_ar, auto_play, brand_id)
+         VALUES ($1, $2, $3, $4, 1, $5, $6, $7, $8, $9, 'mirad')`,
+        [
+          slide.title?.trim() || "بانر مِيرَاد",
+          slide.subtitle ?? "",
+          slide.image_url.trim(),
+          slide.link_url?.trim() || null,
+          index,
+          seconds * 1000,
+          slot,
+          slide.alt?.trim() || "بانر مِيرَاد",
+          config.autoPlay === false ? 0 : 1,
+        ],
+      )
+    }
+    await invalidateStorefrontCache()
+    return Response.json({ ok: true, count: slides.length, durationSeconds: seconds })
+  } catch (error) {
+    return apiError(error)
+  }
+}
