@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { CartIcon } from "@/components/ui/Icons"
+import { BRANDS } from "@/lib/brand/brand"
 import {
   clearCart,
   getCartSavings,
@@ -201,7 +202,7 @@ export function CartView() {
                         </span>
                       </div>
                       <p className="mt-1 text-xs text-gray-500">
-                        {line.type === "package" ? "باكدج مِيرَاد" : "منتج مِيرَاد"}
+                        {line.type === "package" ? "باكدج" : "منتج"} {BRANDS[line.brand_id].nameAr}
                         {line.sku ? ` • ${line.sku}` : ""}
                       </p>
                     </div>

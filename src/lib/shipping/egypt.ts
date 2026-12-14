@@ -4,6 +4,7 @@
  */
 
 import { putJson } from "@/lib/api/client"
+import { getActiveBrand } from "@/lib/brand/brand"
 
 export const EGYPT_PROVINCES = [
   "القاهرة",
@@ -141,6 +142,7 @@ export async function saveShippingSettings(settings: ShippingSettings): Promise<
   }
   const result = await putJson<{ ok?: boolean; error?: string }>("/api/admin/settings", {
     shipping: next,
+    brand: getActiveBrand(),
   })
   return {
     ok: result.ok,

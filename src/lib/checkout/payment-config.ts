@@ -4,6 +4,7 @@
  */
 
 import { putJson } from "@/lib/api/client"
+import { getActiveBrand } from "@/lib/brand/brand"
 
 export const PAYMENT_SETTINGS_KEY = "mirad_payment_settings"
 export const PAYMENT_SETTINGS_UPDATED_EVENT = "mirad:payment-settings-updated"
@@ -65,6 +66,7 @@ export async function savePaymentSettings(
   }
   const result = await putJson<{ ok?: boolean; error?: string }>("/api/admin/settings", {
     payment: next,
+    brand: getActiveBrand(),
   })
   return {
     ok: result.ok,

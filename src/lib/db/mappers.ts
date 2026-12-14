@@ -293,6 +293,7 @@ export function rowToCoupon(row: CouponRow): CouponRule {
 export type OrderRow = {
   id: number
   order_number: string | null
+  brand_id: string
   status: string
   payment_method: string
   payment_status: string
@@ -316,6 +317,7 @@ export type OrderRow = {
 
 export type OrderItemRow = {
   order_id: number
+  brand_id: string
   catalog_item_id: number | null
   item_type: "product" | "package"
   name_ar: string
@@ -339,6 +341,7 @@ export function rowToOrderRecord(row: OrderRow, items: OrderItemRow[]): OrderRec
   const lines: OrderLine[] = items.map((item) => ({
     id: item.catalog_item_id ?? 0,
     type: item.item_type,
+    brand_id: item.brand_id === "dreyyoo" ? "dreyyoo" : "mirad",
     name: item.name_ar,
     variantId: item.variant_id ?? "",
     variantLabel: item.variant_label ?? "",
@@ -353,7 +356,7 @@ export function rowToOrderRecord(row: OrderRow, items: OrderItemRow[]): OrderRec
   return {
     id: orderNumber,
     order_number: orderNumber,
-    brand_id: "mirad",
+    brand_id: row.brand_id === "dreyyoo" ? "dreyyoo" : "mirad",
     status,
     payment_method: row.payment_method === "wallet" ? "wallet" : "cash_on_delivery",
     payment_status: paymentStatus,
@@ -378,6 +381,7 @@ export function rowToOrderRecord(row: OrderRow, items: OrderItemRow[]): OrderRec
 }
 
 export type CustomerRow = {
+  brand_id?: string
   phone: string
   name: string
   email: string | null
@@ -394,7 +398,7 @@ export type CustomerRow = {
 export function rowToCustomerProfile(row: CustomerRow): CustomerProfile {
   return {
     id: row.phone,
-    brand_id: "mirad",
+    brand_id: row.brand_id === "dreyyoo" ? "dreyyoo" : "mirad",
     name: row.name,
     phone: row.phone,
     email: row.email ?? "",

@@ -3,6 +3,7 @@ import { Featured } from "@/components/storefront/Featured"
 import { Testimonials } from "@/components/storefront/Testimonials"
 import { EditableText } from "@/components/storefront/EditableText"
 import { SectionBanner } from "@/components/storefront/SectionBanner"
+import { BrandLogo } from "@/components/storefront/BrandLogo"
 import { LeafIcon } from "@/components/ui/Icons"
 import { miradItems, miradPackages, miradProducts } from "@/lib/catalog/mirad"
 
@@ -105,9 +106,7 @@ export default function HomePage() {
           <div className="relative mx-auto w-full max-w-md">
             <div className="absolute inset-0 -rotate-3 rounded-[2rem] border border-accent-400/30" aria-hidden="true" />
             <div className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-primary-900 shadow-2xl">
-              <img
-                src="/images/mirad/logo-mirad.jpg"
-                alt="شعار مِيرَاد"
+              <BrandLogo
                 className="h-72 w-full object-cover sm:h-96"
               />
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-primary-950 via-primary-950/80 to-transparent p-6">

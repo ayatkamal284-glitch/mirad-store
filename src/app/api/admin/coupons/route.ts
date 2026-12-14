@@ -11,19 +11,20 @@ import type { CouponRule } from "@/lib/coupons/coupons"
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
-type Body = { action?: "save" | "delete"; coupon?: CouponRule; code?: string }
+type Body = { action?: "save" | "delete"; coupon?: CouponRule; code?: string; brand?: string }
 
 export async function POST(request: Request) {
   const { response } = await authorize("manage_coupons", request)
   if (response) return response
   const body = await readJsonBody<Body>(request)
+  const brand = body?.brand === "dreyyoo" ? "dreyyoo" : "mirad"
 
   try {
     if (body?.action === "delete") {
       const code = (body.code ?? "").trim().toUpperCase()
       if (!code) return jsonError("كود الكوبون مطلوب.")
-      await dbMutate(`DELETE FROM coupons WHERE brand_id = 'mirad' AND code = $1`, [code])
-      await invalidateStorefrontCache()
+      await dbMutate(`DELETE FROM coupons WHERE brand_id = $2 AND code = $1`, [code, brand])
+      await invalidateStorefrontCache(brand)
       return Response.json({ ok: true })
     }
 
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
     await dbMutate(
       `INSERT INTO coupons
         (code, name_ar, type, value, min_order_amount, max_uses, is_active, expires_at, brand_id, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'mirad', now())
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
        ON CONFLICT (brand_id, code) DO UPDATE SET
          name_ar = EXCLUDED.name_ar, type = EXCLUDED.type, value = EXCLUDED.value,
          min_order_amount = EXCLUDED.min_order_amount, max_uses = EXCLUDED.max_uses,
@@ -54,9 +55,10 @@ export async function POST(request: Request) {
         coupon.maxUses ?? null,
         coupon.isActive ? 1 : 0,
         coupon.expiresAt ?? null,
+        brand,
       ],
     )
-    await invalidateStorefrontCache()
+    await invalidateStorefrontCache(brand)
     return Response.json({ ok: true })
   } catch (error) {
     return apiError(error)

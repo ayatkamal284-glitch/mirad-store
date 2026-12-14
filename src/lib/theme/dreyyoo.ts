@@ -10,7 +10,7 @@ export const dreyyooTheme: BrandTheme = {
   nameAr: "دريو",
   nameEn: "DrEyYoO",
   tagline: "هويتك تبدأ من التفاصيل",
-  logoUrl: "/images/dreyyoo/logo-dreyyoo.png",
+  logoUrl: "/images/dreyyoo/logo-dreyyoo.svg",
   fontFamily: '"Tajawal", "Noto Naskh Arabic", "Segoe UI", sans-serif',
   colors: {
     primary: {

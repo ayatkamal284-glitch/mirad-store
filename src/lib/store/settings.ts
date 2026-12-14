@@ -13,6 +13,7 @@ import {
   WHATSAPP_URL,
 } from "@/lib/catalog/contact"
 import { putJson } from "@/lib/api/client"
+import { BRAND_UPDATED_EVENT, brandScopedKey, getActiveBrand, type BrandId } from "@/lib/brand/brand"
 
 export const STORE_CONTENT_KEY = "mirad_store_content"
 export const STORE_CONTENT_UPDATED_EVENT = "mirad:store-content-updated"
@@ -42,28 +43,40 @@ export const DEFAULT_STORE_CONTENT: StoreContentSettings = {
   policyFaq: "",
 }
 
+/** القيم الافتراضية الفعلية للبراند (بدون أي كتابة في التخزين). */
+export function getStoreContentDefaults(brand: BrandId = getActiveBrand()): StoreContentSettings {
+  if (brand === "dreyyoo") {
+    return {
+      ...DEFAULT_STORE_CONTENT,
+      announcementText: "مشروبات عشبية وعناية صحية • توصيل لكل محافظات مصر",
+    }
+  }
+  return DEFAULT_STORE_CONTENT
+}
+
 function clean(value: unknown, fallback: string): string {
   return typeof value === "string" && value.trim() ? value.trim() : fallback
 }
 
 export function readStoreContent(): StoreContentSettings {
-  if (typeof window === "undefined") return DEFAULT_STORE_CONTENT
+  const defaults = getStoreContentDefaults()
+  if (typeof window === "undefined") return defaults
   try {
-    const raw = window.localStorage.getItem(STORE_CONTENT_KEY)
-    if (!raw) return DEFAULT_STORE_CONTENT
+    const raw = window.localStorage.getItem(brandScopedKey(STORE_CONTENT_KEY))
+    if (!raw) return defaults
     const parsed = JSON.parse(raw) as Partial<StoreContentSettings>
     return {
-      announcementText: clean(parsed.announcementText, DEFAULT_STORE_CONTENT.announcementText),
-      whatsappNumber: clean(parsed.whatsappNumber, DEFAULT_STORE_CONTENT.whatsappNumber),
-      instagramUrl: clean(parsed.instagramUrl, DEFAULT_STORE_CONTENT.instagramUrl),
-      facebookUrl: clean(parsed.facebookUrl, DEFAULT_STORE_CONTENT.facebookUrl),
+      announcementText: clean(parsed.announcementText, defaults.announcementText),
+      whatsappNumber: clean(parsed.whatsappNumber, defaults.whatsappNumber),
+      instagramUrl: clean(parsed.instagramUrl, defaults.instagramUrl),
+      facebookUrl: clean(parsed.facebookUrl, defaults.facebookUrl),
       policyShipping:
         typeof parsed.policyShipping === "string" ? parsed.policyShipping : "",
       policyReturn: typeof parsed.policyReturn === "string" ? parsed.policyReturn : "",
       policyFaq: typeof parsed.policyFaq === "string" ? parsed.policyFaq : "",
     }
   } catch {
-    return DEFAULT_STORE_CONTENT
+    return defaults
   }
 }
 
@@ -81,15 +94,19 @@ export async function saveStoreContent(
   patch: Partial<StoreContentSettings>,
 ): Promise<ContentSaveResult> {
   const next = { ...readStoreContent(), ...patch }
+  const brand = getActiveBrand()
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.setItem(STORE_CONTENT_KEY, JSON.stringify(next))
+      window.localStorage.setItem(brandScopedKey(STORE_CONTENT_KEY), JSON.stringify(next))
       window.dispatchEvent(new Event(STORE_CONTENT_UPDATED_EVENT))
     } catch {
       // تجاهل تعذّر التخزين
     }
   }
-  const result = await putJson<{ ok?: boolean; error?: string }>("/api/admin/settings", { patch })
+  const result = await putJson<{ ok?: boolean; error?: string }>("/api/admin/settings", {
+    patch,
+    brand,
+  })
   if (!result.ok) {
     return {
       ok: false,
@@ -108,8 +125,10 @@ export async function saveStoreContent(
 export function resetStoreContentSection(
   field: keyof StoreContentSettings,
 ): Promise<ContentSaveResult> {
-  return saveStoreContent({ [field]: DEFAULT_STORE_CONTENT[field] })
+  return saveStoreContent({ [field]: getStoreContentDefaults()[field] })
 }
+
+export { BRAND_UPDATED_EVENT }
 
 /** رقم واتساب دولي للاستخدام في روابط wa.me (مصر 20). */
 export function toWhatsAppDigits(raw: string): string {

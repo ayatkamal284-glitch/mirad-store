@@ -12,6 +12,8 @@ import {
   type SessionUser,
 } from "@/lib/auth/auth"
 import { AdminDataSync } from "@/components/admin/AdminDataSync"
+import { AdminBrandBar } from "@/components/admin/AdminBrandBar"
+import { StoreDataSync } from "@/components/storefront/StoreDataSync"
 
 type NavItem = {
   href: string
@@ -101,6 +103,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div className="arabic min-h-screen bg-surface">
+      <StoreDataSync />
       <AdminDataSync />
       <header className="sticky top-0 z-40 border-b border-primary-800 bg-primary-900 text-white shadow-sm">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
@@ -159,6 +162,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
         </nav>
       </header>
+
+      <AdminBrandBar />
 
       {allowed ? (
         children

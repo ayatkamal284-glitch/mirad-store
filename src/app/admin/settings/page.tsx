@@ -18,10 +18,12 @@ import {
   getEffectiveProvinceRates,
   readShippingSettings,
   saveShippingSettings,
+  SHIPPING_SETTINGS_UPDATED_EVENT,
   type EgyptProvince,
 } from "@/lib/shipping/egypt"
 import {
   DEFAULT_PAYMENT_SETTINGS,
+  PAYMENT_SETTINGS_UPDATED_EVENT,
   readPaymentSettings,
   savePaymentSettings,
   type PaymentSettings,
@@ -30,8 +32,10 @@ import {
   DEFAULT_STORE_CONTENT,
   readStoreContent,
   saveStoreContent,
+  STORE_CONTENT_UPDATED_EVENT,
   type StoreContentSettings,
 } from "@/lib/store/settings"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 
 type RateMap = Record<EgyptProvince, number>
 
@@ -73,6 +77,7 @@ export default function AdminSettingsPage() {
   const [content, setContent] = useState<StoreContentSettings>(DEFAULT_STORE_CONTENT)
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
   const [statuses, setStatuses] = useState<Record<string, SectionStatus>>({})
+  const { brand } = useActiveBrand()
 
   const setStatus = (key: string, status: SectionStatus) =>
     setStatuses((current) => ({ ...current, [key]: status }))
@@ -92,15 +97,26 @@ export default function AdminSettingsPage() {
   }
 
   useEffect(() => {
-    const shipping = readShippingSettings()
-    setThreshold(
-      shipping.freeShippingThreshold === null ? "" : String(shipping.freeShippingThreshold),
-    )
-    setRates(buildRates())
-    setPayment(readPaymentSettings())
-    setContent(readStoreContent())
-    setReady(true)
-  }, [])
+    const load = () => {
+      const shipping = readShippingSettings()
+      setThreshold(
+        shipping.freeShippingThreshold === null ? "" : String(shipping.freeShippingThreshold),
+      )
+      setRates(buildRates())
+      setPayment(readPaymentSettings())
+      setContent(readStoreContent())
+      setReady(true)
+    }
+    load()
+    window.addEventListener(STORE_CONTENT_UPDATED_EVENT, load)
+    window.addEventListener(PAYMENT_SETTINGS_UPDATED_EVENT, load)
+    window.addEventListener(SHIPPING_SETTINGS_UPDATED_EVENT, load)
+    return () => {
+      window.removeEventListener(STORE_CONTENT_UPDATED_EVENT, load)
+      window.removeEventListener(PAYMENT_SETTINGS_UPDATED_EVENT, load)
+      window.removeEventListener(SHIPPING_SETTINGS_UPDATED_EVENT, load)
+    }
+  }, [brand])
 
   const customCount = useMemo(
     () =>

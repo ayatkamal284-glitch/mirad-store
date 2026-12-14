@@ -10,6 +10,7 @@
 
 import { getJson } from "@/lib/api/client"
 import { SESSION_STORAGE_KEY, getCurrentUser } from "@/lib/auth/auth"
+import { readActiveBrand } from "@/lib/brand/brand"
 import {
   CUSTOMERS_STORAGE_KEY,
   CUSTOMERS_UPDATED_EVENT,
@@ -29,6 +30,7 @@ export const ADMIN_DATA_SYNCED_EVENT = "mirad:admin-data-synced"
 export const ADMIN_SYNC_MIN_INTERVAL_MS = 8_000
 
 type BootstrapPayload = {
+  brand?: string
   orders?: OrderRecord[]
   customers?: CustomerProfile[]
   reviews?: unknown[]
@@ -79,7 +81,8 @@ export function refreshAdminData(options: { force?: boolean } = {}): Promise<Adm
 
   const task = (async (): Promise<AdminSyncResult> => {
     try {
-      const result = await getJson<BootstrapPayload>("/api/admin/bootstrap")
+      const brand = readActiveBrand() ?? "mirad"
+      const result = await getJson<BootstrapPayload>(`/api/admin/bootstrap?brand=${brand}`)
       if (result.status === 401) {
         try {
           window.localStorage.removeItem(SESSION_STORAGE_KEY)
@@ -98,6 +101,9 @@ export function refreshAdminData(options: { force?: boolean } = {}): Promise<Adm
       }
 
       const payload = result.data
+      if (payload.brand && payload.brand !== brand) {
+        return { ok: true, status: 200, skipped: true }
+      }
       let ordersCount: number | undefined
 
       if (Array.isArray(payload.orders)) {

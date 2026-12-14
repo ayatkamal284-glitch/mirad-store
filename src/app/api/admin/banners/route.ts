@@ -12,7 +12,7 @@ import type { BannerConfig, BannerSlot } from "@/lib/store/banners"
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
-type Body = { slot?: BannerSlot; config?: BannerConfig }
+type Body = { slot?: BannerSlot; config?: BannerConfig; brand?: string }
 
 const SLOTS: BannerSlot[] = ["home", "products", "packages", "about", "contact", "policies"]
 const MAX_SLIDES = 10
@@ -23,6 +23,7 @@ export async function PUT(request: Request) {
   const body = await readJsonBody<Body>(request)
   const slot = body?.slot
   const config = body?.config
+  const brand = body?.brand === "dreyyoo" ? "dreyyoo" : "mirad"
   if (!slot || !SLOTS.includes(slot)) return jsonError("القسم غير معروف.")
   if (!config || !Array.isArray(config.slides)) return jsonError("بيانات البانر غير مكتملة.")
   if (config.slides.length > MAX_SLIDES) {
@@ -34,16 +35,16 @@ export async function PUT(request: Request) {
   )
 
   try {
-    await dbMutate(`DELETE FROM banners WHERE brand_id = 'mirad' AND slot = $1`, [slot])
+    await dbMutate(`DELETE FROM banners WHERE brand_id = $2 AND slot = $1`, [slot, brand])
     for (let index = 0; index < slides.length; index += 1) {
       const slide = slides[index]
       await dbMutate(
         `INSERT INTO banners
           (title_ar, description_ar, image_url, link_url, is_active, sort_order,
            carousel_duration, slot, alt_ar, auto_play, brand_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'mirad')`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
         [
-          slide.title?.trim() || "بانر مِيرَاد",
+          slide.title?.trim() || "بانر",
           slide.subtitle ?? "",
           slide.image_url.trim(),
           slide.link_url?.trim() || null,
@@ -51,13 +52,14 @@ export async function PUT(request: Request) {
           index,
           seconds * 1000,
           slot,
-          slide.alt?.trim() || "بانر مِيرَاد",
+          slide.alt?.trim() || "بانر",
           config.autoPlay === false ? 0 : 1,
+          brand,
         ],
       )
     }
-    await invalidateStorefrontCache()
-    return Response.json({ ok: true, count: slides.length, durationSeconds: seconds })
+    await invalidateStorefrontCache(brand)
+    return Response.json({ ok: true, brand, count: slides.length, durationSeconds: seconds })
   } catch (error) {
     return apiError(error)
   }

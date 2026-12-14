@@ -9,6 +9,12 @@
 import { useEffect, useMemo, useState } from "react"
 import { postJson } from "@/lib/api/client"
 import {
+  BRAND_UPDATED_EVENT,
+  brandScopedKey,
+  getActiveBrand,
+  type BrandId,
+} from "@/lib/brand/brand"
+import {
   getItemStock,
   miradItems,
   type ItemAvailability,
@@ -21,6 +27,11 @@ export const CATALOG_OVERRIDES_KEY = "mirad_catalog_overrides"
 export const CATALOG_CUSTOM_KEY = "mirad_catalog_custom"
 export const CATALOG_DELETED_KEY = "mirad_catalog_deleted"
 export const CATALOG_UPDATED_EVENT = "mirad:catalog-updated"
+
+/** الكتالوج الأساسي الثابت لكل براند: مِيرَاد فقط حتى الآن، وDrEyYoO يُدار كاملاً من اللوحة. */
+function baseItems(brand: BrandId): MiradItem[] {
+  return brand === "mirad" ? miradItems : []
+}
 
 /** الحقول القابلة للتعديل من لوحة التحكم. */
 export type EditableItemFields = Pick<
@@ -60,12 +71,12 @@ function isBrowser(): boolean {
   return typeof window !== "undefined"
 }
 
-function readState(): CatalogState {
+function readState(brand: BrandId = getActiveBrand()): CatalogState {
   if (!isBrowser()) return EMPTY_STATE
   try {
-    const overridesRaw = window.localStorage.getItem(CATALOG_OVERRIDES_KEY)
-    const customRaw = window.localStorage.getItem(CATALOG_CUSTOM_KEY)
-    const deletedRaw = window.localStorage.getItem(CATALOG_DELETED_KEY)
+    const overridesRaw = window.localStorage.getItem(brandScopedKey(CATALOG_OVERRIDES_KEY, brand))
+    const customRaw = window.localStorage.getItem(brandScopedKey(CATALOG_CUSTOM_KEY, brand))
+    const deletedRaw = window.localStorage.getItem(brandScopedKey(CATALOG_DELETED_KEY, brand))
 
     const parsedOverrides = overridesRaw ? JSON.parse(overridesRaw) : {}
     const overrides: Record<string, CatalogOverride> =
@@ -100,9 +111,12 @@ function readState(): CatalogState {
 function writeState(state: CatalogState): void {
   if (!isBrowser()) return
   try {
-    window.localStorage.setItem(CATALOG_OVERRIDES_KEY, JSON.stringify(state.overrides))
-    window.localStorage.setItem(CATALOG_CUSTOM_KEY, JSON.stringify(state.custom))
-    window.localStorage.setItem(CATALOG_DELETED_KEY, JSON.stringify(state.deleted))
+    window.localStorage.setItem(
+      brandScopedKey(CATALOG_OVERRIDES_KEY),
+      JSON.stringify(state.overrides),
+    )
+    window.localStorage.setItem(brandScopedKey(CATALOG_CUSTOM_KEY), JSON.stringify(state.custom))
+    window.localStorage.setItem(brandScopedKey(CATALOG_DELETED_KEY), JSON.stringify(state.deleted))
     window.dispatchEvent(new Event(CATALOG_UPDATED_EVENT))
   } catch {
     // تجاهل تعذّر التخزين
@@ -110,14 +124,14 @@ function writeState(state: CatalogState): void {
 }
 
 export function isBaseCatalogItem(id: number): boolean {
-  return miradItems.some((item) => item.id === id)
+  return baseItems(getActiveBrand()).some((item) => item.id === id)
 }
 
-/** الكتالوج الفعلي بعد التعديلات والحذف والإضافات. */
-export function getEffectiveItems(): MiradItem[] {
-  const state = readState()
+/** الكتالوج الفعلي بعد التعديلات والحذف والإضافات (لبراند محدد أو النشط). */
+export function getEffectiveItems(brand: BrandId = getActiveBrand()): MiradItem[] {
+  const state = readState(brand)
   const deleted = new Set(state.deleted)
-  const base = miradItems
+  const base = baseItems(brand)
     .filter((item) => !deleted.has(item.id))
     .map((item) => {
       const patch = state.overrides[String(item.id)]
@@ -149,7 +163,7 @@ export function getItemHref(item: MiradItem): string {
 
 export function saveCatalogItem(item: MiradItem): MiradItem {
   const state = readState()
-  const base = miradItems.find((entry) => entry.id === item.id)
+  const base = baseItems(getActiveBrand()).find((entry) => entry.id === item.id)
 
   if (base) {
     const patch: CatalogOverride = {
@@ -185,7 +199,7 @@ export function saveCatalogItem(item: MiradItem): MiradItem {
 
   state.deleted = state.deleted.filter((id) => id !== item.id)
   writeState(state)
-  void postJson("/api/admin/catalog", { action: "save", item })
+  void postJson("/api/admin/catalog", { action: "save", item, brand: getActiveBrand() })
   return item
 }
 
@@ -193,11 +207,11 @@ export function deleteCatalogItem(id: number): void {
   const state = readState()
   state.custom = state.custom.filter((item) => item.id !== id)
   delete state.overrides[String(id)]
-  if (miradItems.some((item) => item.id === id)) {
+  if (baseItems(getActiveBrand()).some((item) => item.id === id)) {
     state.deleted = Array.from(new Set([...state.deleted, id]))
   }
   writeState(state)
-  void postJson("/api/admin/catalog", { action: "delete", id })
+  void postJson("/api/admin/catalog", { action: "delete", id, brand: getActiveBrand() })
 }
 
 /** إعادة العنصر الأساسي إلى بياناته الأصلية وحذف كل تخصيصاته. */
@@ -206,7 +220,7 @@ export function resetCatalogItem(id: number): void {
   delete state.overrides[String(id)]
   state.deleted = state.deleted.filter((entry) => entry !== id)
   writeState(state)
-  void postJson("/api/admin/catalog", { action: "reset", id })
+  void postJson("/api/admin/catalog", { action: "reset", id, brand: getActiveBrand() })
 }
 
 /** زر التبديل السريع: متوفر / نفذت الكمية / مخفي. */
@@ -222,9 +236,12 @@ export function toggleCatalogFeatured(id: number): void {
   saveCatalogItem({ ...item, is_featured: !item.is_featured })
 }
 
-/** معرّف جديد للعناصر المضافة من الإدارة. */
+/** معرّف جديد للعناصر المضافة من الإدارة (ضمن نطاق البراند النشط). */
 export function nextCatalogId(): number {
-  const ids = [...miradItems.map((item) => item.id), ...readState().custom.map((item) => item.id)]
+  const ids = [
+    ...baseItems(getActiveBrand()).map((item) => item.id),
+    ...readState().custom.map((item) => item.id),
+  ]
   return Math.max(100, ...ids) + 1
 }
 
@@ -233,8 +250,11 @@ export function hasCatalogCustomizations(id: number): boolean {
   return Boolean(state.overrides[String(id)]) || state.deleted.includes(id)
 }
 
-/** عنصر فارغ جاهز للنموذج (منتج أو باكدج جديد). */
+/** عنصر فارغ جاهز للنموذج (منتج أو باكدج جديد) للبراند النشط. */
 export function createEmptyItem(type: MiradItem["type"]): MiradItem {
+  const brand = getActiveBrand()
+  const prefix = brand === "mirad" ? "MIRAD" : "DREYYOO"
+  const logo = brand === "mirad" ? "/images/mirad/logo-mirad.jpg" : "/images/dreyyoo/logo-dreyyoo.svg"
   return {
     id: nextCatalogId(),
     slug: `custom-${Date.now()}`,
@@ -255,10 +275,10 @@ export function createEmptyItem(type: MiradItem["type"]): MiradItem {
         price: 0,
         compare_at_price: null,
         stock_quantity: 0,
-        sku: `MIRAD-CUSTOM-${Date.now()}`,
+        sku: `${prefix}-CUSTOM-${Date.now()}`,
       },
     ],
-    image_url: "/images/mirad/logo-mirad.jpg",
+    image_url: logo,
     availability: "available",
     is_featured: false,
     free_shipping: false,
@@ -287,9 +307,11 @@ export function useEffectiveCatalog(): {
     }
     sync()
     window.addEventListener(CATALOG_UPDATED_EVENT, sync)
+    window.addEventListener(BRAND_UPDATED_EVENT, sync)
     window.addEventListener("storage", sync)
     return () => {
       window.removeEventListener(CATALOG_UPDATED_EVENT, sync)
+      window.removeEventListener(BRAND_UPDATED_EVENT, sync)
       window.removeEventListener("storage", sync)
     }
   }, [])

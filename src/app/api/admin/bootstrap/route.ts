@@ -22,16 +22,22 @@ export const dynamic = "force-dynamic"
 export async function GET(request: Request) {
   const { admin, response } = await authorize("view_dashboard", request)
   if (response) return response
+  const brand = new URL(request.url).searchParams.get("brand") === "dreyyoo" ? "dreyyoo" : "mirad"
 
   try {
     const orders = await dbQuery<OrderRow>(
-      `SELECT * FROM orders WHERE brand_id = 'mirad' ORDER BY created_at DESC LIMIT 500`,
+      `SELECT * FROM orders WHERE brand_id = $1 ORDER BY created_at DESC LIMIT 500`,
+      [brand],
     )
     const items = await dbQuery<OrderItemRow>(
-      `SELECT * FROM order_items WHERE brand_id = 'mirad' ORDER BY id ASC`,
+      `SELECT * FROM order_items
+       WHERE order_id IN (SELECT id FROM orders WHERE brand_id = $1)
+       ORDER BY id ASC`,
+      [brand],
     )
     const customers = await dbQuery<CustomerRow>(
-      `SELECT * FROM customers WHERE brand_id = 'mirad' ORDER BY last_order_at DESC NULLS LAST LIMIT 500`,
+      `SELECT * FROM customers WHERE brand_id = $1 ORDER BY last_order_at DESC NULLS LAST LIMIT 500`,
+      [brand],
     )
 
     let reviews: ReviewRow[] = []
@@ -41,8 +47,9 @@ export async function GET(request: Request) {
          FROM reviews r
          LEFT JOIN catalog_items c ON c.id = r.catalog_item_id
          LEFT JOIN users u ON u.id = r.user_id
-         WHERE r.brand_id = 'mirad'
+         WHERE r.brand_id = $1
          ORDER BY r.created_at DESC LIMIT 500`,
+        [brand],
       )
     }
 
@@ -54,6 +61,7 @@ export async function GET(request: Request) {
     }
 
     return Response.json({
+      brand,
       orders: orders.map((order) => rowToOrderRecord(order, grouped.get(order.id) ?? [])),
       customers: customers.map(rowToCustomerProfile),
       reviews: reviews.map(rowToStoreReview),

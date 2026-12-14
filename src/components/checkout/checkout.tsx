@@ -28,6 +28,7 @@ import {
   type OrderRecord,
   type PaymentMethod,
 } from "@/lib/checkout/orders"
+import { BRANDS } from "@/lib/brand/brand"
 import { readPaymentSettings } from "@/lib/checkout/payment-config"
 import { WHATSAPP_URL } from "@/lib/catalog/contact"
 
@@ -314,6 +315,9 @@ export default function CheckoutView() {
             {placedOrder.items.map((line) => (
               <div key={`${line.type}-${line.id}-${line.variantId}`} className="flex items-center justify-between gap-3">
                 <dt className="text-gray-700">
+                  <span className="rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-bold text-primary-800">
+                    {BRANDS[placedOrder.brand_id].nameAr}
+                  </span>{" "}
                   {line.name} <span className="text-xs text-gray-500">({line.variantLabel}) × {line.quantity}</span>
                 </dt>
                 <dd className="font-bold text-primary-950">{formatEGP(line.lineTotal)}</dd>
@@ -649,7 +653,9 @@ export default function CheckoutView() {
                 <li key={line.key} className="flex items-center justify-between gap-3 text-sm">
                   <span className="text-gray-700">
                     {line.name}
-                    <span className="block text-xs text-gray-500">{line.variantLabel} × {line.quantity}</span>
+                    <span className="block text-xs text-gray-500">
+                      {BRANDS[line.brand_id].nameAr} • {line.variantLabel} × {line.quantity}
+                    </span>
                   </span>
                   <span className="font-bold text-primary-950">{formatEGP(line.unitPrice * line.quantity)}</span>
                 </li>

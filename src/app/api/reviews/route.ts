@@ -32,7 +32,7 @@ async function resolveReviewId(id: string | undefined, review?: Body["review"]):
   if (!review?.itemId || !review.comment) return null
   const rows = await dbQuery<{ id: number }>(
     `SELECT id FROM reviews
-     WHERE brand_id = 'mirad' AND catalog_item_id = $1 AND comment_ar = $2
+     WHERE catalog_item_id = $1 AND comment_ar = $2
      ORDER BY id DESC LIMIT 1`,
     [review.itemId, review.comment],
   )
@@ -51,27 +51,28 @@ export async function POST(request: Request) {
       const review = body?.review
       const itemId = Number(review?.itemId)
       const comment = (review?.comment ?? "").trim()
-      const name = (review?.name ?? "").trim().slice(0, 80) || "عميلة مِيرَاد"
+      const name = (review?.name ?? "").trim().slice(0, 80) || "عميلة المتجر"
       const rating = Math.max(1, Math.min(5, Math.round(Number(review?.rating) || 5)))
       if (!Number.isFinite(itemId) || itemId <= 0) return jsonError("الصنف غير صالح.")
       if (comment.length < 3 || comment.length > 2000) {
         return jsonError("نص التقييم يجب أن يكون بين 3 و2000 حرف.")
       }
-      const item = await dbQuery<{ id: number }>(
-        `SELECT id FROM catalog_items WHERE brand_id = 'mirad' AND id = $1 LIMIT 1`,
+      const item = await dbQuery<{ id: number; brand_id: string }>(
+        `SELECT id, brand_id FROM catalog_items WHERE id = $1 LIMIT 1`,
         [itemId],
       )
       if (!item[0]) return jsonError("الصنف غير موجود في الكتالوج.", 404)
+      const brand = item[0].brand_id === "dreyyoo" ? "dreyyoo" : "mirad"
 
       const rows = await dbMutate<ReviewRow>(
         `INSERT INTO reviews
           (brand_id, catalog_item_id, author_name, rating, comment_ar,
            is_approved, is_featured, status, source)
-         VALUES ('mirad', $1, $2, $3, $4, 0, 0, 'pending', 'submission')
+         VALUES ($5, $1, $2, $3, $4, 0, 0, 'pending', 'submission')
          RETURNING *, NULL::text AS item_name, NULL::text AS user_name`,
-        [itemId, name, rating, comment],
+        [itemId, name, rating, comment, brand],
       )
-      await invalidateStorefrontCache()
+      await invalidateStorefrontCache(brand)
       return Response.json({ ok: true, review: rows[0] ? rowToStoreReview(rows[0]) : null })
     }
 

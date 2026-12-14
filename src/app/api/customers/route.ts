@@ -19,8 +19,9 @@ export async function POST(request: Request) {
   }
   const body = await readJsonBody<{ customer?: CustomerProfile; brand_id?: string }>(request)
   if (!body?.customer?.phone) return jsonError("بيانات العميلة غير مكتملة.")
+  const brand = body.brand_id === "dreyyoo" ? "dreyyoo" : body.customer.brand_id ?? "mirad"
   try {
-    await upsertCustomerRow(body.customer)
+    await upsertCustomerRow({ ...body.customer, brand_id: brand })
     return Response.json({ ok: true })
   } catch (error) {
     return apiError(error)
@@ -30,11 +31,13 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   const { response } = await authorize("view_customers", request)
   if (response) return response
+  const brand = new URL(request.url).searchParams.get("brand") === "dreyyoo" ? "dreyyoo" : "mirad"
   try {
     const rows = await dbQuery<CustomerRow>(
-      `SELECT * FROM customers WHERE brand_id = 'mirad' ORDER BY last_order_at DESC NULLS LAST LIMIT 500`,
+      `SELECT * FROM customers WHERE brand_id = $1 ORDER BY last_order_at DESC NULLS LAST LIMIT 500`,
+      [brand],
     )
-    return Response.json({ customers: rows.map(rowToCustomerProfile) })
+    return Response.json({ brand, customers: rows.map(rowToCustomerProfile) })
   } catch (error) {
     return apiError(error)
   }

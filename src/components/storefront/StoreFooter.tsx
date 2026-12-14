@@ -12,9 +12,13 @@ import {
   type StoreContentSettings,
 } from "@/lib/store/settings"
 import { usePageField } from "@/lib/store/page-content"
+import { BRANDS } from "@/lib/brand/brand"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 
 export function StoreFooter() {
   const [content, setContent] = useState<StoreContentSettings>(DEFAULT_STORE_CONTENT)
+  const { brand } = useActiveBrand()
+  const brandInfo = BRANDS[brand ?? "mirad"]
   const footerAbout = usePageField("site", "footerAbout")
   const footerTagline = usePageField("site", "footerTagline")
   const footerBrandLine = usePageField("site", "footerBrandLine")
@@ -41,12 +45,12 @@ export function StoreFooter() {
         <div>
           <div className="flex items-center gap-3">
             <img
-              src="/images/mirad/logo-mirad.jpg"
-              alt="شعار مِيرَاد"
+              src={brandInfo.logoUrl}
+              alt={`شعار ${brandInfo.nameAr}`}
               className="h-12 w-12 rounded-full border-2 border-accent-400 object-cover"
             />
             <div>
-              <p className="text-lg font-bold text-white">مِيرَاد</p>
+              <p className="text-lg font-bold text-white">{brandInfo.nameAr}</p>
               <p className="text-xs text-primary-200">{footerBrandLine}</p>
             </div>
           </div>

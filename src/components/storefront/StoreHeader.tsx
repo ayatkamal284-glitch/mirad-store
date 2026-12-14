@@ -9,6 +9,9 @@ import {
   readStoreContent,
 } from "@/lib/store/settings"
 import { usePageField } from "@/lib/store/page-content"
+import { BRANDS, BRAND_UPDATED_EVENT } from "@/lib/brand/brand"
+import { useActiveBrand, useBrandThemeSync } from "@/lib/brand/use-brand"
+import { BrandSwitcher } from "./BrandSwitcher"
 
 const NAV_LINKS = [
   { href: "/", label: "الرئيسية", field: "navHome" },
@@ -48,6 +51,9 @@ export function StoreHeader() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [cartCount, setCartCount] = useState(0)
   const [announcement, setAnnouncement] = useState(DEFAULT_STORE_CONTENT.announcementText)
+  const { brand } = useActiveBrand()
+  const brandInfo = BRANDS[brand ?? "mirad"]
+  useBrandThemeSync(brand)
 
   // نصوص الهيدر القابلة للتعديل من «نصوص الموقع العامة».
   const tagline = usePageField("site", "headerTagline")
@@ -72,9 +78,11 @@ export function StoreHeader() {
     const syncContent = () => setAnnouncement(readStoreContent().announcementText)
     syncContent()
     window.addEventListener(STORE_CONTENT_UPDATED_EVENT, syncContent)
+    window.addEventListener(BRAND_UPDATED_EVENT, syncContent)
     window.addEventListener("storage", syncContent)
     return () => {
       window.removeEventListener(STORE_CONTENT_UPDATED_EVENT, syncContent)
+      window.removeEventListener(BRAND_UPDATED_EVENT, syncContent)
       window.removeEventListener("storage", syncContent)
     }
   }, [])
@@ -110,14 +118,14 @@ export function StoreHeader() {
       <div className="bg-primary-900 text-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
           {/* الشعار */}
-          <Link href="/" className="flex items-center gap-3 shrink-0" aria-label="مِيرَاد — الصفحة الرئيسية">
+          <Link href="/" className="flex items-center gap-3 shrink-0" aria-label={`${brandInfo.nameAr} — الصفحة الرئيسية`}>
             <img
-              src="/images/mirad/logo-mirad.jpg"
-              alt="شعار مِيرَاد"
+              src={brandInfo.logoUrl}
+              alt={`شعار ${brandInfo.nameAr}`}
               className="h-11 w-11 rounded-full border-2 border-accent-400 object-cover"
             />
             <span className="leading-tight">
-              <span className="block text-xl font-bold tracking-wide">مِيرَاد</span>
+              <span className="block text-xl font-bold tracking-wide">{brandInfo.nameAr}</span>
               <span className="block text-[11px] text-primary-100">{tagline}</span>
             </span>
           </Link>
@@ -141,6 +149,7 @@ export function StoreHeader() {
 
           {/* الإجراءات */}
           <div className="flex items-center gap-2">
+            <BrandSwitcher compact />
             <Link
               href="/cart/"
               className="relative inline-flex items-center gap-2 rounded-brand bg-accent-500 px-4 py-2 text-sm font-bold text-primary-950 transition-colors hover:bg-accent-400"

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { ChatIcon } from "@/components/ui/Icons"
+import { BRANDS } from "@/lib/brand/brand"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 import {
   DEFAULT_STORE_CONTENT,
   STORE_CONTENT_UPDATED_EVENT,
@@ -19,6 +21,8 @@ function instagramHandle(url: string): string {
 
 export function ContactChannels() {
   const [content, setContent] = useState<StoreContentSettings>(DEFAULT_STORE_CONTENT)
+  const { brand } = useActiveBrand()
+  const brandName = BRANDS[brand ?? "mirad"].nameAr
 
   useEffect(() => {
     const sync = () => setContent(readStoreContent())
@@ -43,7 +47,7 @@ export function ContactChannels() {
     },
     {
       name: "إنستغرام",
-      description: "تابعي جديد مِيرَاد، آراء العميلات، ونصائح العناية الطبيعية.",
+      description: `تابعي جديد ${brandName}، آراء العميلات، ونصائح العناية الطبيعية.`,
       value: instagramHandle(content.instagramUrl),
       href: content.instagramUrl,
       action: "زيارة حساب إنستغرام",
@@ -52,8 +56,8 @@ export function ContactChannels() {
     },
     {
       name: "فيسبوك",
-      description: "صفحة مِيرَاد على فيسبوك للمنشورات والعروض والتواصل.",
-      value: "صفحة مِيرَاد",
+      description: `صفحة ${brandName} على فيسبوك للمنشورات والعروض والتواصل.`,
+      value: `صفحة ${brandName}`,
       href: content.facebookUrl,
       action: "زيارة صفحة فيسبوك",
       icon: "f",

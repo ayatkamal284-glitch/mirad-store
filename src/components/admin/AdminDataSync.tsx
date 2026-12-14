@@ -15,6 +15,7 @@ import {
   hasAdminSession,
   refreshAdminData,
 } from "@/lib/admin/admin-sync"
+import { BRAND_UPDATED_EVENT } from "@/lib/brand/brand"
 
 const POLL_INTERVAL_MS = 60_000
 
@@ -33,12 +34,14 @@ export function AdminDataSync() {
     window.addEventListener("focus", refreshIfVisible)
     document.addEventListener("visibilitychange", refreshIfVisible)
     window.addEventListener(ADMIN_DATA_REFRESH_EVENT, forceRefresh)
+    window.addEventListener(BRAND_UPDATED_EVENT, forceRefresh)
 
     return () => {
       window.clearInterval(timer)
       window.removeEventListener("focus", refreshIfVisible)
       document.removeEventListener("visibilitychange", refreshIfVisible)
       window.removeEventListener(ADMIN_DATA_REFRESH_EVENT, forceRefresh)
+      window.removeEventListener(BRAND_UPDATED_EVENT, forceRefresh)
     }
   }, [])
 

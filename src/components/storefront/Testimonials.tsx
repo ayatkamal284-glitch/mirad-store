@@ -2,10 +2,14 @@
 
 import { featuredReviews as staticFeatured, getMiradItem } from "@/lib/catalog/mirad"
 import { useStoreReviews } from "@/lib/reviews/store"
+import { BRANDS } from "@/lib/brand/brand"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 import { Stars } from "./Stars"
 
 export function Testimonials() {
   const { reviews, ready } = useStoreReviews()
+  const { brand } = useActiveBrand()
+  const brandName = BRANDS[brand ?? "mirad"].nameAr
 
   const featured = reviews.filter(
     (review) => review.status === "approved" && review.isFeatured,
@@ -25,7 +29,7 @@ export function Testimonials() {
   return (
     <section className="mx-auto max-w-7xl px-4" aria-labelledby="testimonials-title">
       <div className="text-center">
-        <p className="text-sm font-bold text-primary-600">آراء عميلات مِيرَاد</p>
+        <p className="text-sm font-bold text-primary-600">آراء عميلات {brandName}</p>
         <h2 id="testimonials-title" className="mt-2 text-3xl font-bold text-primary-950">
           تجارب حقيقية… بلمسة طبيعية
         </h2>

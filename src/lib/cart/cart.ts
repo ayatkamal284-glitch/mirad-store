@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from "react"
 import type { MiradItem, MiradVariant } from "@/lib/catalog/mirad"
+import { BRANDS, getActiveBrand, isBrandId, type BrandId } from "@/lib/brand/brand"
 
 export const CART_STORAGE_KEY = "mirad_cart"
 export const CART_UPDATED_EVENT = "mirad:cart-updated"
@@ -15,8 +16,9 @@ export const MAX_LINE_QUANTITY = 99
 export type CartItemType = "product" | "package"
 
 export type CartItem = {
-  /** مفتاح السطر داخل السلة: النوع + المعرّف + المتغيّر */
+  /** مفتاح السطر داخل السلة: البراند + النوع + المعرّف + المتغيّر */
   key: string
+  brand_id: BrandId
   id: number
   type: CartItemType
   name: string
@@ -36,17 +38,24 @@ export type CartState = {
 
 export const EMPTY_CART: CartState = { items: [] }
 
-export function cartLineKey(type: CartItemType, id: number, variantId: string): string {
-  return `${type}:${id}:${variantId}`
+export function cartLineKey(
+  brand: BrandId,
+  type: CartItemType,
+  id: number,
+  variantId: string,
+): string {
+  return `${brand}:${type}:${id}:${variantId}`
 }
 
 export function createCartItem(
   item: MiradItem,
   variant: MiradVariant,
   quantity = 1,
+  brand: BrandId = getActiveBrand(),
 ): CartItem {
   return {
-    key: cartLineKey(item.type, item.id, variant.id),
+    key: cartLineKey(brand, item.type, item.id, variant.id),
+    brand_id: brand,
     id: item.id,
     type: item.type,
     name: item.name,
@@ -74,6 +83,7 @@ function normalizeItem(raw: unknown): CartItem | null {
   if (!Number.isFinite(id)) return null
 
   const type: CartItemType = source.type === "package" ? "package" : "product"
+  const brand: BrandId = isBrandId(source.brand_id) ? source.brand_id : "mirad"
 
   let meta: Record<string, unknown> = {}
   if (typeof source.metadata_json === "string") {
@@ -97,7 +107,7 @@ function normalizeItem(raw: unknown): CartItem | null {
       ? source.name
       : typeof source.name_ar === "string"
         ? source.name_ar
-        : "منتج مِيرَاد"
+        : `منتج ${BRANDS[brand].nameAr}`
 
   const variantLabel =
     typeof source.variantLabel === "string"
@@ -121,7 +131,8 @@ function normalizeItem(raw: unknown): CartItem | null {
     key:
       typeof source.key === "string"
         ? source.key
-        : cartLineKey(type, id, variantId),
+        : cartLineKey(brand, type, id, variantId),
+    brand_id: brand,
     id,
     type,
     name,
@@ -135,7 +146,7 @@ function normalizeItem(raw: unknown): CartItem | null {
         ? source.imageUrl
         : typeof source.image_url === "string"
           ? source.image_url
-          : "/images/mirad/logo-mirad.jpg",
+          : BRANDS[brand].logoUrl,
     quantity: clampQuantity(quantity),
     freeShipping: source.freeShipping === true || source.free_shipping === true,
   }

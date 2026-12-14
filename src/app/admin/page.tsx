@@ -17,6 +17,7 @@ import {
   type OrderRecord,
 } from "@/lib/checkout/orders"
 import { computeDashboardStats } from "@/lib/admin/stats"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 import {
   ORDER_STATUS_META,
   PAYMENT_METHOD_LABELS,
@@ -59,6 +60,8 @@ export default function AdminDashboardPage() {
   const [user, setUser] = useState<SessionUser | null>(null)
   const [orders, setOrders] = useState<OrderRecord[]>([])
   const [customers, setCustomers] = useState<CustomerProfile[]>([])
+  const { brand } = useActiveBrand()
+  const activeBrand = brand ?? "mirad"
 
   useEffect(() => {
     const syncAuth = () => setUser(getCurrentUser())
@@ -82,13 +85,20 @@ export default function AdminDashboardPage() {
     }
   }, [])
 
-  const stats = useMemo(() => computeDashboardStats(orders, customers), [orders, customers])
+  const stats = useMemo(() => {
+    const brandOrders = orders.filter((order) => order.brand_id === activeBrand)
+    const brandCustomers = customers.filter(
+      (customer) => !customer.brand_id || customer.brand_id === activeBrand,
+    )
+    return computeDashboardStats(brandOrders, brandCustomers)
+  }, [orders, customers, activeBrand])
   const recentOrders = useMemo(
     () =>
       [...orders]
+        .filter((order) => order.brand_id === activeBrand)
         .sort((a, b) => b.created_at.localeCompare(a.created_at))
         .slice(0, 6),
-    [orders],
+    [orders, activeBrand],
   )
   const admins = useMemo(() => listAdmins(), [user])
   const pendingAdmins = admins.filter((admin) => !admin.password_set_at).length
@@ -357,7 +367,9 @@ export default function AdminDashboardPage() {
           <h2 className="mb-3 font-bold text-primary-950">توزيع الطلبات حسب الحالة</h2>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             {(["pending", "processing", "shipped", "delivered", "cancelled"] as const).map((status) => {
-              const count = orders.filter((order) => order.status === status).length
+              const count = orders.filter(
+                (order) => order.brand_id === activeBrand && order.status === status,
+              ).length
               const meta = ORDER_STATUS_META[status]
               return (
                 <div key={status} className="rounded-brand border border-gray-100 bg-gray-50 p-3">

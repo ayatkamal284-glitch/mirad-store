@@ -4,6 +4,7 @@
  */
 
 import { postJson } from "@/lib/api/client"
+import { getActiveBrand } from "@/lib/brand/brand"
 
 export type CouponType = "percentage" | "fixed"
 
@@ -200,7 +201,11 @@ export function saveCoupon(input: CouponInput): CouponMutation {
     custom.unshift(normalized.coupon)
   }
   writeCustomCoupons(custom)
-  void postJson("/api/admin/coupons", { action: "save", coupon: normalized.coupon })
+  void postJson("/api/admin/coupons", {
+    action: "save",
+    coupon: normalized.coupon,
+    brand: getActiveBrand(),
+  })
   return { success: true, error: null, coupon: normalized.coupon }
 }
 
@@ -242,7 +247,11 @@ export function deleteCoupon(code: string): CouponMutation {
     return { success: false, error: "لا يمكن حذف كوبون افتراضي — يمكن تعطيله بدلاً من ذلك." }
   }
   writeCustomCoupons(custom.filter((coupon) => coupon.code !== normalized))
-  void postJson("/api/admin/coupons", { action: "delete", code: normalized })
+  void postJson("/api/admin/coupons", {
+    action: "delete",
+    code: normalized,
+    brand: getActiveBrand(),
+  })
   return { success: true, error: null }
 }
 

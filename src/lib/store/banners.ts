@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from "react"
 import { putJson } from "@/lib/api/client"
+import { BRAND_UPDATED_EVENT, brandScopedKey, getActiveBrand } from "@/lib/brand/brand"
 
 export const BANNERS_STORAGE_KEY = "mirad_section_banners"
 export const BANNERS_UPDATED_EVENT = "mirad:banners-updated"
@@ -113,7 +114,7 @@ export function readBanners(): BannerMap {
   const base = emptyMap()
   if (!isBrowser()) return base
   try {
-    const raw = window.localStorage.getItem(BANNERS_STORAGE_KEY)
+    const raw = window.localStorage.getItem(brandScopedKey(BANNERS_STORAGE_KEY))
     if (!raw) return base
     const parsed = JSON.parse(raw)
     if (!parsed || typeof parsed !== "object") return base
@@ -129,7 +130,7 @@ export function readBanners(): BannerMap {
 function writeBanners(map: BannerMap): void {
   if (!isBrowser()) return
   try {
-    window.localStorage.setItem(BANNERS_STORAGE_KEY, JSON.stringify(map))
+    window.localStorage.setItem(brandScopedKey(BANNERS_STORAGE_KEY), JSON.stringify(map))
     window.dispatchEvent(new Event(BANNERS_UPDATED_EVENT))
   } catch {
     // تجاهل
@@ -168,6 +169,7 @@ export async function persistBannerConfig(
   const result = await putJson<{ ok?: boolean; error?: string }>("/api/admin/banners", {
     slot,
     config: clean,
+    brand: getActiveBrand(),
   })
   if (!result.ok) {
     return {
@@ -191,9 +193,11 @@ export function useBannerConfig(slot: BannerSlot): BannerConfig {
     const sync = () => setConfig(getBannerConfig(slot))
     sync()
     window.addEventListener(BANNERS_UPDATED_EVENT, sync)
+    window.addEventListener(BRAND_UPDATED_EVENT, sync)
     window.addEventListener("storage", sync)
     return () => {
       window.removeEventListener(BANNERS_UPDATED_EVENT, sync)
+      window.removeEventListener(BRAND_UPDATED_EVENT, sync)
       window.removeEventListener("storage", sync)
     }
   }, [slot])

@@ -16,6 +16,7 @@
 
 import { postJson } from "@/lib/api/client"
 import type { CartItem } from "@/lib/cart/cart"
+import { getActiveBrand, isBrandId, type BrandId } from "@/lib/brand/brand"
 
 export const ORDERS_STORAGE_KEY = "mirad_orders"
 export const CUSTOMERS_STORAGE_KEY = "mirad_customers"
@@ -36,6 +37,7 @@ export type PaymentStatus = "pending" | "paid" | "failed" | "refunded"
 export type OrderLine = {
   id: number
   type: "product" | "package"
+  brand_id?: BrandId
   name: string
   variantId: string
   variantLabel: string
@@ -50,7 +52,7 @@ export type OrderLine = {
 export type OrderRecord = {
   id: string
   order_number: string
-  brand_id: "mirad"
+  brand_id: BrandId
   status: OrderStatus
   payment_method: PaymentMethod
   payment_status: PaymentStatus
@@ -76,7 +78,7 @@ export type OrderRecord = {
 
 export type CustomerProfile = {
   id: string
-  brand_id: "mirad"
+  brand_id?: BrandId
   name: string
   phone: string
   email: string
@@ -145,6 +147,7 @@ export function toOrderLines(items: CartItem[]): OrderLine[] {
   return items.map((item) => ({
     id: item.id,
     type: item.type,
+    brand_id: item.brand_id,
     name: item.name,
     variantId: item.variantId,
     variantLabel: item.variantLabel,
@@ -179,15 +182,21 @@ function normalizeOrderRecord(raw: unknown): OrderRecord | null {
   const status = ORDER_STATUSES.includes(entry.status as OrderStatus)
     ? (entry.status as OrderStatus)
     : "pending"
+  const brand: BrandId = isBrandId(entry.brand_id) ? entry.brand_id : "mirad"
   const items = Array.isArray(entry.items)
-    ? (entry.items.filter((item) => Boolean(item) && typeof item === "object") as OrderLine[])
+    ? (entry.items.filter((item) => Boolean(item) && typeof item === "object") as OrderLine[]).map(
+        (item) => ({
+          ...item,
+          brand_id: isBrandId(item.brand_id) ? item.brand_id : brand,
+        }),
+      )
     : []
   const now = new Date().toISOString()
 
   return {
     id: typeof entry.id === "string" ? entry.id : entry.order_number,
     order_number: entry.order_number,
-    brand_id: "mirad",
+    brand_id: brand,
     status,
     payment_method: entry.payment_method === "wallet" ? "wallet" : "cash_on_delivery",
     payment_status:
@@ -262,7 +271,7 @@ export function updateOrderStatus(
   orders[index] = updated
   writeJson(ORDERS_STORAGE_KEY, orders, ORDERS_UPDATED_EVENT)
   void postJson("/api/orders/status", {
-    brand_id: "mirad",
+    brand_id: orders[index].brand_id,
     order_number: orderNumber,
     status,
   })
@@ -287,7 +296,7 @@ export function updateOrderPaymentStatus(
   orders[index] = updated
   writeJson(ORDERS_STORAGE_KEY, orders, ORDERS_UPDATED_EVENT)
   void postJson("/api/orders/payment-status", {
-    brand_id: "mirad",
+    brand_id: orders[index].brand_id,
     order_number: orderNumber,
     payment_status: paymentStatus,
   })
@@ -341,7 +350,7 @@ function upsertCustomer(input: PlaceOrderInput, orderNumber: string, total: numb
 
   const created: CustomerProfile = {
     id: phoneKey || `guest-${Date.now()}`,
-    brand_id: "mirad",
+    brand_id: getActiveBrand(),
     name: input.customer_name_ar,
     phone: input.customer_phone,
     email: input.customer_email,
@@ -390,7 +399,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<{
   const order: OrderRecord = {
     id: orderNumber,
     order_number: orderNumber,
-    brand_id: "mirad",
+    brand_id: getActiveBrand(),
     status: "pending",
     payment_method: input.payment_method,
     payment_status: input.payment_method === "wallet" ? "pending" : "pending",
@@ -424,11 +433,11 @@ export async function placeOrder(input: PlaceOrderInput): Promise<{
   // 3) مزامنة اختيارية مع الـ API (لا تُعطّل الطلب عند الفشل)
   const receiptMeta = describeDataUrl(input.receipt_data_url)
   const syncResults = await Promise.allSettled([
-    postJson("/api/orders", { brand_id: "mirad", order, customer }),
-    postJson("/api/customers", { brand_id: "mirad", customer }),
+    postJson("/api/orders", { brand_id: order.brand_id, order, customer }),
+    postJson("/api/customers", { brand_id: customer.brand_id ?? order.brand_id, customer }),
     input.receipt_data_url
       ? postJson("/api/receipts", {
-          brand_id: "mirad",
+          brand_id: order.brand_id,
           order_number: orderNumber,
           customer_phone: order.customer_phone,
           file_name: receiptMeta.fileName,

@@ -20,6 +20,13 @@ VALUES ('مِيرَاد', 'Mirad', '/images/mirad/logo-mirad.jpg',
         'mirad', 1)
 ON CONFLICT (brand_id) DO UPDATE SET name_ar = EXCLUDED.name_ar, name_en = EXCLUDED.name_en, logo_url = EXCLUDED.logo_url, description_ar = EXCLUDED.description_ar, sort_order = EXCLUDED.sort_order;
 
+-- Ensure dreyyoo brand exists (كتالوجه يُدار من اللوحة)
+INSERT INTO brands (name_ar, name_en, logo_url, description_ar, brand_id, sort_order)
+VALUES ('DrEyYoO', 'DrEyYoO', '/images/dreyyoo/logo-dreyyoo.svg',
+        'المشروبات العشبية والعناية الصحية.',
+        'dreyyoo', 2)
+ON CONFLICT (brand_id) DO UPDATE SET name_ar = EXCLUDED.name_ar, name_en = EXCLUDED.name_en, logo_url = EXCLUDED.logo_url, description_ar = EXCLUDED.description_ar, sort_order = EXCLUDED.sort_order;
+
 -- إزالة بيانات الكتالوج التجريبية القديمة (SKUs القديمة فقط)
 DELETE FROM catalog_items
 WHERE brand_id = 'mirad'

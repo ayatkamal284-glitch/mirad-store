@@ -3,10 +3,12 @@
  * حفظ أو استعادة نصوص صفحات المتجر (Live Editor). Super Admin فقط.
  *
  * يقبل:
- * - { page, field, value }   حفظ حقل واحد (زر حفظ مستقل).
- * - { page, field, reset }   استعادة حقل واحد للافتراضي.
- * - { page, values }        حفظ مجموعة حقول مرة واحدة (توافق قديم).
- * - { page, reset }         استعادة الصفحة كاملة.
+ * - { page, field, value, brand }   حفظ حقل واحد (زر حفظ مستقل).
+ * - { page, field, reset, brand }   استعادة حقل واحد للافتراضي.
+ * - { page, values, brand }         حفظ مجموعة حقول مرة واحدة (توافق قديم).
+ * - { page, reset, brand }          استعادة الصفحة كاملة.
+ *
+ * كل براند له صفوفه المستقلة في page_content ويُبطل كاشه وحده.
  */
 import { authorize } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
@@ -22,24 +24,34 @@ type Body = {
   value?: string
   values?: Record<string, string>
   reset?: boolean
+  brand?: string
 }
 
 const PAGE_KEYS = ["home", "products", "packages", "about", "contact", "policies", "site"]
 
-async function deleteField(page: string, field: string): Promise<void> {
+function resolveBrand(value: string | undefined): "mirad" | "dreyyoo" {
+  return value === "dreyyoo" ? "dreyyoo" : "mirad"
+}
+
+async function deleteField(brand: string, page: string, field: string): Promise<void> {
   await dbMutate(
-    `DELETE FROM page_content WHERE brand_id = 'mirad' AND page_key = $1 AND field_key = $2`,
-    [page, field],
+    `DELETE FROM page_content WHERE brand_id = $1 AND page_key = $2 AND field_key = $3`,
+    [brand, page, field],
   )
 }
 
-async function upsertField(page: string, field: string, value: string): Promise<void> {
+async function upsertField(
+  brand: string,
+  page: string,
+  field: string,
+  value: string,
+): Promise<void> {
   await dbMutate(
     `INSERT INTO page_content (brand_id, page_key, field_key, value_ar)
-     VALUES ('mirad', $1, $2, $3)
+     VALUES ($1, $2, $3, $4)
      ON CONFLICT (brand_id, page_key, field_key)
      DO UPDATE SET value_ar = EXCLUDED.value_ar, updated_at = now()`,
-    [page, field, value],
+    [brand, page, field, value],
   )
 }
 
@@ -48,6 +60,7 @@ export async function PUT(request: Request) {
   if (response) return response
   const body = await readJsonBody<Body>(request)
   const page = body?.page ?? ""
+  const brand = resolveBrand(body?.brand)
   if (!PAGE_KEYS.includes(page)) return jsonError("صفحة غير معروفة.")
 
   try {
@@ -55,31 +68,37 @@ export async function PUT(request: Request) {
     if (typeof body?.field === "string" && body.field.trim()) {
       const field = body.field.trim()
       if (body.reset) {
-        await deleteField(page, field)
+        await deleteField(brand, page, field)
       } else if (typeof body.value === "string" && body.value.trim()) {
-        await upsertField(page, field, body.value)
+        await upsertField(brand, page, field, body.value)
       } else {
-        await deleteField(page, field)
+        await deleteField(brand, page, field)
       }
-      await invalidateStorefrontCache()
-      return Response.json({ ok: true, page, field })
+      await invalidateStorefrontCache(brand)
+      return Response.json({ ok: true, brand, page, field })
     }
 
     // استعادة الصفحة كاملة أو حفظ مجموعة حقول (توافق قديم).
     if (body?.reset) {
-      await dbMutate(`DELETE FROM page_content WHERE brand_id = 'mirad' AND page_key = $1`, [page])
-      await invalidateStorefrontCache()
-      return Response.json({ ok: true })
+      await dbMutate(
+        `DELETE FROM page_content WHERE brand_id = $1 AND page_key = $2`,
+        [brand, page],
+      )
+      await invalidateStorefrontCache(brand)
+      return Response.json({ ok: true, brand })
     }
 
     const values = body?.values ?? {}
-    await dbMutate(`DELETE FROM page_content WHERE brand_id = 'mirad' AND page_key = $1`, [page])
+    await dbMutate(`DELETE FROM page_content WHERE brand_id = $1 AND page_key = $2`, [
+      brand,
+      page,
+    ])
     for (const [field, value] of Object.entries(values)) {
       if (typeof value !== "string" || !value.trim()) continue
-      await upsertField(page, field, value)
+      await upsertField(brand, page, field, value)
     }
-    await invalidateStorefrontCache()
-    return Response.json({ ok: true })
+    await invalidateStorefrontCache(brand)
+    return Response.json({ ok: true, brand })
   } catch (error) {
     return apiError(error)
   }

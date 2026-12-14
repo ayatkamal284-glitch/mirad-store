@@ -5,6 +5,8 @@ import { useMemo, useState } from "react"
 import type { MiradItem, MiradReview, MiradVariant } from "@/lib/catalog/mirad"
 import { formatEGP, getDiscountPercent, getItemStock } from "@/lib/catalog/mirad"
 import { useEffectiveCatalog } from "@/lib/catalog/store"
+import { BRANDS } from "@/lib/brand/brand"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 import { useStoreReviews } from "@/lib/reviews/store"
 import { submitStockNotification } from "@/lib/catalog/forms"
 import { addToCart, createCartItem } from "@/lib/cart/cart"
@@ -30,6 +32,8 @@ export function ItemDetail({
   backLabel: string
 }) {
   const { items: effectiveItems, ready: catalogReady } = useEffectiveCatalog()
+  const { brand } = useActiveBrand()
+  const brandName = BRANDS[brand ?? "mirad"].nameAr
   const effectiveItem = effectiveItems.find((entry) => entry.id === initialItem.id)
   const item = effectiveItem ?? initialItem
 
@@ -100,7 +104,7 @@ export function ItemDetail({
           <div className="rounded-brand border border-black/5 bg-white p-8 text-center shadow-sm">
             <h1 className="text-2xl font-bold text-primary-950">هذا الصنف غير متاح حالياً</h1>
             <p className="mt-2 text-sm leading-7 text-gray-600">
-              ربما تم إخفاؤه أو حذفه من إدارة المتجر. يمكنك تصفّح باقي منتجات وباكدجات مِيرَاد.
+              ربما تم إخفاؤه أو حذفه من إدارة المتجر. يمكنك تصفّح باقي منتجات وباكدجات {brandName}.
             </p>
             <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
               <Link href="/products/" className="btn-primary">
@@ -136,7 +140,7 @@ export function ItemDetail({
           <div className="relative overflow-hidden rounded-brand border border-black/5 bg-white shadow-sm">
             <img
               src={item.image_url}
-              alt={`${item.name} — مِيرَاد`}
+              alt={`${item.name} — ${brandName}`}
               className="h-full max-h-[520px] w-full object-cover"
             />
             <span className="absolute right-4 top-4 rounded-full bg-primary-900/90 px-3 py-1 text-xs font-bold text-white">
@@ -404,7 +408,7 @@ export function ItemDetail({
 
             {notifyStatus === "done" ? (
               <div className="mt-4 rounded-brand bg-white p-4 text-sm font-bold text-primary-800" role="status">
-                تم تسجيل طلبك بنجاح، سنتواصل معك عند توفر المنتج. شكراً لاهتمامك بمِيرَاد.
+                تم تسجيل طلبك بنجاح، سنتواصل معك عند توفر المنتج. شكراً لاهتمامك بـ{brandName}.
               </div>
             ) : (
               <form onSubmit={handleNotify} className="mt-4 grid gap-4 sm:grid-cols-3">

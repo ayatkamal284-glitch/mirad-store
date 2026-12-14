@@ -9,10 +9,13 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import {
   DEFAULT_STORE_CONTENT,
+  getStoreContentDefaults,
   readStoreContent,
   saveStoreContent,
+  STORE_CONTENT_UPDATED_EVENT,
   type StoreContentSettings,
 } from "@/lib/store/settings"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 
 type Status = { state: "idle" | "saving" | "saved" | "error"; text?: string }
 
@@ -37,11 +40,17 @@ export default function AdminMarketingPage() {
   const [ready, setReady] = useState(false)
   const [announcementStatus, setAnnouncementStatus] = useState<Status>({ state: "idle" })
   const [contactStatus, setContactStatus] = useState<Status>({ state: "idle" })
+  const { brand } = useActiveBrand()
 
   useEffect(() => {
-    setForm(readStoreContent())
-    setReady(true)
-  }, [])
+    const load = () => {
+      setForm(readStoreContent())
+      setReady(true)
+    }
+    load()
+    window.addEventListener(STORE_CONTENT_UPDATED_EVENT, load)
+    return () => window.removeEventListener(STORE_CONTENT_UPDATED_EVENT, load)
+  }, [brand])
 
   const patch = (value: Partial<StoreContentSettings>) =>
     setForm((current) => ({ ...current, ...value }))
@@ -107,7 +116,7 @@ export default function AdminMarketingPage() {
                   <button
                     type="button"
                     onClick={() =>
-                      patch({ announcementText: DEFAULT_STORE_CONTENT.announcementText })
+                      patch({ announcementText: getStoreContentDefaults().announcementText })
                     }
                     className="text-[11px] font-medium text-primary-700 hover:underline"
                   >

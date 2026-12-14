@@ -14,9 +14,12 @@ import { Redis } from "@upstash/redis"
 export const STOREFRONT_CACHE_TTL_SECONDS = 60
 export const REDIS_TIMEOUT_MS = 1500
 
-export const CACHE_KEYS = {
-  storefront: "mirad:cache:storefront:v1",
-} as const
+export const STOREFRONT_CACHE_PREFIX = "mirad:cache:storefront:v2"
+
+/** مفتاح كاش منفصل لكل براند حتى لا تتداخل بياناتهما. */
+export function storefrontCacheKey(brand: string | null | undefined): string {
+  return `${STOREFRONT_CACHE_PREFIX}:${brand === "dreyyoo" ? "dreyyoo" : "mirad"}`
+}
 
 export type RateLimitResult = {
   success: boolean
@@ -116,9 +119,15 @@ export async function cacheDelete(...keys: string[]): Promise<void> {
   await withTimeout(redis.del(...keys).catch(() => 0), 0)
 }
 
-/** إبطال كل الكاش العام للمتجر بعد أي تعديل إداري. */
-export async function invalidateStorefrontCache(): Promise<void> {
-  await cacheDelete(CACHE_KEYS.storefront)
+/** إبطال كاش المتجر بعد أي تعديل إداري (براند محدد أو كل البراندات). */
+export async function invalidateStorefrontCache(
+  brand?: "mirad" | "dreyyoo",
+): Promise<void> {
+  if (brand) {
+    await cacheDelete(storefrontCacheKey(brand))
+    return
+  }
+  await cacheDelete(storefrontCacheKey("mirad"), storefrontCacheKey("dreyyoo"))
 }
 
 /**

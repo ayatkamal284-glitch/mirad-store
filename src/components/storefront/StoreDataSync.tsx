@@ -1,15 +1,21 @@
 "use client"
 
 /**
- * مزامنة واجهة المتجر مع Neon عند الإقلاع.
+ * مزامنة واجهة المتجر مع Neon عند الإقلاع وعند تبديل البراند.
  *
- * تجلب /api/storefront وتكتب النتائج في مفاتيح localStorage نفسها التي
- * تقرأها مكوّنات المراحل 1–6، ثم تطلق أحداث التحديث. إن لم تكن قاعدة
- * البيانات مربوطة (503) لا يحدث شيء ويبقى الوضع المحلي/الثابت كما هو.
+ * تجلب /api/storefront?brand=<البراند النشط> وتكتب النتائج في مفاتيح
+ * localStorage الخاصة بذلك البراند (مِيرَاد يحتفظ بالمفاتيح القديمة)، ثم
+ * تطلق أحداث التحديث. إن لم تكن قاعدة البيانات مربوطة (503) لا يحدث شيء
+ * ويبقى الوضع المحلي/الثابت كما هو.
  */
 
 import { useEffect } from "react"
 import { getJson } from "@/lib/api/client"
+import {
+  BRAND_UPDATED_EVENT,
+  brandScopedKey,
+  readActiveBrand,
+} from "@/lib/brand/brand"
 import {
   CATALOG_CUSTOM_KEY,
   CATALOG_DELETED_KEY,
@@ -32,6 +38,7 @@ import {
 
 type StorefrontPayload = {
   configured?: boolean
+  brand?: string
   catalog?: { overrides?: unknown; custom?: unknown[]; deleted?: number[] }
   reviews?: unknown[]
   banners?: unknown
@@ -62,24 +69,30 @@ function write(key: string, value: unknown, event: string): void {
 export function StoreDataSync() {
   useEffect(() => {
     let cancelled = false
+    let runId = 0
 
     const run = async () => {
-      const result = await getJson<StorefrontPayload>("/api/storefront")
-      if (cancelled || !result.ok || !result.data?.configured) return
+      const current = ++runId
+      const brand = readActiveBrand() ?? "mirad"
+      const key = (base: string) => brandScopedKey(base, brand)
+      const result = await getJson<StorefrontPayload>(`/api/storefront?brand=${brand}`)
+      if (cancelled || current !== runId) return
+      if (!result.ok || !result.data?.configured) return
+      if (result.data.brand && result.data.brand !== brand) return
       const payload = result.data
 
       if (payload.catalog) {
         try {
           window.localStorage.setItem(
-            CATALOG_OVERRIDES_KEY,
+            key(CATALOG_OVERRIDES_KEY),
             JSON.stringify(payload.catalog.overrides ?? {}),
           )
           window.localStorage.setItem(
-            CATALOG_CUSTOM_KEY,
+            key(CATALOG_CUSTOM_KEY),
             JSON.stringify(payload.catalog.custom ?? []),
           )
           window.localStorage.setItem(
-            CATALOG_DELETED_KEY,
+            key(CATALOG_DELETED_KEY),
             JSON.stringify(payload.catalog.deleted ?? []),
           )
           window.dispatchEvent(new Event(CATALOG_UPDATED_EVENT))
@@ -88,9 +101,15 @@ export function StoreDataSync() {
         }
       }
 
-      if (payload.pageContent) write(PAGE_CONTENT_KEY, payload.pageContent, PAGE_CONTENT_UPDATED_EVENT)
-      if (payload.banners) write(BANNERS_STORAGE_KEY, payload.banners, BANNERS_UPDATED_EVENT)
-      if (payload.settings) write(STORE_CONTENT_KEY, payload.settings, STORE_CONTENT_UPDATED_EVENT)
+      if (payload.pageContent) {
+        write(key(PAGE_CONTENT_KEY), payload.pageContent, PAGE_CONTENT_UPDATED_EVENT)
+      }
+      if (payload.banners) {
+        write(key(BANNERS_STORAGE_KEY), payload.banners, BANNERS_UPDATED_EVENT)
+      }
+      if (payload.settings) {
+        write(key(STORE_CONTENT_KEY), payload.settings, STORE_CONTENT_UPDATED_EVENT)
+      }
       if (payload.paymentSettings) {
         write(PAYMENT_SETTINGS_KEY, payload.paymentSettings, PAYMENT_SETTINGS_UPDATED_EVENT)
       }
@@ -119,9 +138,15 @@ export function StoreDataSync() {
       }
     }
 
+    const handleBrandChange = () => {
+      void run()
+    }
+
     void run()
+    window.addEventListener(BRAND_UPDATED_EVENT, handleBrandChange)
     return () => {
       cancelled = true
+      window.removeEventListener(BRAND_UPDATED_EVENT, handleBrandChange)
     }
   }, [])
 

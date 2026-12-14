@@ -9,6 +9,12 @@
 import { useEffect, useState } from "react"
 import { putJson } from "@/lib/api/client"
 import { stripEmoji } from "@/lib/store/emoji"
+import {
+  BRAND_UPDATED_EVENT,
+  brandScopedKey,
+  getActiveBrand,
+  type BrandId,
+} from "@/lib/brand/brand"
 
 export const PAGE_CONTENT_KEY = "mirad_page_content"
 export const PAGE_CONTENT_UPDATED_EVENT = "mirad:page-content-updated"
@@ -409,6 +415,50 @@ export function getPageSchema(page: PageKey): PageSchema {
   return PAGE_CONTENT_SCHEMA.find((entry) => entry.id === page) ?? PAGE_CONTENT_SCHEMA[0]
 }
 
+/**
+ * قيم افتراضية خاصة بالبراند (مفتاحها "page.field") تُستخدم فقط عند عدم وجود
+ * نص محفوظ، حتى لا تظهر نصوص مِيرَاد داخل DrEyYoO.
+ */
+const BRAND_FIELD_DEFAULTS: Partial<Record<BrandId, Record<string, string>>> = {
+  dreyyoo: {
+    "site.headerTagline": "المشروبات العشبية والعناية الصحية",
+    "site.footerAbout":
+      "مشروبات عشبية وعناية صحية مختارة، لتمنحك روتيناً طبيعياً بسيطاً يشبهك.",
+    "site.footerTagline": "صحة من قلب الطبيعة",
+    "site.trustShipping": "توصيل لكل محافظات مصر",
+    "site.trustGifts": "مشروبات عشبية وأعشاب صحية مختارة",
+    "site.trustSupport": "دعم عبر واتساب قبل وبعد الطلب",
+    "site.value1Title": "مكوّنات طبيعية",
+    "site.value1Body": "أعشاب ومكوّنات صحية مختارة بعناية، بدون إضافات قاسية.",
+    "site.value2Title": "روتين صحي",
+    "site.value2Body": "مشروبات وأعشاب ترافقك خطوة بخطوة في يومك.",
+    "site.value3Title": "عناية تشبهك",
+    "site.value3Body": "منتجات للمشروبات العشبية والعناية الصحية لكل احتياج.",
+    "home.heroEyebrow": "مشروبات عشبية 100% — صنع بعناية",
+    "home.heroTitle": "صحتك تبدأ",
+    "home.heroHighlight": "من كوب طبيعي",
+    "home.heroDescription":
+      "في DrEyYoO نؤمن أن الصحة تبدأ من مكوّنات طبيعية بسيطة: مشروبات عشبية وأعشاب صحية ترافقك في يومك خطوة بخطوة.",
+    "home.storyTitle": "من الطبيعة إلى كوبك",
+    "home.storyBody":
+      "بدأت DrEyYoO من فكرة بسيطة: مشروبات عشبية صادقة، بمكوّنات واضحة وطريقة استخدام مفهومة، تصل إليك كما خرجت من الطبيعة.",
+    "about.heroTitle": "حكاية DrEyYoO",
+    "about.heroDescription":
+      "«DrEyYoO» علامة تهتم بالمشروبات العشبية والعناية الصحية: مكوّنات طبيعية، وصفات واضحة، وتفاصيل تحترمك.",
+    "products.heading": "منتجات DrEyYoO",
+    "packages.heading": "باكدجات DrEyYoO",
+    "contact.heading": "تواصلي مع DrEyYoO",
+    "policies.heading": "الشحن والسياسات",
+  },
+}
+
+/** القيمة الافتراضية الفعلية لحقل حسب البراند النشط. */
+export function getFieldDefault(page: PageKey, field: string): string {
+  const schemaDefault = getFieldSchema(page, field)?.defaultValue ?? ""
+  const brandDefault = BRAND_FIELD_DEFAULTS[getActiveBrand()]?.[`${page}.${field}`]
+  return brandDefault ?? schemaDefault
+}
+
 export function getFieldSchema(page: PageKey, field: string): EditableField | null {
   return getPageSchema(page).fields.find((entry) => entry.key === field) ?? null
 }
@@ -436,7 +486,7 @@ function isBrowser(): boolean {
 export function readPageContent(): PageContentMap {
   if (!isBrowser()) return {}
   try {
-    const raw = window.localStorage.getItem(PAGE_CONTENT_KEY)
+    const raw = window.localStorage.getItem(brandScopedKey(PAGE_CONTENT_KEY))
     if (!raw) return {}
     const parsed = JSON.parse(raw)
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {}
@@ -458,17 +508,16 @@ export function readPageContent(): PageContentMap {
 function writePageContent(content: PageContentMap): void {
   if (!isBrowser()) return
   try {
-    window.localStorage.setItem(PAGE_CONTENT_KEY, JSON.stringify(content))
+    window.localStorage.setItem(brandScopedKey(PAGE_CONTENT_KEY), JSON.stringify(content))
     window.dispatchEvent(new Event(PAGE_CONTENT_UPDATED_EVENT))
   } catch {
     // تجاهل
   }
 }
 
-/** قيمة حقل واحدة: المحفوظة أو الافتراضية من المخطط. */
+/** قيمة حقل واحدة: المحفوظة أو الافتراضية الفعلية للبراند النشط. */
 export function getPageField(page: PageKey, field: string): string {
-  const schema = getFieldSchema(page, field)
-  const fallback = schema?.defaultValue ?? ""
+  const fallback = getFieldDefault(page, field)
   const saved = readPageContent()[page]?.[field]
   return typeof saved === "string" && saved.trim() ? saved : fallback
 }
@@ -493,7 +542,7 @@ export function getPageValues(page: PageKey): Record<string, string> {
     values[field.key] =
       typeof saved[field.key] === "string" && saved[field.key].trim()
         ? saved[field.key]
-        : field.defaultValue
+        : getFieldDefault(page, field.key)
   }
   return values
 }
@@ -513,7 +562,7 @@ export async function savePageField(
   if (!schema) return { ok: false, error: "حقل غير معروف." }
 
   const clean = typeof value === "string" ? value : ""
-  const useDefault = !clean.trim() || clean === schema.defaultValue
+  const useDefault = !clean.trim() || clean === getFieldDefault(page, field)
   const content = readPageContent()
   const pageValues = { ...(content[page] ?? {}) }
   if (useDefault) delete pageValues[field]
@@ -521,9 +570,10 @@ export async function savePageField(
   content[page] = pageValues
   writePageContent(content)
 
+  const brand = getActiveBrand()
   const result = await putJson<{ ok?: boolean; error?: string }>(
     "/api/admin/page-content",
-    useDefault ? { page, field, reset: true } : { page, field, value: clean },
+    useDefault ? { page, field, reset: true, brand } : { page, field, value: clean, brand },
   )
   if (!result.ok) {
     return {
@@ -540,7 +590,7 @@ export async function savePageField(
 
 /** استعادة النص الافتراضي لحقل واحد (حذف التخصيص من قاعدة البيانات). */
 export function resetPageField(page: PageKey, field: string): Promise<SaveResult> {
-  return savePageField(page, field, getFieldSchema(page, field)?.defaultValue ?? "")
+  return savePageField(page, field, getFieldDefault(page, field))
 }
 
 /** عدد الحقول المخصّصة في صفحة (للعرض في المحرر). */
@@ -549,17 +599,19 @@ export function countCustomFields(page: PageKey): number {
   return Object.values(saved).filter((value) => typeof value === "string" && value.trim()).length
 }
 
-/** حالة حقل تفاعلية في مكوّنات العميل. */export function usePageField(page: PageKey, field: string): string {
-  const fallback = getFieldSchema(page, field)?.defaultValue ?? ""
-  const [value, setValue] = useState(fallback)
+/** حالة حقل تفاعلية في مكوّنات العميل. */
+export function usePageField(page: PageKey, field: string): string {
+  const [value, setValue] = useState(() => getFieldDefault(page, field))
 
   useEffect(() => {
     const sync = () => setValue(getDisplayField(page, field))
     sync()
     window.addEventListener(PAGE_CONTENT_UPDATED_EVENT, sync)
+    window.addEventListener(BRAND_UPDATED_EVENT, sync)
     window.addEventListener("storage", sync)
     return () => {
       window.removeEventListener(PAGE_CONTENT_UPDATED_EVENT, sync)
+      window.removeEventListener(BRAND_UPDATED_EVENT, sync)
       window.removeEventListener("storage", sync)
     }
   }, [page, field])
@@ -575,9 +627,11 @@ export function useEmojisVisible(): boolean {
     const sync = () => setVisible(emojisVisible())
     sync()
     window.addEventListener(PAGE_CONTENT_UPDATED_EVENT, sync)
+    window.addEventListener(BRAND_UPDATED_EVENT, sync)
     window.addEventListener("storage", sync)
     return () => {
       window.removeEventListener(PAGE_CONTENT_UPDATED_EVENT, sync)
+      window.removeEventListener(BRAND_UPDATED_EVENT, sync)
       window.removeEventListener("storage", sync)
     }
   }, [])

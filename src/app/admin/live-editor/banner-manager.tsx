@@ -11,6 +11,7 @@
 import { useEffect, useState } from "react"
 import { uploadImage } from "@/lib/api/client"
 import { SectionBanner } from "@/components/storefront/SectionBanner"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 import {
   BANNER_SLOTS,
   BANNERS_UPDATED_EVENT,
@@ -79,17 +80,19 @@ export function BannerManager() {
   const [statuses, setStatuses] = useState<Record<string, Status>>({})
   const [uploading, setUploading] = useState<string | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
+  const { brand } = useActiveBrand()
 
   useEffect(() => {
     const sync = () => setConfig(getBannerConfig(slot))
     sync()
+    setStatuses({})
     window.addEventListener(BANNERS_UPDATED_EVENT, sync)
     window.addEventListener("storage", sync)
     return () => {
       window.removeEventListener(BANNERS_UPDATED_EVENT, sync)
       window.removeEventListener("storage", sync)
     }
-  }, [slot])
+  }, [slot, brand])
 
   const setStatus = (key: string, status: Status) =>
     setStatuses((current) => ({ ...current, [key]: status }))

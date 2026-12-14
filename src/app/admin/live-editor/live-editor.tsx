@@ -21,12 +21,14 @@ import {
   getPageField,
   getPageSchema,
   getPageValues,
+  PAGE_CONTENT_UPDATED_EVENT,
   resetPageField,
   savePageField,
   type EditableField,
   type PageKey,
 } from "@/lib/store/page-content"
 import { hasEmoji } from "@/lib/store/emoji"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 import { BannerManager } from "./banner-manager"
 
 type PreviewDevice = "mobile" | "desktop"
@@ -194,14 +196,15 @@ export default function LiveEditor() {
 
   const orderedSchemas = useMemo(() => getOrderedPageSchemas(), [])
   const schema = useMemo(() => getPageSchema(page), [page])
+  const { brand } = useActiveBrand()
 
   useEffect(() => {
     setValues(getPageValues(page))
-  }, [page, revision])
+  }, [page, revision, brand])
 
   useEffect(() => {
     setShowEmojis(getPageField("site", EMOJI_VISIBILITY_FIELD) !== "hide")
-  }, [revision])
+  }, [revision, brand])
 
   const toggleEmojis = async () => {
     const next = !showEmojis
@@ -222,6 +225,13 @@ export default function LiveEditor() {
     }
     setRevision((current) => current + 1)
   }
+
+  // أي تحديث محلي (من المزامنة أو من حقل آخر) يُحدّث القيم والنتائج.
+  useEffect(() => {
+    const bump = () => setRevision((current) => current + 1)
+    window.addEventListener(PAGE_CONTENT_UPDATED_EVENT, bump)
+    return () => window.removeEventListener(PAGE_CONTENT_UPDATED_EVENT, bump)
+  }, [])
 
   const visibleFields = schema.fields.filter((field) => {
     if (field.key === EMOJI_VISIBILITY_FIELD) return false
@@ -249,8 +259,8 @@ export default function LiveEditor() {
       }
     }
     return results
-    // revision يُعيد الحساب بعد كل حفظ
-  }, [query, orderedSchemas, revision])
+    // revision وbrand يُعيدان الحساب بعد كل حفظ أو تبديل براند
+  }, [query, orderedSchemas, revision, brand])
 
   const searching = query.trim().length > 0
 

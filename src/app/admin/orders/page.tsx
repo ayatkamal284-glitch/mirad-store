@@ -32,6 +32,8 @@ import {
 } from "@/lib/admin/order-actions"
 import { printOrderInvoice, printShippingLabel } from "@/lib/admin/print"
 import { ADMIN_DATA_SYNCED_EVENT, refreshAdminData } from "@/lib/admin/admin-sync"
+import { BRANDS } from "@/lib/brand/brand"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 
 type Filter = "all" | OrderStatus
 
@@ -44,6 +46,12 @@ export default function AdminOrdersPage() {
   const [message, setMessage] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null)
+  const { brand } = useActiveBrand()
+  const activeBrand = brand ?? "mirad"
+  const brandOrders = useMemo(
+    () => orders.filter((order) => order.brand_id === activeBrand),
+    [orders, activeBrand],
+  )
 
   useEffect(() => {
     const syncAuth = () => setUser(getCurrentUser())
@@ -90,7 +98,7 @@ export default function AdminOrdersPage() {
 
   const counts = useMemo(() => {
     const map: Record<Filter, number> = {
-      all: orders.length,
+      all: brandOrders.length,
       pending: 0,
       confirmed: 0,
       processing: 0,
@@ -98,15 +106,15 @@ export default function AdminOrdersPage() {
       delivered: 0,
       cancelled: 0,
     }
-    for (const order of orders) {
+    for (const order of brandOrders) {
       map[order.status] += 1
     }
     return map
-  }, [orders])
+  }, [brandOrders])
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase()
-    return [...orders]
+    return [...brandOrders]
       .filter((order) => (filter === "all" ? true : order.status === filter))
       .filter((order) => {
         if (!term) return true
@@ -122,7 +130,7 @@ export default function AdminOrdersPage() {
           .some((value) => String(value).toLowerCase().includes(term))
       })
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
-  }, [orders, filter, search])
+  }, [brandOrders, filter, search])
 
   const filteredTotal = filtered
     .filter((order) => order.status !== "cancelled")
@@ -167,6 +175,9 @@ export default function AdminOrdersPage() {
             <h1 className="text-2xl font-bold text-primary-950">إدارة الطلبات</h1>
             <p className="mt-1 text-sm text-gray-600">
               تتبّعي مراحل الطلب، تواصلي مع العميلة، واطبعي الفاتورة أو بوليصة الشحن.
+              <span className="mr-2 rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-bold text-primary-800">
+                البراند: {BRANDS[activeBrand].nameAr}
+              </span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -373,7 +384,12 @@ function FragmentRow({
           >
             {order.order_number}
           </button>
-          <div className="mt-1 text-[11px] text-gray-500">{formatDateAr(order.created_at)}</div>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
+            <span className="rounded-full bg-gray-100 px-1.5 py-0.5 font-bold text-gray-600">
+              {BRANDS[order.brand_id].nameAr}
+            </span>
+            <span>{formatDateAr(order.created_at)}</span>
+          </div>
         </td>
         <td className="px-3 py-3">
           <div className="font-medium text-gray-900">{order.customer_name_ar}</div>

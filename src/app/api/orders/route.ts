@@ -29,7 +29,9 @@ export async function POST(request: Request) {
   if (!order || typeof order.order_number !== "string" || !Array.isArray(order.items)) {
     return jsonError("بيانات الطلب غير مكتملة.")
   }
-  if (order.brand_id && order.brand_id !== "mirad") return jsonError("علامة تجارية غير معروفة.", 403)
+  if (order.brand_id !== "mirad" && order.brand_id !== "dreyyoo") {
+    return jsonError("علامة تجارية غير معروفة.", 403)
+  }
   if (order.items.length === 0) return jsonError("لا يمكن حفظ طلب بدون بنود.")
   if (!order.customer_phone?.trim()) return jsonError("رقم هاتف العميلة مطلوب.")
   const expectedTotal =
@@ -43,9 +45,11 @@ export async function POST(request: Request) {
 
   try {
     const orderId = await saveOrderRow(order)
-    if (body?.customer) await upsertCustomerRow(body.customer)
+    if (body?.customer) {
+      await upsertCustomerRow({ ...body.customer, brand_id: body.customer.brand_id ?? order.brand_id })
+    }
     // طلب جديد = بيانات جديدة في اللوحة/المتجر: أبطلي الكاش فوراً.
-    await invalidateStorefrontCache()
+    await invalidateStorefrontCache(order.brand_id)
     return Response.json({ ok: true, order_id: orderId, order_number: order.order_number })
   } catch (error) {
     return apiError(error)
@@ -55,12 +59,17 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   const { response } = await authorize("view_orders", request)
   if (response) return response
+  const brand = new URL(request.url).searchParams.get("brand") === "dreyyoo" ? "dreyyoo" : "mirad"
   try {
     const orders = await dbQuery<OrderRow>(
-      `SELECT * FROM orders WHERE brand_id = 'mirad' ORDER BY created_at DESC LIMIT 500`,
+      `SELECT * FROM orders WHERE brand_id = $1 ORDER BY created_at DESC LIMIT 500`,
+      [brand],
     )
     const items = await dbQuery<OrderItemRow>(
-      `SELECT * FROM order_items WHERE brand_id = 'mirad' ORDER BY id ASC`,
+      `SELECT * FROM order_items
+       WHERE order_id IN (SELECT id FROM orders WHERE brand_id = $1)
+       ORDER BY id ASC`,
+      [brand],
     )
     const grouped = new Map<number, OrderItemRow[]>()
     for (const item of items) {
@@ -69,6 +78,7 @@ export async function GET(request: Request) {
       grouped.set(item.order_id, list)
     }
     return Response.json({
+      brand,
       orders: orders.map((order) => rowToOrderRecord(order, grouped.get(order.id) ?? [])),
     })
   } catch (error) {

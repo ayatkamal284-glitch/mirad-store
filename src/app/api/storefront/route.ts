@@ -1,11 +1,11 @@
 /**
- * GET /api/storefront
+ * GET /api/storefront?brand=mirad|dreyyoo
  * حزمة بيانات المتجر العامة من Neon: الكتالوج، التقييمات المنشورة،
  * البانرات، نصوص الصفحات، إعدادات المتجر/الدفع/الشحن، الكوبونات، وأسعار
- * المحافظات. تُخزَّن النتيجة في Upstash Redis لمدة قصيرة وتُبطَل عند أي تعديل
- * إداري، مع الرجوع المباشر إلى Neon عند غياب Redis.
+ * المحافظات. كل براند له حزمة وكاش منفصلان في Upstash Redis، ويُبطل كاشه
+ * عند أي تعديل إداري، مع الرجوع المباشر إلى Neon عند غياب Redis.
  */
-import { DEFAULT_STORE_CONTENT, type StoreContentSettings } from "@/lib/store/settings"
+import { getStoreContentDefaults, type StoreContentSettings } from "@/lib/store/settings"
 import { DEFAULT_PAYMENT_SETTINGS, type PaymentSettings } from "@/lib/checkout/payment-config"
 import { DEFAULT_SHIPPING_SETTINGS, type ShippingSettings } from "@/lib/shipping/egypt"
 import type { BannerMap } from "@/lib/store/banners"
@@ -15,10 +15,10 @@ import type { CatalogOverride } from "@/lib/catalog/store"
 import { apiError } from "@/lib/api/server"
 import { dbQuery, isDatabaseConfigured } from "@/lib/db/neon"
 import {
-  CACHE_KEYS,
   STOREFRONT_CACHE_TTL_SECONDS,
   cacheGet,
   cacheSet,
+  storefrontCacheKey,
 } from "@/lib/cache/redis"
 import {
   rowsToBannerConfig,
@@ -44,7 +44,13 @@ type ShippingRateRow = {
   is_free_above_amount: number | null
 }
 
-export async function GET() {
+type StoreBrand = "mirad" | "dreyyoo"
+
+function resolveBrand(value: string | null): StoreBrand {
+  return value === "dreyyoo" ? "dreyyoo" : "mirad"
+}
+
+export async function GET(request: Request) {
   if (!isDatabaseConfigured()) {
     return Response.json(
       { configured: false, error: "قاعدة البيانات غير مربوطة على هذا النشر بعد." },
@@ -52,10 +58,12 @@ export async function GET() {
     )
   }
 
-  // كاش سريع (Redis) — عند غيابه نكمل مباشرة إلى Neon.
-  const cached = await cacheGet<Record<string, unknown>>(CACHE_KEYS.storefront)
+  const brand = resolveBrand(new URL(request.url).searchParams.get("brand"))
+
+  // كاش سريع (Redis) منفصل لكل براند — عند غيابه نكمل مباشرة إلى Neon.
+  const cached = await cacheGet<Record<string, unknown>>(storefrontCacheKey(brand))
   if (cached) {
-    return Response.json(cached, { headers: { "X-Mirad-Cache": "HIT" } })
+    return Response.json(cached, { headers: { "X-Mirad-Cache": "HIT", "X-Mirad-Brand": brand } })
   }
 
   try {
@@ -70,48 +78,54 @@ export async function GET() {
     ] = await Promise.all([
       dbQuery<CatalogRow>(
         `SELECT * FROM catalog_items
-         WHERE brand_id = 'mirad' AND COALESCE(is_deleted, 0) = 0
+         WHERE brand_id = $1 AND COALESCE(is_deleted, 0) = 0
          ORDER BY sort_order ASC, id ASC`,
+        [brand],
       ),
       dbQuery<ReviewRow>(
         `SELECT r.*, c.name_ar AS item_name, u.full_name_ar AS user_name
          FROM reviews r
          LEFT JOIN catalog_items c ON c.id = r.catalog_item_id
          LEFT JOIN users u ON u.id = r.user_id
-         WHERE r.brand_id = 'mirad'
+         WHERE r.brand_id = $1
            AND (r.status = 'approved' OR (r.status = 'pending' AND r.is_approved = 1))
          ORDER BY r.created_at DESC`,
+        [brand],
       ),
       dbQuery<BannerRow>(
-        `SELECT * FROM banners WHERE brand_id = 'mirad'
+        `SELECT * FROM banners WHERE brand_id = $1
          ORDER BY slot ASC, sort_order ASC, id ASC`,
+        [brand],
       ),
       dbQuery<{ page_key: string; field_key: string; value_ar: string }>(
-        `SELECT page_key, field_key, value_ar FROM page_content WHERE brand_id = 'mirad'`,
+        `SELECT page_key, field_key, value_ar FROM page_content WHERE brand_id = $1`,
+        [brand],
       ),
       dbQuery<{ key_name: string; value_json: unknown }>(
-        `SELECT key_name, value_json FROM store_settings WHERE brand_id = 'mirad'`,
+        `SELECT key_name, value_json FROM store_settings WHERE brand_id = $1`,
+        [brand],
       ),
-      dbQuery<CouponRow>(
-        `SELECT * FROM coupons WHERE brand_id = 'mirad' ORDER BY id ASC`,
-      ),
+      dbQuery<CouponRow>(`SELECT * FROM coupons WHERE brand_id = $1 ORDER BY id ASC`, [brand]),
       dbQuery<ShippingRateRow>(
         `SELECT province, price, is_free, is_free_above_amount
-         FROM shipping_rates WHERE brand_id = 'mirad' AND is_active = 1
+         FROM shipping_rates WHERE brand_id = $1 AND is_active = 1
          ORDER BY sort_order ASC, id ASC`,
+        [brand],
       ),
     ])
 
     const catalogItems = catalogRows.map(rowToCatalogItem)
-    const baseIds = new Set(miradItems.map((item) => item.id))
+    // الكتالوج الأساسي الثابت لمِيرَاد فقط؛ DrEyYoO كتالوجه كله من قاعدة البيانات.
+    const baseCatalog = brand === "mirad" ? miradItems : []
+    const baseIds = new Set(baseCatalog.map((item) => item.id))
     const matchedBase = new Set<number>()
     const overrides: Record<string, CatalogOverride> = {}
     const custom = []
 
     for (const item of catalogItems) {
       const base =
-        miradItems.find((entry) => entry.id === item.id) ??
-        miradItems.find((entry) => entry.name === item.name) ??
+        baseCatalog.find((entry) => entry.id === item.id) ??
+        baseCatalog.find((entry) => entry.name === item.name) ??
         null
       if (base) {
         matchedBase.add(base.id)
@@ -131,7 +145,7 @@ export async function GET() {
 
     const settingsRow = settingsRows.find((row) => row.key_name === "store_content")
     const settings: StoreContentSettings = {
-      ...DEFAULT_STORE_CONTENT,
+      ...getStoreContentDefaults(brand),
       ...(settingsRow && settingsRow.value_json && typeof settingsRow.value_json === "object"
         ? (settingsRow.value_json as Partial<StoreContentSettings>)
         : {}),
@@ -169,6 +183,7 @@ export async function GET() {
 
     const payload = {
       configured: true,
+      brand,
       generatedAt: new Date().toISOString(),
       catalog: { overrides, custom, deleted },
       reviews: reviewRows.map(rowToStoreReview),
@@ -180,8 +195,8 @@ export async function GET() {
       coupons: couponRows.map(rowToCoupon),
     }
 
-    await cacheSet(CACHE_KEYS.storefront, payload, STOREFRONT_CACHE_TTL_SECONDS)
-    return Response.json(payload, { headers: { "X-Mirad-Cache": "MISS" } })
+    await cacheSet(storefrontCacheKey(brand), payload, STOREFRONT_CACHE_TTL_SECONDS)
+    return Response.json(payload, { headers: { "X-Mirad-Cache": "MISS", "X-Mirad-Brand": brand } })
   } catch (error) {
     return apiError(error)
   }
