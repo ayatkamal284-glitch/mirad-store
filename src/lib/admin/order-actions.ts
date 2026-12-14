@@ -36,7 +36,7 @@ export function buildOrderWhatsAppMessage(order: OrderRecord): string {
     .join(" — ")
 
   return [
-    `مرحباً ${order.customer_name_ar} 🌿`,
+    `مرحباً ${order.customer_name_ar}`,
     `أنا من مِيرَاد بخصوص طلبك رقم ${order.order_number}.`,
     "",
     "الأصناف:",
@@ -52,7 +52,7 @@ export function buildOrderWhatsAppMessage(order: OrderRecord): string {
     "الشحن إلى:",
     addressLine || "—",
     "",
-    "يرجى تأكيد العنوان ورقم الهاتف لبدء التجهيز. شكراً لثقتك بمِيرَاد 🤍",
+    "يرجى تأكيد العنوان ورقم الهاتف لبدء التجهيز. شكراً لثقتك بمِيرَاد.",
   ]
     .filter((line) => line !== "")
     .join("\n")

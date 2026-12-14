@@ -301,7 +301,7 @@ function CustomerDetails({
 
   const waNumber = toWhatsAppNumber(customer.phone)
   const waMessage = encodeURIComponent(
-    `مرحباً ${customer.name} 🌿\nأنا من مِيرَاد. نتواصل معك بخصوص طلباتك:\n${orderNumbersFromProfile
+    `مرحباً ${customer.name}\nأنا من مِيرَاد. نتواصل معك بخصوص طلباتك:\n${orderNumbersFromProfile
       .slice(0, 5)
       .join("\n")}\nكيف يمكننا مساعدتك؟`,
   )

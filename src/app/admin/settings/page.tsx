@@ -35,6 +35,27 @@ import {
 
 type RateMap = Record<EgyptProvince, number>
 
+type SectionStatus = {
+  state: "idle" | "saving" | "saved" | "error"
+  text?: string
+}
+
+function StatusLine({ status }: { status?: SectionStatus }) {
+  if (!status || status.state === "idle") return null
+  const tone =
+    status.state === "saved"
+      ? "text-green-700"
+      : status.state === "error"
+        ? "text-red-700"
+        : "text-gray-500"
+  return (
+    <span className={`text-[11px] font-bold ${tone}`} role="status">
+      {status.text ??
+        (status.state === "saving" ? "جاري الحفظ..." : status.state === "saved" ? "تم الحفظ" : "خطأ")}
+    </span>
+  )
+}
+
 function buildRates(): RateMap {
   return getEffectiveProvinceRates() as RateMap
 }
@@ -51,6 +72,24 @@ export default function AdminSettingsPage() {
   const [payment, setPayment] = useState<PaymentSettings>(DEFAULT_PAYMENT_SETTINGS)
   const [content, setContent] = useState<StoreContentSettings>(DEFAULT_STORE_CONTENT)
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
+  const [statuses, setStatuses] = useState<Record<string, SectionStatus>>({})
+
+  const setStatus = (key: string, status: SectionStatus) =>
+    setStatuses((current) => ({ ...current, [key]: status }))
+
+  const runSave = async (
+    key: string,
+    action: () => Promise<{ ok: boolean; error: string | null }>,
+  ) => {
+    setStatus(key, { state: "saving", text: "جاري الحفظ..." })
+    const result = await action()
+    setStatus(
+      key,
+      result.ok
+        ? { state: "saved", text: "تم الحفظ في قاعدة البيانات" }
+        : { state: "error", text: result.error ?? "تعذّر الحفظ." },
+    )
+  }
 
   useEffect(() => {
     const shipping = readShippingSettings()
@@ -82,33 +121,62 @@ export default function AdminSettingsPage() {
     setMessage({ type: "success", text: "أُعيدت أسعار الشحن الافتراضية — اضغطي حفظ لتثبيتها." })
   }
 
-  const handleSave = () => {
+  const handleSaveShipping = () => {
     const invalid = EGYPT_PROVINCES.find(
       (province) => !Number.isFinite(rates[province]) || rates[province] < 0,
     )
     if (invalid) {
-      setMessage({ type: "error", text: `سعر شحن ${invalid} غير صالح.` })
+      setStatus("shipping", { state: "error", text: `سعر شحن ${invalid} غير صالح.` })
       return
     }
     const thresholdValue = threshold.trim() === "" ? null : Number(threshold)
     if (thresholdValue !== null && (!Number.isFinite(thresholdValue) || thresholdValue <= 0)) {
-      setMessage({ type: "error", text: "حد الشحن المجاني يجب أن يكون رقماً أكبر من صفر أو فارغاً." })
+      setStatus("shipping", {
+        state: "error",
+        text: "حد الشحن المجاني يجب أن يكون رقماً أكبر من صفر أو فارغاً.",
+      })
       return
     }
-
     const overrides: Record<string, number> = {}
     for (const province of EGYPT_PROVINCES) {
       if (rates[province] !== EGYPT_SHIPPING_RATES[province]) {
         overrides[province] = Math.round(rates[province])
       }
     }
-    saveShippingSettings({ freeShippingThreshold: thresholdValue, provinceRates: overrides })
-    savePaymentSettings(payment)
-    saveStoreContent(content)
-    setMessage({
-      type: "success",
-      text: "تم حفظ الإعدادات — الشحن والدفع وبيانات المتجر والسياسات محدّثة الآن في المتجر.",
-    })
+    void runSave("shipping", () =>
+      saveShippingSettings({ freeShippingThreshold: thresholdValue, provinceRates: overrides }),
+    )
+  }
+
+  const handleSavePayment = () => {
+    if (!payment.codEnabled && !payment.walletEnabled) {
+      setStatus("payment", {
+        state: "error",
+        text: "يجب تفعيل طريقة دفع واحدة على الأقل.",
+      })
+      return
+    }
+    void runSave("payment", () => savePaymentSettings(payment))
+  }
+
+  const handleSaveStoreInfo = () => {
+    void runSave("store", () =>
+      saveStoreContent({
+        whatsappNumber: content.whatsappNumber,
+        instagramUrl: content.instagramUrl,
+        facebookUrl: content.facebookUrl,
+      }),
+    )
+  }
+
+  const handleSavePolicies = () => {
+    void runSave("policies", () =>
+      saveStoreContent({
+        policyShipping: content.policyShipping,
+        policyReturn: content.policyReturn,
+        policyFaq: content.policyFaq,
+      }),
+    )
   }
 
   if (!ready) {
@@ -217,6 +285,17 @@ export default function AdminSettingsPage() {
                 </tbody>
               </table>
             </div>
+            <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
+              <StatusLine status={statuses.shipping} />
+              <button
+                type="button"
+                onClick={handleSaveShipping}
+                disabled={statuses.shipping?.state === "saving"}
+                className="btn-primary px-5 py-1.5 text-xs disabled:opacity-50"
+              >
+                {statuses.shipping?.state === "saving" ? "جاري الحفظ..." : "حفظ إعدادات الشحن"}
+              </button>
+            </div>
           </section>
 
           {/* الدفع */}
@@ -289,6 +368,17 @@ export default function AdminSettingsPage() {
                 />
               </label>
             </div>
+            <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
+              <StatusLine status={statuses.payment} />
+              <button
+                type="button"
+                onClick={handleSavePayment}
+                disabled={statuses.payment?.state === "saving"}
+                className="btn-primary px-5 py-1.5 text-xs disabled:opacity-50"
+              >
+                {statuses.payment?.state === "saving" ? "جاري الحفظ..." : "حفظ إعدادات الدفع"}
+              </button>
+            </div>
           </section>
 
           {/* بيانات المتجر */}
@@ -331,6 +421,17 @@ export default function AdminSettingsPage() {
                   dir="ltr"
                 />
               </label>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
+              <StatusLine status={statuses.store} />
+              <button
+                type="button"
+                onClick={handleSaveStoreInfo}
+                disabled={statuses.store?.state === "saving"}
+                className="btn-primary px-5 py-1.5 text-xs disabled:opacity-50"
+              >
+                {statuses.store?.state === "saving" ? "جاري الحفظ..." : "حفظ بيانات المتجر"}
+              </button>
             </div>
           </section>
 
@@ -379,13 +480,18 @@ export default function AdminSettingsPage() {
                 />
               </label>
             </div>
+            <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
+              <StatusLine status={statuses.policies} />
+              <button
+                type="button"
+                onClick={handleSavePolicies}
+                disabled={statuses.policies?.state === "saving"}
+                className="btn-primary px-5 py-1.5 text-xs disabled:opacity-50"
+              >
+                {statuses.policies?.state === "saving" ? "جاري الحفظ..." : "حفظ نصوص السياسات"}
+              </button>
+            </div>
           </section>
-
-          <div className="sticky bottom-3 flex justify-end">
-            <button type="button" onClick={handleSave} className="btn-primary px-8 shadow-lg">
-              حفظ كل التغييرات
-            </button>
-          </div>
         </div>
       </div>
     </main>

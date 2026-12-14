@@ -5,6 +5,7 @@
 import { authorize } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
 import { dbMutate } from "@/lib/db/neon"
+import { invalidateStorefrontCache } from "@/lib/cache/redis"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -27,6 +28,7 @@ export async function POST(request: Request) {
       [status, orderNumber],
     )
     if (!rows[0]) return jsonError("الطلب غير موجود.", 404)
+    await invalidateStorefrontCache()
     return Response.json({ ok: true })
   } catch (error) {
     return apiError(error)

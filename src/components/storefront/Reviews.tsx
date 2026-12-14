@@ -52,7 +52,7 @@ export const Reviews: React.FC<ReviewsProps> = ({ itemId, reviews, onSubmit }) =
           <div className="flex items-baseline gap-2">
             {[1, 2, 3, 4, 5].map((star) => (
               <span key={star} className={star <= Math.floor(avgRating) ? 'text-yellow-500' : 'text-gray-300'}>
-                ⭐
+                ★
               </span>
             ))}
             <span className="ml-2 text-sm text-gray-600">
@@ -72,7 +72,7 @@ export const Reviews: React.FC<ReviewsProps> = ({ itemId, reviews, onSubmit }) =
             <div key={review.id} className="arabic border rounded p-4">
               <div className="flex items-baseline gap-2 mb-2">
                 <span className="text-yellow-500">
-                  {[1, 2, 3, 4, 5].map((star) => star <= review.rating ? '⭐' : '').join('')}
+                  {[1, 2, 3, 4, 5].map((star) => star <= review.rating ? '★' : '').join('')}
                 </span>
                 <span className="text-sm text-gray-600">
                   {review.user_name}

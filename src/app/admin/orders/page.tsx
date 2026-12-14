@@ -31,6 +31,7 @@ import {
   formatEGPAr,
 } from "@/lib/admin/order-actions"
 import { printOrderInvoice, printShippingLabel } from "@/lib/admin/print"
+import { ADMIN_DATA_SYNCED_EVENT, refreshAdminData } from "@/lib/admin/admin-sync"
 
 type Filter = "all" | OrderStatus
 
@@ -41,6 +42,8 @@ export default function AdminOrdersPage() {
   const [search, setSearch] = useState("")
   const [expanded, setExpanded] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null)
 
   useEffect(() => {
     const syncAuth = () => setUser(getCurrentUser())
@@ -48,16 +51,39 @@ export default function AdminOrdersPage() {
 
     const sync = () => setOrders(readOrders())
     sync()
+    const markSynced = () => {
+      setOrders(readOrders())
+      setLastSyncedAt(Date.now())
+    }
 
     window.addEventListener(ORDERS_UPDATED_EVENT, sync)
     window.addEventListener("storage", sync)
     window.addEventListener("mirad:auth-updated", syncAuth)
+    window.addEventListener(ADMIN_DATA_SYNCED_EVENT, markSynced)
     return () => {
       window.removeEventListener(ORDERS_UPDATED_EVENT, sync)
       window.removeEventListener("storage", sync)
       window.removeEventListener("mirad:auth-updated", syncAuth)
+      window.removeEventListener(ADMIN_DATA_SYNCED_EVENT, markSynced)
     }
   }, [])
+
+  const handleRefresh = async () => {
+    setRefreshing(true)
+    const result = await refreshAdminData({ force: true })
+    setRefreshing(false)
+    setOrders(readOrders())
+    if (result.ok) {
+      setLastSyncedAt(Date.now())
+      setMessage(
+        result.orders === undefined
+          ? "تم تحديث الطلبات من قاعدة البيانات."
+          : `تم تحديث الطلبات من قاعدة البيانات (${result.orders} طلب).`,
+      )
+    } else {
+      setMessage(result.error ?? "تعذّر تحديث الطلبات.")
+    }
+  }
 
   const canUpdate = Boolean(user && hasPermission(user, "update_order_status"))
   const canConfirmPayment = Boolean(user && hasPermission(user, "financial_settings"))
@@ -144,11 +170,24 @@ export default function AdminOrdersPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => void handleRefresh()}
+              disabled={refreshing}
+              className="rounded-brand border border-primary-300 bg-primary-700 px-3 py-2 font-bold text-white transition-colors hover:bg-primary-800 disabled:opacity-60"
+            >
+              {refreshing ? "جاري التحديث..." : "تحديث الطلبات"}
+            </button>
             <span className="rounded-brand border border-primary-200 bg-white px-3 py-2 text-gray-600">
               المعروض: <strong className="text-primary-900">{filtered.length}</strong> طلب
             </span>
             <span className="rounded-brand border border-primary-200 bg-white px-3 py-2 text-gray-600">
               القيمة: <strong className="text-primary-900">{formatEGPAr(filteredTotal)}</strong>
+            </span>
+            <span className="rounded-brand border border-primary-200 bg-white px-3 py-2 text-gray-500">
+              {lastSyncedAt
+                ? `آخر مزامنة: ${formatDateTimeAr(new Date(lastSyncedAt).toISOString())}`
+                : "تحديث تلقائي كل دقيقة"}
             </span>
           </div>
         </header>
@@ -288,9 +327,10 @@ export default function AdminOrdersPage() {
         </section>
 
         <p className="mt-4 text-xs leading-6 text-gray-500">
-          تحديث الحالة يُحفظ فوراً في لوحة التحكم المحلية، ويُرسل نسخة اختيارية إلى
-          الـ API عند توفره. زر واتساب يفتح محادثة مع رقم العميلة برسالة جاهزة
-          تتضمن الأصناف والعنوان والإجمالي.
+          الطلبات تُقرأ مباشرة من قاعدة البيانات: تحديث تلقائي خفيف كل دقيقة أثناء
+          فتح الصفحة، وتحديث فوري عند العودة للتبويب أو الضغط على «تحديث الطلبات».
+          تحديث الحالة يُحفظ فوراً ويزامن الخادم، وزر واتساب يفتح محادثة مع رقم
+          العميلة برسالة جاهزة تتضمن الأصناف والعنوان والإجمالي.
         </p>
       </div>
     </main>

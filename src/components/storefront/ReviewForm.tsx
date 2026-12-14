@@ -29,7 +29,7 @@ export function ReviewForm({ itemId, itemName }: { itemId: number; itemName: str
   if (status === "done") {
     return (
       <div className="rounded-brand border border-primary-200 bg-primary-50 p-6" role="status">
-        <h3 className="text-lg font-bold text-primary-900">شكراً لمشاركتك تجربتك 🌿</h3>
+        <h3 className="text-lg font-bold text-primary-900">شكراً لمشاركتك تجربتك</h3>
         <p className="mt-2 text-sm leading-7 text-primary-800">
           تم إرسال تقييمك بنجاح وسيظهر بعد المراجعة. رأيك يساعد غيرك على اختيار الأنسب.
         </p>

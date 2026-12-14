@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
+import { CartIcon } from "@/components/ui/Icons"
 import {
   clearCart,
   getCartSavings,
@@ -127,7 +128,7 @@ export function CartView() {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16">
         <div className="rounded-brand border border-black/5 bg-white p-8 text-center shadow-sm">
-          <span className="text-5xl" aria-hidden="true">🛒</span>
+          <CartIcon className="mx-auto h-12 w-12 text-primary-300" />
           <h2 className="mt-4 text-2xl font-bold text-primary-950">سلتك فارغة حالياً</h2>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-gray-600">
             ابدئي بتصفّح المنتجات أو الباكدجات، وأضيفي ما يناسب روتينك. كل ما تضيفينه
@@ -359,12 +360,12 @@ export function CartView() {
               </div>
               {shipping.isFree && shipping.freeReason === "package" && (
                 <p className="rounded-brand bg-accent-50 px-3 py-2 text-xs font-bold text-accent-800">
-                  🎁 لديك باكدج بشحن مجاني — الشحن على مِيرَاد.
+                  لديك باكدج بشحن مجاني — الشحن على مِيرَاد.
                 </p>
               )}
               {shipping.isFree && shipping.freeReason === "threshold" && (
                 <p className="rounded-brand bg-accent-50 px-3 py-2 text-xs font-bold text-accent-800">
-                  🎉 وصلتِ لحد الشحن المجاني.
+                  وصلتِ لحد الشحن المجاني.
                 </p>
               )}
               {settings.freeShippingThreshold !== null &&

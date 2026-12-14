@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { ChatIcon } from "@/components/ui/Icons"
 import {
   DEFAULT_STORE_CONTENT,
   STORE_CONTENT_UPDATED_EVENT,
@@ -37,7 +38,7 @@ export function ContactChannels() {
       value: formatPhoneDisplay(content.whatsappNumber),
       href: whatsAppUrlFrom(content.whatsappNumber),
       action: "افتحي محادثة واتساب",
-      icon: "💬",
+      icon: <ChatIcon className="h-6 w-6" />,
       ltr: true,
     },
     {

@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { EditableText } from "@/components/storefront/EditableText"
 import { SectionBanner } from "@/components/storefront/SectionBanner"
+import { FeatherIcon, HeartIcon, LeafIcon } from "@/components/ui/Icons"
 
 export const metadata = {
   title: "حكاية مِيرَاد",
@@ -12,17 +13,17 @@ const VALUES = [
   {
     title: "الصدق في المكوّن",
     body: "نختار أعشاباً وحناً وزيوتاً مفهومة المصدر، ونكتب المكوّنات وطريقة الاستخدام بوضوح دون مبالغة.",
-    icon: "🌿",
+    icon: <LeafIcon className="h-7 w-7 text-primary-700" />,
   },
   {
     title: "البساطة في الروتين",
     body: "نؤمن أن العناية لا تحتاج عشرات المنتجات، بل خطوات قليلة منتظمة تعرفينها وتستطيعين الالتزام بها.",
-    icon: "🪶",
+    icon: <FeatherIcon className="h-7 w-7 text-primary-700" />,
   },
   {
     title: "الاحترام في التفاصيل",
     body: "من التغليف إلى كروت المتابعة وردود واتساب، نتعامل مع كل طلب كأنه هدية نُعدّها بعناية.",
-    icon: "💚",
+    icon: <HeartIcon className="h-7 w-7 text-primary-700" />,
   },
 ]
 
@@ -142,7 +143,7 @@ export default function AboutPage() {
           <div className="mt-6 grid gap-5 sm:grid-cols-3">
             {VALUES.map((value) => (
               <article key={value.title} className="rounded-brand border border-black/5 bg-white p-6 shadow-sm">
-                <span className="text-3xl" aria-hidden="true">{value.icon}</span>
+                <span className="text-primary-700" aria-hidden="true">{value.icon}</span>
                 <h3 className="mt-3 text-lg font-bold text-primary-950">{value.title}</h3>
                 <p className="mt-2 text-sm leading-7 text-gray-600">{value.body}</p>
               </article>

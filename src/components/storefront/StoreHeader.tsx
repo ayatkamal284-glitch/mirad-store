@@ -8,14 +8,15 @@ import {
   STORE_CONTENT_UPDATED_EVENT,
   readStoreContent,
 } from "@/lib/store/settings"
+import { usePageField } from "@/lib/store/page-content"
 
 const NAV_LINKS = [
-  { href: "/", label: "الرئيسية" },
-  { href: "/products/", label: "المنتجات" },
-  { href: "/packages/", label: "الباكدجات" },
-  { href: "/about/", label: "حكاية مِيرَاد" },
-  { href: "/contact/", label: "تواصل معنا" },
-]
+  { href: "/", label: "الرئيسية", field: "navHome" },
+  { href: "/products/", label: "المنتجات", field: "navProducts" },
+  { href: "/packages/", label: "الباكدجات", field: "navPackages" },
+  { href: "/about/", label: "حكاية مِيرَاد", field: "navAbout" },
+  { href: "/contact/", label: "تواصل معنا", field: "navContact" },
+] as const
 
 function readCartCount(): number {
   if (typeof window === "undefined") return 0
@@ -47,6 +48,25 @@ export function StoreHeader() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [cartCount, setCartCount] = useState(0)
   const [announcement, setAnnouncement] = useState(DEFAULT_STORE_CONTENT.announcementText)
+
+  // نصوص الهيدر القابلة للتعديل من «نصوص الموقع العامة».
+  const tagline = usePageField("site", "headerTagline")
+  const navHome = usePageField("site", "navHome")
+  const navProducts = usePageField("site", "navProducts")
+  const navPackages = usePageField("site", "navPackages")
+  const navAbout = usePageField("site", "navAbout")
+  const navContact = usePageField("site", "navContact")
+  const navLabels: Record<string, string> = {
+    navHome,
+    navProducts,
+    navPackages,
+    navAbout,
+    navContact,
+  }
+  const links = NAV_LINKS.map((link) => ({
+    ...link,
+    label: navLabels[link.field] || link.label,
+  }))
 
   useEffect(() => {
     const syncContent = () => setAnnouncement(readStoreContent().announcementText)
@@ -98,13 +118,13 @@ export function StoreHeader() {
             />
             <span className="leading-tight">
               <span className="block text-xl font-bold tracking-wide">مِيرَاد</span>
-              <span className="block text-[11px] text-primary-100">جمال من قلب الطبيعة</span>
+              <span className="block text-[11px] text-primary-100">{tagline}</span>
             </span>
           </Link>
 
           {/* التنقل — سطح المكتب */}
           <nav className="hidden lg:flex items-center gap-1" aria-label="التنقل الرئيسي">
-            {NAV_LINKS.map((link) => (
+            {links.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
@@ -165,7 +185,7 @@ export function StoreHeader() {
         {menuOpen && (
           <nav id="mobile-nav" className="border-t border-primary-800 lg:hidden" aria-label="التنقل على الموبايل">
             <ul className="mx-auto max-w-7xl px-4 py-2">
-              {NAV_LINKS.map((link) => (
+              {links.map((link) => (
                 <li key={link.href}>
                   <Link
                     href={link.href}

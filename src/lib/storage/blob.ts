@@ -16,12 +16,20 @@ export const ALLOWED_IMAGE_TYPES = [
 ] as const
 export const ALLOWED_RECEIPT_TYPES = [...ALLOWED_IMAGE_TYPES, "application/pdf"] as const
 
-export function isBlobConfigured(): boolean {
+/**
+ * جاهزية Vercel Blob دون كشف أي سر:
+ * - BLOB_READ_WRITE_TOKEN (الطريقة التقليدية)، أو
+ * - Vercel OIDC: المخزن مربوط بالمشروع (BLOB_STORE_ID) مع توكن OIDC إما في
+ *   متغير البيئة أو في ترويسة الطلب `x-vercel-oidc-token` (وهي الطريقة التي
+ *   يعتمدها @vercel/blob أثناء التشغيل على Vercel). داخل Vercel تكون الترويسة
+ *   متاحة لكل استدعاء دالة، لذا يكفي وجود BLOB_STORE_ID هناك.
+ */
+export function isBlobConfigured(request?: Request): boolean {
   if (process.env.BLOB_READ_WRITE_TOKEN?.trim()) return true
-  // مصادقة Vercel OIDC: يكفي ربط المتجر بالمشروع (BLOB_STORE_ID) مع توكن OIDC.
-  return Boolean(
-    process.env.BLOB_STORE_ID?.trim() && process.env.VERCEL_OIDC_TOKEN?.trim(),
-  )
+  if (!process.env.BLOB_STORE_ID?.trim()) return false
+  if (process.env.VERCEL_OIDC_TOKEN?.trim()) return true
+  if (request?.headers.get("x-vercel-oidc-token")?.trim()) return true
+  return Boolean(process.env.VERCEL)
 }
 
 export function isAllowedType(type: string, allowed: readonly string[]): boolean {

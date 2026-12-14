@@ -244,6 +244,7 @@ export function rowsToBannerConfig(rows: BannerRow[]): BannerConfig {
     subtitle: row.description_ar ?? row.subtitle_ar ?? "",
     link_url: row.link_url ?? "",
     alt: row.alt_ar ?? "بانر مِيرَاد",
+    isActive: flag(row.is_active),
   }))
   const first = ordered[0]
   return {

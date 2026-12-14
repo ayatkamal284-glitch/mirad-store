@@ -7,6 +7,7 @@ import { authorize } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
 import { dbQuery, isDatabaseConfigured } from "@/lib/db/neon"
 import { enforceRateLimit } from "@/lib/cache/rate-limit"
+import { invalidateStorefrontCache } from "@/lib/cache/redis"
 import { saveOrderRow, upsertCustomerRow } from "@/lib/db/order-writes"
 import { rowToOrderRecord, type OrderItemRow, type OrderRow } from "@/lib/db/mappers"
 import type { CustomerProfile, OrderRecord } from "@/lib/checkout/orders"
@@ -43,6 +44,8 @@ export async function POST(request: Request) {
   try {
     const orderId = await saveOrderRow(order)
     if (body?.customer) await upsertCustomerRow(body.customer)
+    // طلب جديد = بيانات جديدة في اللوحة/المتجر: أبطلي الكاش فوراً.
+    await invalidateStorefrontCache()
     return Response.json({ ok: true, order_id: orderId, order_number: order.order_number })
   } catch (error) {
     return apiError(error)

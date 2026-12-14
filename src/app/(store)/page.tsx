@@ -3,6 +3,7 @@ import { Featured } from "@/components/storefront/Featured"
 import { Testimonials } from "@/components/storefront/Testimonials"
 import { EditableText } from "@/components/storefront/EditableText"
 import { SectionBanner } from "@/components/storefront/SectionBanner"
+import { ClipboardIcon, LeafIcon, SparklesIcon } from "@/components/ui/Icons"
 import { miradItems, miradPackages, miradProducts } from "@/lib/catalog/mirad"
 
 export const metadata = {
@@ -13,19 +14,25 @@ export const metadata = {
 
 const VALUE_CARDS = [
   {
-    title: "مكوّنات طبيعية",
-    body: "أعشاب وحنا وزيوت مختارة بعناية، بدون إضافات كيميائية قاسية.",
-    icon: "🌿",
+    titleField: "value1Title",
+    titleFallback: "مكوّنات طبيعية",
+    bodyField: "value1Body",
+    bodyFallback: "أعشاب وحنا وزيوت مختارة بعناية، بدون إضافات كيميائية قاسية.",
+    icon: <LeafIcon className="h-7 w-7 text-primary-700" />,
   },
   {
-    title: "روتين واضح",
-    body: "كروت استخدام ومتابعة مع الباكدجات لتعرفي خطوة بخطوة ماذا تفعلين.",
-    icon: "📋",
+    titleField: "value2Title",
+    titleFallback: "روتين واضح",
+    bodyField: "value2Body",
+    bodyFallback: "كروت استخدام ومتابعة مع الباكدجات لتعرفي خطوة بخطوة ماذا تفعلين.",
+    icon: <ClipboardIcon className="h-7 w-7 text-primary-700" />,
   },
   {
-    title: "عناية تشبهك",
-    body: "منتجات للشعر والبشرة والجسم، ولكل مرحلة من رحلة عنايتك.",
-    icon: "✨",
+    titleField: "value3Title",
+    titleFallback: "عناية تشبهك",
+    bodyField: "value3Body",
+    bodyFallback: "منتجات للشعر والبشرة والجسم، ولكل مرحلة من رحلة عنايتك.",
+    icon: <SparklesIcon className="h-7 w-7 text-primary-700" />,
   },
 ]
 
@@ -42,7 +49,7 @@ export default function HomePage() {
         <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:py-20 lg:grid-cols-2 lg:items-center">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-accent-400/40 bg-primary-900/60 px-4 py-1.5 text-xs font-bold text-accent-300">
-              <span aria-hidden="true">🌿</span>
+              <LeafIcon className="h-3.5 w-3.5" />
               <EditableText
                 page="home"
                 field="heroEyebrow"
@@ -72,13 +79,13 @@ export default function HomePage() {
                 href="/products/"
                 className="rounded-brand bg-accent-500 px-6 py-3 text-center text-sm font-bold text-primary-950 transition-colors hover:bg-accent-400"
               >
-                تسوّقي المنتجات
+                <EditableText page="site" field="homeCtaProducts" fallback="تسوّقي المنتجات" />
               </Link>
               <Link
                 href="/packages/"
                 className="rounded-brand border border-primary-300/50 px-6 py-3 text-center text-sm font-bold text-white transition-colors hover:bg-primary-800"
               >
-                اكتشفي الباكدجات
+                <EditableText page="site" field="homeCtaPackages" fallback="اكتشفي الباكدجات" />
               </Link>
             </div>
 
@@ -122,9 +129,27 @@ export default function HomePage() {
       {/* شريط الثقة */}
       <section className="border-b border-black/5 bg-white">
         <div className="mx-auto grid max-w-7xl gap-4 px-4 py-6 text-center text-sm sm:grid-cols-3">
-          <p className="font-bold text-primary-800">🚚 شحن لكل محافظات مصر</p>
-          <p className="font-bold text-primary-800">🎁 هدايا وكروت خصم داخل باكدجات مختارة</p>
-          <p className="font-bold text-primary-800">💬 دعم عبر واتساب قبل وبعد الطلب</p>
+          <EditableText
+            page="site"
+            field="trustShipping"
+            as="p"
+            className="font-bold text-primary-800"
+            fallback="شحن لكل محافظات مصر"
+          />
+          <EditableText
+            page="site"
+            field="trustGifts"
+            as="p"
+            className="font-bold text-primary-800"
+            fallback="هدايا وكروت خصم داخل باكدجات مختارة"
+          />
+          <EditableText
+            page="site"
+            field="trustSupport"
+            as="p"
+            className="font-bold text-primary-800"
+            fallback="دعم عبر واتساب قبل وبعد الطلب"
+          />
         </div>
       </section>
 
@@ -136,10 +161,19 @@ export default function HomePage() {
         </div>
         <div className="mt-8 grid gap-5 md:grid-cols-3">
           {VALUE_CARDS.map((card) => (
-            <article key={card.title} className="rounded-brand border border-black/5 bg-white p-6 shadow-sm">
-              <span className="text-3xl" aria-hidden="true">{card.icon}</span>
-              <h3 className="mt-3 text-lg font-bold text-primary-950">{card.title}</h3>
-              <p className="mt-2 text-sm leading-7 text-gray-600">{card.body}</p>
+            <article key={card.titleField} className="rounded-brand border border-black/5 bg-white p-6 shadow-sm">
+              <span className="text-primary-700" aria-hidden="true">{card.icon}</span>
+              <h3 className="mt-3 text-lg font-bold text-primary-950">
+                <EditableText page="site" field={card.titleField} fallback={card.titleFallback} />
+              </h3>
+              <p className="mt-2 text-sm leading-7 text-gray-600">
+                <EditableText
+                  page="site"
+                  field={card.bodyField}
+                  fallback={card.bodyFallback}
+                  preserveLines
+                />
+              </p>
             </article>
           ))}
         </div>

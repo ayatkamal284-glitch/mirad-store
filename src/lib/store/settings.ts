@@ -67,9 +67,19 @@ export function readStoreContent(): StoreContentSettings {
   }
 }
 
-export function saveStoreContent(
+export type ContentSaveResult = {
+  ok: boolean
+  error: string | null
+  settings: StoreContentSettings
+}
+
+/**
+ * حفظ إعدادات المحتوى فعلياً في Neon عبر /api/admin/settings (مع إبطال الكاش)،
+ * مع كتابة محلية فورية وإرجاع نتيجة واضحة للواجهة.
+ */
+export async function saveStoreContent(
   patch: Partial<StoreContentSettings>,
-): StoreContentSettings {
+): Promise<ContentSaveResult> {
   const next = { ...readStoreContent(), ...patch }
   if (typeof window !== "undefined") {
     try {
@@ -78,14 +88,26 @@ export function saveStoreContent(
     } catch {
       // تجاهل تعذّر التخزين
     }
-    void putJson("/api/admin/settings", { patch })
   }
-  return next
+  const result = await putJson<{ ok?: boolean; error?: string }>("/api/admin/settings", { patch })
+  if (!result.ok) {
+    return {
+      ok: false,
+      error:
+        result.data?.error ??
+        (result.status === 401
+          ? "انتهت جلسة الدخول. أعيدي تسجيل الدخول ثم حاولي مجدداً."
+          : "تعذّر حفظ الإعدادات في قاعدة البيانات. تحقّقي من الاتصال وحاولي مجدداً."),
+      settings: next,
+    }
+  }
+  return { ok: true, error: null, settings: next }
 }
 
+/** استعادة نص افتراضي واحد مع مزامنة الخادم. */
 export function resetStoreContentSection(
   field: keyof StoreContentSettings,
-): StoreContentSettings {
+): Promise<ContentSaveResult> {
   return saveStoreContent({ [field]: DEFAULT_STORE_CONTENT[field] })
 }
 

@@ -386,7 +386,7 @@ export function ItemDetail({
                 )}
                 {item.gift && (
                   <p className="mt-3 rounded-brand bg-white px-4 py-3 text-sm font-bold text-primary-800">
-                    🎁 {item.gift}
+                    هدية: {item.gift}
                   </p>
                 )}
               </section>

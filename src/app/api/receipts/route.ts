@@ -43,7 +43,7 @@ function parseDataUrl(dataUrl: string): { buffer: Buffer; contentType: string } 
 }
 
 export async function POST(request: Request) {
-  if (!isBlobConfigured()) {
+  if (!isBlobConfigured(request)) {
     return jsonError("تخزين Vercel Blob غير مربوط على هذا النشر بعد.", 503)
   }
   if (!isDatabaseConfigured()) {

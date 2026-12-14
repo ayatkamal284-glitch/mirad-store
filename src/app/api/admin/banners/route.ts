@@ -41,12 +41,13 @@ export async function PUT(request: Request) {
         `INSERT INTO banners
           (title_ar, description_ar, image_url, link_url, is_active, sort_order,
            carousel_duration, slot, alt_ar, auto_play, brand_id)
-         VALUES ($1, $2, $3, $4, 1, $5, $6, $7, $8, $9, 'mirad')`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'mirad')`,
         [
           slide.title?.trim() || "بانر مِيرَاد",
           slide.subtitle ?? "",
           slide.image_url.trim(),
           slide.link_url?.trim() || null,
+          slide.isActive === false ? 0 : 1,
           index,
           seconds * 1000,
           slot,

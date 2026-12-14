@@ -12,7 +12,7 @@ import { putJson } from "@/lib/api/client"
 export const PAGE_CONTENT_KEY = "mirad_page_content"
 export const PAGE_CONTENT_UPDATED_EVENT = "mirad:page-content-updated"
 
-export type PageKey = "home" | "products" | "packages" | "about" | "contact" | "policies"
+export type PageKey = "home" | "products" | "packages" | "about" | "contact" | "policies" | "site"
 
 export type FieldRole = "eyebrow" | "title" | "body"
 
@@ -241,6 +241,108 @@ export const PAGE_CONTENT_SCHEMA: PageSchema[] = [
       },
     ],
   },
+  {
+    id: "site",
+    label: "نصوص الموقع العامة",
+    route: "/",
+    description: "الشريط العلوي، التنقل، الفوتر، وأشرطة المزايا في الصفحة الرئيسية.",
+    fields: [
+      {
+        key: "headerTagline",
+        label: "سطر الشعار في الهيدر",
+        role: "body",
+        defaultValue: "جمال من قلب الطبيعة",
+      },
+      { key: "navHome", label: "التنقل: الرئيسية", role: "body", defaultValue: "الرئيسية" },
+      { key: "navProducts", label: "التنقل: المنتجات", role: "body", defaultValue: "المنتجات" },
+      { key: "navPackages", label: "التنقل: الباكدجات", role: "body", defaultValue: "الباكدجات" },
+      { key: "navAbout", label: "التنقل: حكاية مِيرَاد", role: "body", defaultValue: "حكاية مِيرَاد" },
+      { key: "navContact", label: "التنقل: تواصل معنا", role: "body", defaultValue: "تواصل معنا" },
+      {
+        key: "footerAbout",
+        label: "وصف الفوتر",
+        role: "body",
+        multiline: true,
+        defaultValue:
+          "منتجات طبيعية وحنا وأعشاب وباكدجات عناية مختارة بعناية، لتمنحك روتيناً بسيطاً يشبهك.",
+      },
+      {
+        key: "footerTagline",
+        label: "سطر أسفل الفوتر",
+        role: "body",
+        defaultValue: "صنع بحب من قلب الطبيعة",
+      },
+      {
+        key: "trustShipping",
+        label: "شريط الثقة: الشحن",
+        role: "body",
+        defaultValue: "شحن لكل محافظات مصر",
+      },
+      {
+        key: "trustGifts",
+        label: "شريط الثقة: الهدايا",
+        role: "body",
+        defaultValue: "هدايا وكروت خصم داخل باكدجات مختارة",
+      },
+      {
+        key: "trustSupport",
+        label: "شريط الثقة: الدعم",
+        role: "body",
+        defaultValue: "دعم عبر واتساب قبل وبعد الطلب",
+      },
+      {
+        key: "value1Title",
+        label: "ميزة 1: العنوان",
+        role: "title",
+        defaultValue: "مكوّنات طبيعية",
+      },
+      {
+        key: "value1Body",
+        label: "ميزة 1: الوصف",
+        role: "body",
+        multiline: true,
+        defaultValue: "أعشاب وحنا وزيوت مختارة بعناية، بدون إضافات كيميائية قاسية.",
+      },
+      {
+        key: "value2Title",
+        label: "ميزة 2: العنوان",
+        role: "title",
+        defaultValue: "روتين واضح",
+      },
+      {
+        key: "value2Body",
+        label: "ميزة 2: الوصف",
+        role: "body",
+        multiline: true,
+        defaultValue: "كروت استخدام ومتابعة مع الباكدجات لتعرفي خطوة بخطوة ماذا تفعلين.",
+      },
+      {
+        key: "value3Title",
+        label: "ميزة 3: العنوان",
+        role: "title",
+        defaultValue: "عناية تشبهك",
+      },
+      {
+        key: "value3Body",
+        label: "ميزة 3: الوصف",
+        role: "body",
+        multiline: true,
+        defaultValue: "منتجات للشعر والبشرة والجسم، ولكل مرحلة من رحلة عنايتك.",
+      },
+      {
+        key: "homeCtaProducts",
+        label: "زر الرئيسية: المنتجات",
+        role: "body",
+        defaultValue: "تسوّقي المنتجات",
+      },
+      {
+        key: "homeCtaPackages",
+        label: "زر الرئيسية: الباكدجات",
+        role: "body",
+        defaultValue: "اكتشفي الباكدجات",
+      },
+    ],
+  },
 ]
 
 export function getPageSchema(page: PageKey): PageSchema {
@@ -310,26 +412,49 @@ export function getPageValues(page: PageKey): Record<string, string> {
   return values
 }
 
-export function savePageValues(page: PageKey, values: Record<string, string>): void {
+export type SaveResult = { ok: boolean; error: string | null }
+
+/**
+ * حفظ حقل واحد فعلياً في Neon عبر /api/admin/page-content (ويُبطل الكاش هناك)،
+ * مع تحديث محلي فوري. القيمة الافتراضية أو الفارغة تُعيد الحقل للأصل.
+ */
+export async function savePageField(
+  page: PageKey,
+  field: string,
+  value: string,
+): Promise<SaveResult> {
+  const schema = getFieldSchema(page, field)
+  if (!schema) return { ok: false, error: "حقل غير معروف." }
+
+  const clean = typeof value === "string" ? value : ""
+  const useDefault = !clean.trim() || clean === schema.defaultValue
   const content = readPageContent()
-  const schema = getPageSchema(page)
-  const clean: Record<string, string> = {}
-  for (const field of schema.fields) {
-    const value = values[field.key]
-    if (typeof value === "string" && value.trim() && value !== field.defaultValue) {
-      clean[field.key] = value
+  const pageValues = { ...(content[page] ?? {}) }
+  if (useDefault) delete pageValues[field]
+  else pageValues[field] = clean
+  content[page] = pageValues
+  writePageContent(content)
+
+  const result = await putJson<{ ok?: boolean; error?: string }>(
+    "/api/admin/page-content",
+    useDefault ? { page, field, reset: true } : { page, field, value: clean },
+  )
+  if (!result.ok) {
+    return {
+      ok: false,
+      error:
+        result.data?.error ??
+        (result.status === 401
+          ? "انتهت جلسة الدخول. أعيدي تسجيل الدخول ثم حاولي مجدداً."
+          : "تعذّر حفظ النص في قاعدة البيانات. تحقّقي من الاتصال وحاولي مجدداً."),
     }
   }
-  content[page] = clean
-  writePageContent(content)
-  void putJson("/api/admin/page-content", { page, values: clean })
+  return { ok: true, error: null }
 }
 
-export function resetPageValues(page: PageKey): void {
-  const content = readPageContent()
-  delete content[page]
-  writePageContent(content)
-  void putJson("/api/admin/page-content", { page, reset: true })
+/** استعادة النص الافتراضي لحقل واحد (حذف التخصيص من قاعدة البيانات). */
+export function resetPageField(page: PageKey, field: string): Promise<SaveResult> {
+  return savePageField(page, field, getFieldSchema(page, field)?.defaultValue ?? "")
 }
 
 /** عدد الحقول المخصّصة في صفحة (للعرض في المحرر). */

@@ -31,9 +31,9 @@ export function PackagesView() {
             preserveLines
           />
           <div className="mt-6 flex flex-wrap gap-3 text-sm">
-            <span className="rounded-full bg-primary-900 px-4 py-1.5 font-bold text-primary-100">🎁 هدايا مختارة</span>
-            <span className="rounded-full bg-primary-900 px-4 py-1.5 font-bold text-primary-100">📋 كروت استخدام</span>
-            <span className="rounded-full bg-primary-900 px-4 py-1.5 font-bold text-primary-100">🚚 شحن مجاني لباكدجين</span>
+            <span className="rounded-full bg-primary-900 px-4 py-1.5 font-bold text-primary-100">هدايا مختارة</span>
+            <span className="rounded-full bg-primary-900 px-4 py-1.5 font-bold text-primary-100">كروت استخدام</span>
+            <span className="rounded-full bg-primary-900 px-4 py-1.5 font-bold text-primary-100">شحن مجاني لباكدجين</span>
           </div>
         </div>
       </section>

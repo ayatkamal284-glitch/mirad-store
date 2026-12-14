@@ -17,7 +17,7 @@ export function SectionBanner({
   className?: string
 }) {
   const config = useBannerConfig(slot)
-  const slides = config.slides.slice(0, 10)
+  const slides = config.slides.filter((slide) => slide.isActive !== false).slice(0, 10)
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
 

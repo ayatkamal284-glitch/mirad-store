@@ -83,7 +83,7 @@ export async function GET() {
          ORDER BY r.created_at DESC`,
       ),
       dbQuery<BannerRow>(
-        `SELECT * FROM banners WHERE brand_id = 'mirad' AND is_active = 1
+        `SELECT * FROM banners WHERE brand_id = 'mirad'
          ORDER BY slot ASC, sort_order ASC, id ASC`,
       ),
       dbQuery<{ page_key: string; field_key: string; value_ar: string }>(

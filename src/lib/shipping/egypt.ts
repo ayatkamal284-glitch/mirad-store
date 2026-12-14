@@ -118,8 +118,12 @@ export function readShippingSettings(): ShippingSettings {
   }
 }
 
-/** يحفظ إعدادات الشحن كاملة ويُعلم الواجهات المفتوحة. */
-export function saveShippingSettings(settings: ShippingSettings): ShippingSettings {
+/** يحفظ إعدادات الشحن كاملة، يزامنها مع الخادم، ويُعلم الواجهات المفتوحة. */
+export async function saveShippingSettings(settings: ShippingSettings): Promise<{
+  ok: boolean
+  error: string | null
+  settings: ShippingSettings
+}> {
   const next: ShippingSettings = {
     freeShippingThreshold:
       typeof settings.freeShippingThreshold === "number" && settings.freeShippingThreshold > 0
@@ -134,9 +138,17 @@ export function saveShippingSettings(settings: ShippingSettings): ShippingSettin
     } catch {
       // تجاهل
     }
-    void putJson("/api/admin/settings", { shipping: next })
   }
-  return next
+  const result = await putJson<{ ok?: boolean; error?: string }>("/api/admin/settings", {
+    shipping: next,
+  })
+  return {
+    ok: result.ok,
+    error: result.ok
+      ? null
+      : result.data?.error ?? "تعذّر حفظ إعدادات الشحن في قاعدة البيانات.",
+    settings: next,
+  }
 }
 
 /** السعر الفعلي للمحافظة: المخصّص من الإعدادات ثم الافتراضي المعتمد. */

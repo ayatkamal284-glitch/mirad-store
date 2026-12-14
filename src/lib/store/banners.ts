@@ -41,6 +41,8 @@ export type BannerSlide = {
   subtitle: string
   link_url: string
   alt: string
+  /** بنر معطّل يبقى محفوظاً في الإدارة لكنه لا يظهر في المتجر. */
+  isActive: boolean
 }
 
 export type BannerConfig = {
@@ -72,6 +74,7 @@ function sanitizeSlide(raw: unknown): BannerSlide | null {
   if (!raw || typeof raw !== "object") return null
   const entry = raw as Record<string, unknown>
   if (typeof entry.image_url !== "string" || !entry.image_url.trim()) return null
+  const activeRaw = entry.isActive ?? entry.is_active
   return {
     id:
       typeof entry.id === "string" && entry.id
@@ -82,6 +85,7 @@ function sanitizeSlide(raw: unknown): BannerSlide | null {
     subtitle: typeof entry.subtitle === "string" ? entry.subtitle : "",
     link_url: typeof entry.link_url === "string" ? entry.link_url : "",
     alt: typeof entry.alt === "string" && entry.alt.trim() ? entry.alt : "بانر مِيرَاد",
+    isActive: activeRaw !== false && activeRaw !== 0 && activeRaw !== "0",
   }
 }
 
@@ -136,74 +140,47 @@ export function getBannerConfig(slot: BannerSlot): BannerConfig {
   return readBanners()[slot]
 }
 
-export function saveBannerConfig(
-  slot: BannerSlot,
-  config: BannerConfig,
-): { success: boolean; error: string | null; config: BannerConfig } {
+/** كتابة محلية فورية (بدون خادم) مع إطلاق حدث التحديث. */
+export function writeBannerConfig(slot: BannerSlot, config: BannerConfig): BannerConfig {
   const clean = sanitizeConfig(config)
-  if (clean.slides.length > MAX_BANNER_SLIDES) {
-    return { success: false, error: `الحد الأقصى ${MAX_BANNER_SLIDES} صور للبانر الواحد.`, config: clean }
-  }
   const map = readBanners()
   map[slot] = clean
   writeBanners(map)
-  void putJson("/api/admin/banners", { slot, config: clean })
-  return { success: true, error: null, config: clean }
+  return clean
 }
 
-export function addBannerSlide(
+/**
+ * حفظ البانر فعلياً في Neon عبر /api/admin/banners (ويُبطل الكاش هناك)،
+ * مع كتابة محلية فورية وإرجاع نتيجة واضحة للواجهة.
+ */
+export async function persistBannerConfig(
   slot: BannerSlot,
-  input: { image_url: string; title?: string; subtitle?: string; link_url?: string; alt?: string },
-): { success: boolean; error: string | null; config: BannerConfig } {
-  const current = getBannerConfig(slot)
-  if (current.slides.length >= MAX_BANNER_SLIDES) {
+  config: BannerConfig,
+): Promise<{ ok: boolean; error: string | null; config: BannerConfig }> {
+  const clean = writeBannerConfig(slot, config)
+  if (clean.slides.length > MAX_BANNER_SLIDES) {
     return {
-      success: false,
-      error: `وصل البانر إلى الحد الأقصى (${MAX_BANNER_SLIDES} صور). احذفي صورة لإضافة أخرى.`,
-      config: current,
+      ok: false,
+      error: `الحد الأقصى ${MAX_BANNER_SLIDES} صور للبانر الواحد.`,
+      config: clean,
     }
   }
-  const slide = sanitizeSlide({
-    id: `slide-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-    ...input,
+  const result = await putJson<{ ok?: boolean; error?: string }>("/api/admin/banners", {
+    slot,
+    config: clean,
   })
-  if (!slide) {
-    return { success: false, error: "أدخلي رابط صورة صالحاً أولاً.", config: current }
+  if (!result.ok) {
+    return {
+      ok: false,
+      error:
+        result.data?.error ??
+        (result.status === 401
+          ? "انتهت جلسة الدخول. أعيدي تسجيل الدخول ثم حاولي مجدداً."
+          : "تعذّر حفظ البانر في قاعدة البيانات. تحقّقي من الاتصال وحاولي مجدداً."),
+      config: clean,
+    }
   }
-  return saveBannerConfig(slot, { ...current, slides: [...current.slides, slide] })
-}
-
-export function updateBannerSlide(
-  slot: BannerSlot,
-  id: string,
-  patch: Partial<Omit<BannerSlide, "id">>,
-): BannerConfig {
-  const current = getBannerConfig(slot)
-  const next = {
-    ...current,
-    slides: current.slides.map((slide) => (slide.id === id ? { ...slide, ...patch } : slide)),
-  }
-  return saveBannerConfig(slot, next).config
-}
-
-export function removeBannerSlide(slot: BannerSlot, id: string): BannerConfig {
-  const current = getBannerConfig(slot)
-  return saveBannerConfig(slot, {
-    ...current,
-    slides: current.slides.filter((slide) => slide.id !== id),
-  }).config
-}
-
-export function moveBannerSlide(slot: BannerSlot, id: string, direction: -1 | 1): BannerConfig {
-  const current = getBannerConfig(slot)
-  const index = current.slides.findIndex((slide) => slide.id === id)
-  if (index < 0) return current
-  const target = index + direction
-  if (target < 0 || target >= current.slides.length) return current
-  const slides = [...current.slides]
-  const [slide] = slides.splice(index, 1)
-  slides.splice(target, 0, slide)
-  return saveBannerConfig(slot, { ...current, slides }).config
+  return { ok: true, error: null, config: clean }
 }
 
 /** حالة البانر التفاعلية في مكوّنات العميل. */

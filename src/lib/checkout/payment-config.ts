@@ -47,9 +47,9 @@ export function readPaymentSettings(): PaymentSettings {
   }
 }
 
-export function savePaymentSettings(
+export async function savePaymentSettings(
   patch: Partial<PaymentSettings>,
-): PaymentSettings {
+): Promise<{ ok: boolean; error: string | null; settings: PaymentSettings }> {
   const next: PaymentSettings = { ...readPaymentSettings(), ...patch }
   // لا يجوز تعطيل الطريقتين معاً حتى لا تتعطّل عملية الشراء.
   if (!next.codEnabled && !next.walletEnabled) {
@@ -62,7 +62,15 @@ export function savePaymentSettings(
     } catch {
       // تجاهل
     }
-    void putJson("/api/admin/settings", { payment: next })
   }
-  return next
+  const result = await putJson<{ ok?: boolean; error?: string }>("/api/admin/settings", {
+    payment: next,
+  })
+  return {
+    ok: result.ok,
+    error: result.ok
+      ? null
+      : result.data?.error ?? "تعذّر حفظ إعدادات الدفع في قاعدة البيانات.",
+    settings: next,
+  }
 }

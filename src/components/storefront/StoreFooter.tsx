@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useEffect, useState } from "react"
+import { PhoneIcon } from "@/components/ui/Icons"
 import {
   DEFAULT_STORE_CONTENT,
   STORE_CONTENT_UPDATED_EVENT,
@@ -10,9 +11,12 @@ import {
   whatsAppUrlFrom,
   type StoreContentSettings,
 } from "@/lib/store/settings"
+import { usePageField } from "@/lib/store/page-content"
 
 export function StoreFooter() {
   const [content, setContent] = useState<StoreContentSettings>(DEFAULT_STORE_CONTENT)
+  const footerAbout = usePageField("site", "footerAbout")
+  const footerTagline = usePageField("site", "footerTagline")
 
   useEffect(() => {
     const sync = () => setContent(readStoreContent())
@@ -42,8 +46,7 @@ export function StoreFooter() {
             </div>
           </div>
           <p className="mt-4 text-sm leading-7 text-primary-200">
-            منتجات طبيعية وحنا وأعشاب وباكدجات عناية مختارة بعناية، لتمنحك روتيناً
-            بسيطاً يشبهك.
+            {footerAbout}
           </p>
         </div>
 
@@ -76,7 +79,7 @@ export function StoreFooter() {
           <ul className="space-y-3 text-sm">
             <li>
               <a className="flex items-center gap-2 hover:text-white" href={whatsAppUrlFrom(content.whatsappNumber)} target="_blank" rel="noopener noreferrer">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary-800" aria-hidden="true">✆</span>
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary-800" aria-hidden="true"><PhoneIcon className="h-4 w-4" /></span>
                 <span dir="ltr" className="numeric">{formatPhoneDisplay(content.whatsappNumber)}</span>
               </a>
             </li>
@@ -99,7 +102,7 @@ export function StoreFooter() {
       <div className="border-t border-primary-800">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-primary-300 sm:flex-row">
           <p>© {new Date().getFullYear()} مِيرَاد — جميع الحقوق محفوظة.</p>
-          <p>صنع بحب من قلب الطبيعة 🌿</p>
+          <p>{footerTagline}</p>
         </div>
       </div>
     </footer>
