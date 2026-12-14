@@ -20,10 +20,9 @@
 المراحل السابقة، وتُرسل كل عمليات الحفظ إلى الـ API في الخلفية. وعند غياب
 المتغيرات (تطوير محلي) يعمل المتجر كما كان تماماً دون أخطاء.
 
-**ما لم يُنفَّذ في هذه البيئة:** لم تكن متغيرات `DATABASE_URL` أو
-`BLOB_READ_WRITE_TOKEN` متاحة محلياً، لذلك لم يُشغَّل الـ schema/seed فعلياً على
-قاعدة Neon ولم يُجرَّب رفع حقيقي إلى Blob. الملفات والسكربتات جاهزة، وخطوات
-التشغيل على Vercel في القسم 10.
+**تحديث لاحق (14 ديسمبر 2026):** بعد ربط المشروع محلياً بـ Vercel وسحب متغيرات
+بيئة الإنتاج إلى `.env.local`، نُفِّذ `npm run db:setup` بنجاح على قاعدة Neon
+الحقيقية (47 جملة مخطط + 17 جملة بذر)، وتأكدت البيانات. التفاصيل في القسم 13.
 
 ---
 
@@ -147,7 +146,7 @@ node scripts/validate-sql.mjs
 ## 5) تخزين الملفات — Vercel Blob
 
 `src/lib/storage/blob.ts`:
-- `BLOB_READ_WRITE_TOKEN` من البيئة، و`put(..., { access: "public", addRandomSuffix: true })`.
+- المصادقة عبر `BLOB_READ_WRITE_TOKEN` أو عبر Vercel OIDC عند ربط المتجر بالمشروع (`BLOB_STORE_ID` + `VERCEL_OIDC_TOKEN`)، ثم `put(..., { access: "public", addRandomSuffix: true })`.
 - تحقق موحّد: **5MB كحد أقصى**، وصور JPEG/PNG/WebP/GIF/AVIF، والإيصالات تقبل PDF أيضاً.
 - أسماء ملفات مُنقّاة، وروابط عامة صالحة للعرض.
 
@@ -274,7 +273,7 @@ npm run build   → next build: ✅ نجح
 1. **دفع الكود** إلى المستودع وربط المشروع بـ Vercel (أو `vercel --prod`).
 2. **التأكد من متغيرات البيئة** في Vercel:
    - `DATABASE_URL` و/أو `POSTGRES_URL` و`DATABASE_URL_UNPOOLED` — تأتي عادة من تكامل Neon.
-   - `BLOB_READ_WRITE_TOKEN` — من تكامل Vercel Blob (`mirad-store`).
+   - `BLOB_READ_WRITE_TOKEN` من تكامل Vercel Blob (`mirad-store`)، أو ربط المتجر عبر Vercel OIDC (`BLOB_STORE_ID` + `VERCEL_OIDC_TOKEN`).
    - `SESSION_SECRET` — قيمة عشوائية طويلة (موصى بها؛ بدونها يُشتق سر تطويري).
 3. **تشغيل المخطط والبذر على Neon** من جهاز محلي:
    ```bash
@@ -366,15 +365,31 @@ npm run build   → next build: ✅ نجح
 | المحور | التقييم |
 |---|---|
 | Next.js ديناميكي على Vercel | ✅ مكتمل |
-| Neon Postgres (مخطط + بذر + اتصال + API) | ✅ جاهز للتنفيذ على القاعدة |
-| Vercel Blob (صور + إيصالات + حد 5MB) | ✅ مكتمل |
+| Neon Postgres (مخطط + بذر + اتصال + API) | ✅ نُفِّذ البذر على قاعدة Neon |
+| Vercel Blob (صور + إيصالات + حد 5MB) | ✅ مكتمل (يدعم التوكن أو OIDC) |
 | Upstash Redis (كاش + Rate Limiting + fallback) | ✅ مكتمل |
 | جلسات الخادم والصلاحيات | ✅ Super Admin / Moderator |
 | الحفاظ على المراحل 1–6 والاحتياط المحلي | ✅ مكتمل |
 | العربية RTL والواجهة | ✅ مفحوصة |
 | `npm run check` / `npm run build` | ✅ ناجحان |
-| تنفيذ schema/seed على Neon ورفع Blob حقيقي واختبار Redis | ⏳ يحتاج بيانات الاعتماد على Vercel |
+| تنفيذ schema/seed على Neon | ✅ مكتمل (14 ديسمبر 2026) |
+| رفع Blob حقيقي واختبار Redis بعد إعادة النشر | ⏳ متبقٍ |
 
-**الخلاصة:** المشروع جاهز للدفع والنشر على Vercel. المتبقي هو تشغيل
-`npm run db:setup` بمتغيرات Neon الحقيقية، والتأكد من متغيرات `mirad-redis`،
-واختبار رفع/طلب واحد بعد النشر.
+**الخلاصة:** المشروع جاهز للدفع والنشر على Vercel. تم تنفيذ تهيئة Neon فعلياً؛
+المتبقي هو إعادة النشر وفحص `/api/health/` وأول دخول للمديرة العامة، ثم اختبار
+رفع/طلب واحد.
+
+---
+
+## ملحق: سجل التنفيذ الفعلي (14 ديسمبر 2026)
+
+- Vercel CLI: الإصدار 69.1.0، الحساب `ayatkamal284-glitch`.
+- ربط المشروع محلياً بـ `mirad-store` عبر `vercel link` (أنشأ مجلد `.vercel/`).
+- `vercel env pull .env.local --environment=production`: سحب متغيرات الإنتاج (54 مفتاحاً) إلى `.env.local` دون طباعة أي قيم.
+- `.env.local` مستبعد من Git ولا يظهر في `git status`.
+- لا يوجد `BLOB_READ_WRITE_TOKEN` في بيئة الإنتاج؛ متجر Blob مربوط عبر Vercel OIDC مع `BLOB_STORE_ID`، وتم تحديث `isBlobConfigured()` لدعم الحالتين.
+- لا يوجد `SESSION_SECRET` في بيئة الإنتاج؛ يُنصح بإضافته.
+- `npm run db:setup` ✅: 47 جملة مخطط + 17 جملة بذر.
+- التحقق من Neon: 15 جدولاً، 13 صنفاً (9 منتجات + 4 باكدجات)، 27 محافظة، 10 تقييمات، 12 مستخدماً، 2 كوبون. المديرة العامة `ayatkamal284@gmail.com` بدور `super_admin` وتحتاج تعيين كلمة المرور عند أول دخول.
+- `npm run check` ✅ و`npm run build` ✅.
+- ملاحظة Git: بعد `git fetch origin` ما زال `origin/main` عند `3a9177d` بينما المحلي `f8c4cc4` (ahead 16, behind 1)؛ يجب إتمام الـ force push قبل الاعتماد على نشر Git.

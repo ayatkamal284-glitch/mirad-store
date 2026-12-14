@@ -17,7 +17,11 @@ export const ALLOWED_IMAGE_TYPES = [
 export const ALLOWED_RECEIPT_TYPES = [...ALLOWED_IMAGE_TYPES, "application/pdf"] as const
 
 export function isBlobConfigured(): boolean {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim())
+  if (process.env.BLOB_READ_WRITE_TOKEN?.trim()) return true
+  // مصادقة Vercel OIDC: يكفي ربط المتجر بالمشروع (BLOB_STORE_ID) مع توكن OIDC.
+  return Boolean(
+    process.env.BLOB_STORE_ID?.trim() && process.env.VERCEL_OIDC_TOKEN?.trim(),
+  )
 }
 
 export function isAllowedType(type: string, allowed: readonly string[]): boolean {
@@ -49,7 +53,9 @@ export async function uploadToBlob(input: {
   contentType?: string
 }): Promise<{ url: string; pathname: string }> {
   if (!isBlobConfigured()) {
-    throw new Error("تخزين Vercel Blob غير مربوط: أضيفي BLOB_READ_WRITE_TOKEN.")
+    throw new Error(
+      "تخزين Vercel Blob غير مربوط: أضيفي BLOB_READ_WRITE_TOKEN أو اربطي المتجر عبر Vercel OIDC (BLOB_STORE_ID).",
+    )
   }
   const blob = await put(input.pathname, input.body, {
     access: "public",
