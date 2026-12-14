@@ -3,7 +3,7 @@ import { Featured } from "@/components/storefront/Featured"
 import { Testimonials } from "@/components/storefront/Testimonials"
 import { EditableText } from "@/components/storefront/EditableText"
 import { SectionBanner } from "@/components/storefront/SectionBanner"
-import { ClipboardIcon, LeafIcon, SparklesIcon } from "@/components/ui/Icons"
+import { LeafIcon } from "@/components/ui/Icons"
 import { miradItems, miradPackages, miradProducts } from "@/lib/catalog/mirad"
 
 export const metadata = {
@@ -18,21 +18,18 @@ const VALUE_CARDS = [
     titleFallback: "مكوّنات طبيعية",
     bodyField: "value1Body",
     bodyFallback: "أعشاب وحنا وزيوت مختارة بعناية، بدون إضافات كيميائية قاسية.",
-    icon: <LeafIcon className="h-7 w-7 text-primary-700" />,
   },
   {
     titleField: "value2Title",
     titleFallback: "روتين واضح",
     bodyField: "value2Body",
     bodyFallback: "كروت استخدام ومتابعة مع الباكدجات لتعرفي خطوة بخطوة ماذا تفعلين.",
-    icon: <ClipboardIcon className="h-7 w-7 text-primary-700" />,
   },
   {
     titleField: "value3Title",
     titleFallback: "عناية تشبهك",
     bodyField: "value3Body",
     bodyFallback: "منتجات للشعر والبشرة والجسم، ولكل مرحلة من رحلة عنايتك.",
-    icon: <SparklesIcon className="h-7 w-7 text-primary-700" />,
   },
 ]
 
@@ -162,8 +159,7 @@ export default function HomePage() {
         <div className="mt-8 grid gap-5 md:grid-cols-3">
           {VALUE_CARDS.map((card) => (
             <article key={card.titleField} className="rounded-brand border border-black/5 bg-white p-6 shadow-sm">
-              <span className="text-primary-700" aria-hidden="true">{card.icon}</span>
-              <h3 className="mt-3 text-lg font-bold text-primary-950">
+              <h3 className="text-lg font-bold text-primary-950">
                 <EditableText page="site" field={card.titleField} fallback={card.titleFallback} />
               </h3>
               <p className="mt-2 text-sm leading-7 text-gray-600">
