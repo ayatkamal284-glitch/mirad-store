@@ -1,20 +1,24 @@
 "use client"
 
 /**
- * المحرر المباشر (Live Editor) — تحرير نصوص صفحات المتجر الأساسية من حقول
- * منظّمة (بدون JSON)، مع معاينة فورية على قياس الموبايل أو الكمبيوتر،
- * وإدارة بانرات الأقسام.
+ * المحرر المباشر (Live Editor) — تحرير نصوص المتجر من حقول منظّمة (بدون JSON)،
+ * مع معاينة فورية على قياس الموبايل أو الكمبيوتر، وإدارة بانرات الأقسام.
  *
- * كل حقل له زر حفظ مستقل يعرض حالته (جاري الحفظ / تم الحفظ / خطأ)، والحفظ
- * يكتب فعلياً في Neon ويُبطل كاش المتجر. الوصول محصور بالمديرة العامة عبر
- * حارس المسارات.
+ * - كل حقل له زر حفظ مستقل يعرض حالته (جاري الحفظ / تم الحفظ / خطأ)، والحفظ
+ *   يكتب فعلياً في Neon ويُبطل كاش المتجر.
+ * - منتقي إيموجي سريع لكل حقل، وخيار عام لإخفاء الإيموجي من العرض دون مسحه.
+ * - بحث فوري في كل نصوص الموقع وفلتر «المعدّلة فقط».
+ * - الوصول محصور بالمديرة العامة عبر حارس المسارات.
  */
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
+import { EmojiPicker } from "@/components/admin/EmojiPicker"
 import {
-  PAGE_CONTENT_SCHEMA,
+  EMOJI_VISIBILITY_FIELD,
   countCustomFields,
+  getOrderedPageSchemas,
+  getPageField,
   getPageSchema,
   getPageValues,
   resetPageField,
@@ -22,6 +26,7 @@ import {
   type EditableField,
   type PageKey,
 } from "@/lib/store/page-content"
+import { hasEmoji } from "@/lib/store/emoji"
 import { BannerManager } from "./banner-manager"
 
 type PreviewDevice = "mobile" | "desktop"
@@ -58,6 +63,7 @@ function FieldEditor({
 }) {
   const [draft, setDraft] = useState(value)
   const [status, setStatus] = useState<Status>({ state: "idle" })
+  const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
 
   useEffect(() => {
     setDraft(value)
@@ -73,6 +79,21 @@ function FieldEditor({
   const handleChange = (next: string) => {
     setDraft(next)
     if (status.state !== "idle") setStatus({ state: "idle" })
+  }
+
+  /** إدراج الإيموجي عند موضع المؤشر داخل الحقل (أو في النهاية إن لم يكن مركّزاً). */
+  const insertEmoji = (emoji: string) => {
+    const element = inputRef.current
+    const focused = Boolean(element && document.activeElement === element)
+    const start = focused ? (element?.selectionStart ?? draft.length) : draft.length
+    const end = focused ? (element?.selectionEnd ?? draft.length) : draft.length
+    handleChange(`${draft.slice(0, start)}${emoji}${draft.slice(end)}`)
+    window.requestAnimationFrame(() => {
+      if (!element) return
+      element.focus()
+      const position = start + emoji.length
+      element.setSelectionRange(position, position)
+    })
   }
 
   const handleSave = async () => {
@@ -100,16 +121,20 @@ function FieldEditor({
   return (
     <article className="rounded-brand border border-gray-100 p-3">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <label htmlFor={`field-${field.key}`} className="text-sm font-bold text-primary-900">
+        <label htmlFor={`field-${page}-${field.key}`} className="text-sm font-bold text-primary-900">
           {field.label}
         </label>
         <span className="text-[10px] text-gray-400">
           {field.multiline ? `${draft.length} حرفاً` : ""}
+          {hasEmoji(draft) ? " — يحتوي إيموجي" : ""}
         </span>
       </div>
       {field.multiline ? (
         <textarea
-          id={`field-${field.key}`}
+          id={`field-${page}-${field.key}`}
+          ref={(element) => {
+            inputRef.current = element
+          }}
           value={draft}
           onChange={(event) => handleChange(event.target.value)}
           className="input-field min-h-20"
@@ -117,7 +142,10 @@ function FieldEditor({
         />
       ) : (
         <input
-          id={`field-${field.key}`}
+          id={`field-${page}-${field.key}`}
+          ref={(element) => {
+            inputRef.current = element
+          }}
           value={draft}
           onChange={(event) => handleChange(event.target.value)}
           className="input-field"
@@ -135,6 +163,7 @@ function FieldEditor({
         >
           {saving ? "جاري الحفظ..." : "حفظ هذا البند"}
         </button>
+        <EmojiPicker onPick={insertEmoji} />
         <button
           type="button"
           onClick={() => void handleReset()}
@@ -154,18 +183,76 @@ function FieldEditor({
 
 export default function LiveEditor() {
   const [tab, setTab] = useState<Tab>("pages")
-  const [page, setPage] = useState<PageKey>("home")
-  const [values, setValues] = useState<Record<string, string>>(() => getPageValues("home"))
+  const [page, setPage] = useState<PageKey>("site")
+  const [values, setValues] = useState<Record<string, string>>(() => getPageValues("site"))
   const [device, setDevice] = useState<PreviewDevice>("desktop")
+  const [query, setQuery] = useState("")
+  const [onlyModified, setOnlyModified] = useState(false)
+  const [revision, setRevision] = useState(0)
+  const [showEmojis, setShowEmojis] = useState(true)
+  const [emojiStatus, setEmojiStatus] = useState<Status>({ state: "idle" })
 
+  const orderedSchemas = useMemo(() => getOrderedPageSchemas(), [])
   const schema = useMemo(() => getPageSchema(page), [page])
 
   useEffect(() => {
     setValues(getPageValues(page))
-  }, [page])
+  }, [page, revision])
 
-  const handleSaved = (field: string, value: string) =>
-    setValues((current) => ({ ...current, [field]: value }))
+  useEffect(() => {
+    setShowEmojis(getPageField("site", EMOJI_VISIBILITY_FIELD) !== "hide")
+  }, [revision])
+
+  const toggleEmojis = async () => {
+    const next = !showEmojis
+    setShowEmojis(next)
+    setEmojiStatus({ state: "saving", text: "جاري الحفظ..." })
+    const result = await savePageField("site", EMOJI_VISIBILITY_FIELD, next ? "show" : "hide")
+    setEmojiStatus(
+      result.ok
+        ? { state: "saved", text: next ? "الإيموجي ظاهر" : "الإيموجي مخفي من العرض" }
+        : { state: "error", text: result.error ?? "تعذّر الحفظ." },
+    )
+    setRevision((current) => current + 1)
+  }
+
+  const handleSaved = (targetPage: PageKey, field: string, value: string) => {
+    if (targetPage === page) {
+      setValues((current) => ({ ...current, [field]: value }))
+    }
+    setRevision((current) => current + 1)
+  }
+
+  const visibleFields = schema.fields.filter((field) => {
+    if (field.key === EMOJI_VISIBILITY_FIELD) return false
+    if (!onlyModified) return true
+    return (values[field.key] ?? field.defaultValue) !== field.defaultValue
+  })
+
+  const searchMatches = useMemo(() => {
+    const term = query.trim().toLowerCase()
+    if (!term) return []
+    const results: Array<{
+      page: PageKey
+      pageLabel: string
+      field: EditableField
+      value: string
+    }> = []
+    for (const entry of orderedSchemas) {
+      const pageValues = getPageValues(entry.id)
+      for (const field of entry.fields) {
+        if (field.key === EMOJI_VISIBILITY_FIELD) continue
+        const value = pageValues[field.key] ?? field.defaultValue
+        if (`${field.label} ${field.key} ${value}`.toLowerCase().includes(term)) {
+          results.push({ page: entry.id, pageLabel: entry.label, field, value })
+        }
+      }
+    }
+    return results
+    // revision يُعيد الحساب بعد كل حفظ
+  }, [query, orderedSchemas, revision])
+
+  const searching = query.trim().length > 0
 
   return (
     <main className="arabic">
@@ -174,8 +261,8 @@ export default function LiveEditor() {
           <div>
             <h1 className="text-2xl font-bold text-primary-950">المحرر المباشر</h1>
             <p className="mt-1 text-sm text-gray-600">
-              عدّلي نصوص الصفحات والموقع من حقول واضحة، واحفظي كل بند على حدة، وشاهدي
-              النتيجة على الموبايل أو الكمبيوتر.
+              عدّلي نصوص الموقع من الهيدر حتى الفوتر، أضيفي إيموجي بنقرة، واحفظي كل بند
+              على حدة. كل الحفظ يُزامن مع قاعدة البيانات فوراً.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -217,149 +304,271 @@ export default function LiveEditor() {
         {tab === "banners" ? (
           <BannerManager />
         ) : (
-          <div className="grid gap-6 xl:grid-cols-[0.8fr_1.1fr_1fr]">
-            {/* التنقل بين الصفحات */}
-            <aside className="card self-start xl:sticky xl:top-32">
-              <h2 className="mb-2 font-bold text-primary-950">الصفحات</h2>
-              <p className="mb-3 text-[11px] leading-6 text-gray-500">
-                اختاري الصفحة لتعديل نصوصها. كل حقل يُحفظ على حدة في قاعدة البيانات.
-              </p>
-              <nav className="space-y-1.5" aria-label="صفحات المحرر">
-                {PAGE_CONTENT_SCHEMA.map((entry) => {
-                  const custom = countCustomFields(entry.id)
-                  return (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      onClick={() => setPage(entry.id)}
-                      className={`flex w-full items-center justify-between gap-2 rounded-brand border px-3 py-2 text-right text-sm transition-colors ${
-                        page === entry.id
-                          ? "border-primary-700 bg-primary-700 font-bold text-white"
-                          : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
-                      }`}
-                      aria-pressed={page === entry.id}
-                    >
-                      <span>{entry.label}</span>
-                      {custom > 0 ? (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            page === entry.id
-                              ? "bg-accent-500 text-primary-950"
-                              : "bg-primary-100 text-primary-800"
-                          }`}
-                        >
-                          {custom} معدّل
-                        </span>
-                      ) : null}
-                    </button>
-                  )
-                })}
-              </nav>
-            </aside>
+          <>
+            {/* خيار إظهار الإيموجي العام */}
+            <section className="card mb-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-bold text-primary-950">إظهار الإيموجي في العرض</h2>
+                  <p className="mt-1 text-xs leading-6 text-gray-600">
+                    عند الإخفاء يُعرض النص بدون إيموجي فقط، وتبقى كل الرموز محفوظة في
+                    قاعدة البيانات كما هي دون مسح.
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <StatusLine status={emojiStatus} />
+                  <label className="flex cursor-pointer items-center gap-2 text-sm font-bold text-primary-900">
+                    <input
+                      type="checkbox"
+                      checked={showEmojis}
+                      onChange={() => void toggleEmojis()}
+                      className="h-4 w-4"
+                    />
+                    {showEmojis ? "ظاهر" : "مخفي"}
+                  </label>
+                </div>
+              </div>
+            </section>
 
-            {/* حقول التحرير */}
-            <section className="card">
-              <h2 className="font-bold text-primary-950">
-                {schema.label}{" "}
-                <span className="text-xs font-normal text-gray-500">({schema.route})</span>
-              </h2>
-              <p className="mt-1 text-sm text-gray-600">{schema.description}</p>
-
-              <div className="mt-4 space-y-3">
-                {schema.fields.map((field) => (
-                  <FieldEditor
-                    key={`${page}-${field.key}`}
-                    page={page}
-                    field={field}
-                    value={values[field.key] ?? field.defaultValue}
-                    onSaved={(value) => handleSaved(field.key, value)}
+            {/* البحث والفلترة */}
+            <section className="card mb-5">
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="block flex-1 text-sm">
+                  <span className="mb-1 block text-xs font-medium text-gray-600">
+                    بحث سريع في كل نصوص الموقع
+                  </span>
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    className="input-field"
+                    placeholder="مثال: الشحن، الفوتر، إيموجي، navHome…"
                   />
-                ))}
+                </label>
+                <label className="flex items-center gap-2 pb-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={onlyModified}
+                    onChange={(event) => setOnlyModified(event.target.checked)}
+                    className="h-4 w-4"
+                  />
+                  المعدّلة فقط
+                </label>
+                {searching || onlyModified ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery("")
+                      setOnlyModified(false)
+                    }}
+                    className="pb-1 text-xs font-bold text-primary-700 hover:underline"
+                  >
+                    مسح الفلاتر
+                  </button>
+                ) : null}
               </div>
             </section>
 
-            {/* المعاينة */}
-            <section className="card self-start xl:sticky xl:top-32">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-bold text-primary-950">معاينة</h2>
-                <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setDevice("mobile")}
-                    className={`rounded-brand border px-3 py-1.5 text-xs font-bold ${
-                      device === "mobile"
-                        ? "border-primary-700 bg-primary-700 text-white"
-                        : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
-                    }`}
-                    aria-pressed={device === "mobile"}
-                  >
-                    معاينة الموبايل
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDevice("desktop")}
-                    className={`rounded-brand border px-3 py-1.5 text-xs font-bold ${
-                      device === "desktop"
-                        ? "border-primary-700 bg-primary-700 text-white"
-                        : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
-                    }`}
-                    aria-pressed={device === "desktop"}
-                  >
-                    معاينة الكمبيوتر
-                  </button>
-                </div>
-              </div>
+            <div className="grid gap-6 xl:grid-cols-[0.8fr_1.1fr_1fr]">
+              {/* التنقل بين الصفحات */}
+              <aside className="card self-start xl:sticky xl:top-32">
+                <h2 className="mb-2 font-bold text-primary-950">الصفحات</h2>
+                <p className="mb-3 text-[11px] leading-6 text-gray-500">
+                  مرتبة كما يظهر الموقع من أعلى لأسفل. كل حقل يُحفظ على حدة.
+                </p>
+                <nav className="space-y-1.5" aria-label="صفحات المحرر">
+                  {orderedSchemas.map((entry) => {
+                    const custom = countCustomFields(entry.id)
+                    return (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        onClick={() => setPage(entry.id)}
+                        className={`flex w-full items-center justify-between gap-2 rounded-brand border px-3 py-2 text-right text-sm transition-colors ${
+                          page === entry.id
+                            ? "border-primary-700 bg-primary-700 font-bold text-white"
+                            : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                        }`}
+                        aria-pressed={page === entry.id}
+                      >
+                        <span>{entry.label}</span>
+                        {custom > 0 ? (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              page === entry.id
+                                ? "bg-accent-500 text-primary-950"
+                                : "bg-primary-100 text-primary-800"
+                            }`}
+                          >
+                            {custom} معدّل
+                          </span>
+                        ) : null}
+                      </button>
+                    )
+                  })}
+                </nav>
+              </aside>
 
-              <div className="rounded-brand bg-gray-100 p-3">
-                <div
-                  className={`mx-auto overflow-hidden bg-white shadow-sm transition-all ${
-                    device === "mobile"
-                      ? "w-full max-w-[375px] rounded-[1.6rem] border-4 border-gray-800"
-                      : "w-full rounded-brand border border-gray-200"
-                  }`}
-                >
-                  <div
-                    className={`flex items-center justify-between gap-2 bg-primary-900 px-3 text-[10px] text-primary-100 ${
-                      device === "mobile" ? "h-7" : "h-8"
-                    }`}
-                  >
-                    <span className="truncate">{schema.label}</span>
-                    <span className="numeric" dir="ltr">
-                      {device === "mobile" ? "375px" : "100%"}
-                    </span>
-                  </div>
-                  <div className="max-h-[26rem] space-y-3 overflow-y-auto p-4">
-                    {schema.fields.map((field) => {
-                      const value = values[field.key] ?? ""
-                      if (field.role === "eyebrow") {
-                        return (
-                          <p key={field.key} className="text-[11px] font-bold text-accent-700">
-                            {value}
-                          </p>
-                        )
-                      }
-                      if (field.role === "title") {
-                        return (
-                          <h3 key={field.key} className="text-lg font-bold leading-7 text-primary-950">
-                            {value}
-                          </h3>
-                        )
-                      }
-                      return (
-                        <p key={field.key} className="whitespace-pre-line text-xs leading-6 text-gray-600">
-                          {value}
+              {/* حقول التحرير أو نتائج البحث */}
+              <section className="card">
+                {searching ? (
+                  <>
+                    <h2 className="font-bold text-primary-950">
+                      نتائج البحث{" "}
+                      <span className="text-xs font-normal text-gray-500">
+                        ({searchMatches.length})
+                      </span>
+                    </h2>
+                    {searchMatches.length === 0 ? (
+                      <p className="mt-4 rounded-brand border border-dashed border-gray-200 p-8 text-center text-sm text-gray-500">
+                        لا توجد نصوص مطابقة. جرّبي كلمة أقصر.
+                      </p>
+                    ) : (
+                      <div className="mt-4 space-y-3">
+                        {searchMatches.map((match) => (
+                          <div key={`${match.page}-${match.field.key}`}>
+                            <div className="mb-1 flex items-center gap-2 text-[11px] font-bold text-gray-500">
+                              <span className="rounded-full bg-primary-100 px-2 py-0.5 text-primary-800">
+                                {match.pageLabel}
+                              </span>
+                              <span>{match.field.label}</span>
+                            </div>
+                            <FieldEditor
+                              page={match.page}
+                              field={match.field}
+                              value={match.value}
+                              onSaved={(value) => handleSaved(match.page, match.field.key, value)}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <h2 className="font-bold text-primary-950">
+                      {schema.label}{" "}
+                      <span className="text-xs font-normal text-gray-500">({schema.route})</span>
+                    </h2>
+                    <p className="mt-1 text-sm text-gray-600">{schema.description}</p>
+
+                    <div className="mt-4 space-y-3">
+                      {visibleFields.length === 0 ? (
+                        <p className="rounded-brand border border-dashed border-gray-200 p-8 text-center text-sm text-gray-500">
+                          لا توجد حقول معدّلة في هذه الصفحة بعد.
                         </p>
-                      )
-                    })}
+                      ) : (
+                        visibleFields.map((field, index) => {
+                          const showGroup =
+                            field.group &&
+                            (index === 0 || visibleFields[index - 1].group !== field.group)
+                          return (
+                            <div key={`${page}-${field.key}`}>
+                              {showGroup ? (
+                                <h3 className="mb-2 mt-4 border-b border-gray-100 pb-1 text-xs font-bold text-accent-700">
+                                  {field.group}
+                                </h3>
+                              ) : null}
+                              <FieldEditor
+                                page={page}
+                                field={field}
+                                value={values[field.key] ?? field.defaultValue}
+                                onSaved={(value) => handleSaved(page, field.key, value)}
+                              />
+                            </div>
+                          )
+                        })
+                      )}
+                    </div>
+                  </>
+                )}
+              </section>
+
+              {/* المعاينة */}
+              <section className="card self-start xl:sticky xl:top-32">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-bold text-primary-950">معاينة</h2>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setDevice("mobile")}
+                      className={`rounded-brand border px-3 py-1.5 text-xs font-bold ${
+                        device === "mobile"
+                          ? "border-primary-700 bg-primary-700 text-white"
+                          : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                      }`}
+                      aria-pressed={device === "mobile"}
+                    >
+                      معاينة الموبايل
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDevice("desktop")}
+                      className={`rounded-brand border px-3 py-1.5 text-xs font-bold ${
+                        device === "desktop"
+                          ? "border-primary-700 bg-primary-700 text-white"
+                          : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                      }`}
+                      aria-pressed={device === "desktop"}
+                    >
+                      معاينة الكمبيوتر
+                    </button>
                   </div>
                 </div>
-              </div>
-              <p className="mt-2 text-[11px] leading-6 text-gray-500">
-                المعاينة تعرض القيم بعد الحفظ. كل بند يُنشر في المتجر بمجرد الضغط على
-                «حفظ هذا البند».
-              </p>
-            </section>
-          </div>
+
+                <div className="rounded-brand bg-gray-100 p-3">
+                  <div
+                    className={`mx-auto overflow-hidden bg-white shadow-sm transition-all ${
+                      device === "mobile"
+                        ? "w-full max-w-[375px] rounded-[1.6rem] border-4 border-gray-800"
+                        : "w-full rounded-brand border border-gray-200"
+                    }`}
+                  >
+                    <div
+                      className={`flex items-center justify-between gap-2 bg-primary-900 px-3 text-[10px] text-primary-100 ${
+                        device === "mobile" ? "h-7" : "h-8"
+                      }`}
+                    >
+                      <span className="truncate">{schema.label}</span>
+                      <span className="numeric" dir="ltr">
+                        {device === "mobile" ? "375px" : "100%"}
+                      </span>
+                    </div>
+                    <div className="max-h-[26rem] space-y-3 overflow-y-auto p-4">
+                      {schema.fields
+                        .filter((field) => field.key !== EMOJI_VISIBILITY_FIELD)
+                        .map((field) => {
+                          const value = values[field.key] ?? ""
+                          if (field.role === "eyebrow") {
+                            return (
+                              <p key={field.key} className="text-[11px] font-bold text-accent-700">
+                                {value}
+                              </p>
+                            )
+                          }
+                          if (field.role === "title") {
+                            return (
+                              <h3 key={field.key} className="text-lg font-bold leading-7 text-primary-950">
+                                {value}
+                              </h3>
+                            )
+                          }
+                          return (
+                            <p key={field.key} className="whitespace-pre-line text-xs leading-6 text-gray-600">
+                              {value}
+                            </p>
+                          )
+                        })}
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-2 text-[11px] leading-6 text-gray-500">
+                  المعاينة تعرض القيم بعد الحفظ. إخفاء الإيموجي يؤثر على العرض في المتجر
+                  فقط، ولا يحذف ما حفظته في قاعدة البيانات.
+                </p>
+              </section>
+            </div>
+          </>
         )}
       </div>
     </main>

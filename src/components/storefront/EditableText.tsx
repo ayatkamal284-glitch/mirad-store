@@ -3,7 +3,7 @@
 import { createElement, useEffect, useState } from "react"
 import {
   PAGE_CONTENT_UPDATED_EVENT,
-  getPageField,
+  getDisplayField,
   type PageKey,
 } from "@/lib/store/page-content"
 
@@ -32,7 +32,7 @@ export function EditableText({
   const [value, setValue] = useState(fallback)
 
   useEffect(() => {
-    const sync = () => setValue(getPageField(page, field))
+    const sync = () => setValue(getDisplayField(page, field))
     sync()
     window.addEventListener(PAGE_CONTENT_UPDATED_EVENT, sync)
     window.addEventListener("storage", sync)

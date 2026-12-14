@@ -17,6 +17,11 @@ export function StoreFooter() {
   const [content, setContent] = useState<StoreContentSettings>(DEFAULT_STORE_CONTENT)
   const footerAbout = usePageField("site", "footerAbout")
   const footerTagline = usePageField("site", "footerTagline")
+  const footerBrandLine = usePageField("site", "footerBrandLine")
+  const footerQuickTitle = usePageField("site", "footerQuickTitle")
+  const footerSectionsTitle = usePageField("site", "footerSectionsTitle")
+  const footerContactTitle = usePageField("site", "footerContactTitle")
+  const footerRights = usePageField("site", "footerRights")
 
   useEffect(() => {
     const sync = () => setContent(readStoreContent())
@@ -42,7 +47,7 @@ export function StoreFooter() {
             />
             <div>
               <p className="text-lg font-bold text-white">مِيرَاد</p>
-              <p className="text-xs text-primary-200">جمال من قلب الطبيعة</p>
+              <p className="text-xs text-primary-200">{footerBrandLine}</p>
             </div>
           </div>
           <p className="mt-4 text-sm leading-7 text-primary-200">
@@ -52,7 +57,7 @@ export function StoreFooter() {
 
         {/* روابط سريعة */}
         <div>
-          <h2 className="mb-4 text-sm font-bold text-accent-300">روابط سريعة</h2>
+          <h2 className="mb-4 text-sm font-bold text-accent-300">{footerQuickTitle}</h2>
           <ul className="space-y-2 text-sm">
             <li><Link className="hover:text-white" href="/">الرئيسية</Link></li>
             <li><Link className="hover:text-white" href="/products/">المنتجات</Link></li>
@@ -64,7 +69,7 @@ export function StoreFooter() {
 
         {/* الأقسام */}
         <div>
-          <h2 className="mb-4 text-sm font-bold text-accent-300">أقسام العناية</h2>
+          <h2 className="mb-4 text-sm font-bold text-accent-300">{footerSectionsTitle}</h2>
           <ul className="space-y-2 text-sm">
             <li><Link className="hover:text-white" href="/products/#hair">العناية بالشعر</Link></li>
             <li><Link className="hover:text-white" href="/products/#skin">العناية بالبشرة</Link></li>
@@ -75,7 +80,7 @@ export function StoreFooter() {
 
         {/* التواصل */}
         <div>
-          <h2 className="mb-4 text-sm font-bold text-accent-300">تواصلي معنا</h2>
+          <h2 className="mb-4 text-sm font-bold text-accent-300">{footerContactTitle}</h2>
           <ul className="space-y-3 text-sm">
             <li>
               <a className="flex items-center gap-2 hover:text-white" href={whatsAppUrlFrom(content.whatsappNumber)} target="_blank" rel="noopener noreferrer">
@@ -101,7 +106,7 @@ export function StoreFooter() {
 
       <div className="border-t border-primary-800">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-primary-300 sm:flex-row">
-          <p>© {new Date().getFullYear()} مِيرَاد — جميع الحقوق محفوظة.</p>
+          <p>© {new Date().getFullYear()} مِيرَاد — {footerRights}</p>
           <p>{footerTagline}</p>
         </div>
       </div>

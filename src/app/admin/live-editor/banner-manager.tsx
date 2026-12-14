@@ -387,8 +387,8 @@ export function BannerManager() {
                           alt={slide.alt}
                           className="h-20 w-28 rounded-brand border border-gray-100 object-cover"
                         />
-                        <label className="cursor-pointer text-[11px] font-medium text-primary-700 hover:underline">
-                          {uploading === slide.id ? "جارٍ الرفع…" : "استبدال الصورة"}
+                        <label className="block cursor-pointer rounded-brand border border-primary-200 bg-primary-50 px-2 py-1 text-center text-[11px] font-bold text-primary-800 hover:bg-primary-100">
+                          {uploading === slide.id ? "جارٍ الرفع…" : "رفع صورة البنر الجديدة"}
                           <input
                             type="file"
                             accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
@@ -494,7 +494,7 @@ export function BannerManager() {
                           onClick={() => void handleRemove(slide.id)}
                           className="rounded border border-red-200 bg-red-50 px-2 py-1 text-[11px] text-red-700 hover:bg-red-100"
                         >
-                          حذف
+                          حذف صورة البنر
                         </button>
                       </div>
                     </div>

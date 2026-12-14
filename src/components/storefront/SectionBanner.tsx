@@ -8,6 +8,8 @@
 
 import { useEffect, useState } from "react"
 import { useBannerConfig, type BannerSlot } from "@/lib/store/banners"
+import { useEmojisVisible } from "@/lib/store/page-content"
+import { stripEmoji } from "@/lib/store/emoji"
 
 export function SectionBanner({
   slot,
@@ -17,6 +19,7 @@ export function SectionBanner({
   className?: string
 }) {
   const config = useBannerConfig(slot)
+  const showEmojis = useEmojisVisible()
   const slides = config.slides.filter((slide) => slide.isActive !== false).slice(0, 10)
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -53,6 +56,8 @@ export function SectionBanner({
       <div className="relative h-52 sm:h-64 lg:h-72">
         {slides.map((slide, slideIndex) => {
           const isActive = slideIndex === index
+          const displayTitle = showEmojis ? slide.title : stripEmoji(slide.title)
+          const displaySubtitle = showEmojis ? slide.subtitle : stripEmoji(slide.subtitle)
           const media = (
             <img
               src={slide.image_url}
@@ -83,14 +88,14 @@ export function SectionBanner({
                 media
               )}
 
-              {(slide.title || slide.subtitle) && (
+              {(displayTitle || displaySubtitle) && (
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-primary-950/90 via-primary-950/50 to-transparent p-5 sm:p-7">
-                  {slide.title ? (
-                    <h2 className="text-xl font-bold text-white sm:text-2xl">{slide.title}</h2>
+                  {displayTitle ? (
+                    <h2 className="text-xl font-bold text-white sm:text-2xl">{displayTitle}</h2>
                   ) : null}
-                  {slide.subtitle ? (
+                  {displaySubtitle ? (
                     <p className="mt-1 max-w-2xl text-sm leading-7 text-primary-100">
-                      {slide.subtitle}
+                      {displaySubtitle}
                     </p>
                   ) : null}
                 </div>

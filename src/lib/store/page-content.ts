@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from "react"
 import { putJson } from "@/lib/api/client"
+import { stripEmoji } from "@/lib/store/emoji"
 
 export const PAGE_CONTENT_KEY = "mirad_page_content"
 export const PAGE_CONTENT_UPDATED_EVENT = "mirad:page-content-updated"
@@ -23,6 +24,8 @@ export type EditableField = {
   multiline?: boolean
   role: FieldRole
   defaultValue: string
+  /** عنوان مجموعة داخل الصفحة (لتنظيم الحقول بترتيب ظهورها في الموقع). */
+  group?: string
 }
 
 export type PageSchema = {
@@ -245,55 +248,46 @@ export const PAGE_CONTENT_SCHEMA: PageSchema[] = [
     id: "site",
     label: "نصوص الموقع العامة",
     route: "/",
-    description: "الشريط العلوي، التنقل، الفوتر، وأشرطة المزايا في الصفحة الرئيسية.",
+    description: "الهيدر، مزايا الرئيسية، الفوتر والسطر السفلي، وإعدادات العرض.",
     fields: [
       {
         key: "headerTagline",
         label: "سطر الشعار في الهيدر",
         role: "body",
+        group: "الشريط العلوي والهيدر",
         defaultValue: "جمال من قلب الطبيعة",
       },
-      { key: "navHome", label: "التنقل: الرئيسية", role: "body", defaultValue: "الرئيسية" },
-      { key: "navProducts", label: "التنقل: المنتجات", role: "body", defaultValue: "المنتجات" },
-      { key: "navPackages", label: "التنقل: الباكدجات", role: "body", defaultValue: "الباكدجات" },
-      { key: "navAbout", label: "التنقل: حكاية مِيرَاد", role: "body", defaultValue: "حكاية مِيرَاد" },
-      { key: "navContact", label: "التنقل: تواصل معنا", role: "body", defaultValue: "تواصل معنا" },
-      {
-        key: "footerAbout",
-        label: "وصف الفوتر",
-        role: "body",
-        multiline: true,
-        defaultValue:
-          "منتجات طبيعية وحنا وأعشاب وباكدجات عناية مختارة بعناية، لتمنحك روتيناً بسيطاً يشبهك.",
-      },
-      {
-        key: "footerTagline",
-        label: "سطر أسفل الفوتر",
-        role: "body",
-        defaultValue: "صنع بحب من قلب الطبيعة",
-      },
+      { key: "navHome", label: "التنقل: الرئيسية", role: "body", group: "الشريط العلوي والهيدر", defaultValue: "الرئيسية" },
+      { key: "navProducts", label: "التنقل: المنتجات", role: "body", group: "الشريط العلوي والهيدر", defaultValue: "المنتجات" },
+      { key: "navPackages", label: "التنقل: الباكدجات", role: "body", group: "الشريط العلوي والهيدر", defaultValue: "الباكدجات" },
+      { key: "navAbout", label: "التنقل: حكاية مِيرَاد", role: "body", group: "الشريط العلوي والهيدر", defaultValue: "حكاية مِيرَاد" },
+      { key: "navContact", label: "التنقل: تواصل معنا", role: "body", group: "الشريط العلوي والهيدر", defaultValue: "تواصل معنا" },
       {
         key: "trustShipping",
         label: "شريط الثقة: الشحن",
         role: "body",
+        group: "الصفحة الرئيسية",
         defaultValue: "شحن لكل محافظات مصر",
       },
       {
         key: "trustGifts",
         label: "شريط الثقة: الهدايا",
         role: "body",
+        group: "الصفحة الرئيسية",
         defaultValue: "هدايا وكروت خصم داخل باكدجات مختارة",
       },
       {
         key: "trustSupport",
         label: "شريط الثقة: الدعم",
         role: "body",
+        group: "الصفحة الرئيسية",
         defaultValue: "دعم عبر واتساب قبل وبعد الطلب",
       },
       {
         key: "value1Title",
         label: "ميزة 1: العنوان",
         role: "title",
+        group: "الصفحة الرئيسية",
         defaultValue: "مكوّنات طبيعية",
       },
       {
@@ -301,12 +295,14 @@ export const PAGE_CONTENT_SCHEMA: PageSchema[] = [
         label: "ميزة 1: الوصف",
         role: "body",
         multiline: true,
+        group: "الصفحة الرئيسية",
         defaultValue: "أعشاب وحنا وزيوت مختارة بعناية، بدون إضافات كيميائية قاسية.",
       },
       {
         key: "value2Title",
         label: "ميزة 2: العنوان",
         role: "title",
+        group: "الصفحة الرئيسية",
         defaultValue: "روتين واضح",
       },
       {
@@ -314,12 +310,14 @@ export const PAGE_CONTENT_SCHEMA: PageSchema[] = [
         label: "ميزة 2: الوصف",
         role: "body",
         multiline: true,
+        group: "الصفحة الرئيسية",
         defaultValue: "كروت استخدام ومتابعة مع الباكدجات لتعرفي خطوة بخطوة ماذا تفعلين.",
       },
       {
         key: "value3Title",
         label: "ميزة 3: العنوان",
         role: "title",
+        group: "الصفحة الرئيسية",
         defaultValue: "عناية تشبهك",
       },
       {
@@ -327,19 +325,81 @@ export const PAGE_CONTENT_SCHEMA: PageSchema[] = [
         label: "ميزة 3: الوصف",
         role: "body",
         multiline: true,
+        group: "الصفحة الرئيسية",
         defaultValue: "منتجات للشعر والبشرة والجسم، ولكل مرحلة من رحلة عنايتك.",
       },
       {
         key: "homeCtaProducts",
         label: "زر الرئيسية: المنتجات",
         role: "body",
+        group: "الصفحة الرئيسية",
         defaultValue: "تسوّقي المنتجات",
       },
       {
         key: "homeCtaPackages",
         label: "زر الرئيسية: الباكدجات",
         role: "body",
+        group: "الصفحة الرئيسية",
         defaultValue: "اكتشفي الباكدجات",
+      },
+      {
+        key: "footerBrandLine",
+        label: "سطر الشعار في الفوتر",
+        role: "body",
+        group: "الفوتر والسطر السفلي",
+        defaultValue: "جمال من قلب الطبيعة",
+      },
+      {
+        key: "footerAbout",
+        label: "وصف الفوتر",
+        role: "body",
+        multiline: true,
+        group: "الفوتر والسطر السفلي",
+        defaultValue:
+          "منتجات طبيعية وحنا وأعشاب وباكدجات عناية مختارة بعناية، لتمنحك روتيناً بسيطاً يشبهك.",
+      },
+      {
+        key: "footerQuickTitle",
+        label: "عنوان: روابط سريعة",
+        role: "body",
+        group: "الفوتر والسطر السفلي",
+        defaultValue: "روابط سريعة",
+      },
+      {
+        key: "footerSectionsTitle",
+        label: "عنوان: أقسام العناية",
+        role: "body",
+        group: "الفوتر والسطر السفلي",
+        defaultValue: "أقسام العناية",
+      },
+      {
+        key: "footerContactTitle",
+        label: "عنوان: تواصلي معنا",
+        role: "body",
+        group: "الفوتر والسطر السفلي",
+        defaultValue: "تواصلي معنا",
+      },
+      {
+        key: "footerRights",
+        label: "السطر السفلي: حقوق النشر",
+        role: "body",
+        group: "الفوتر والسطر السفلي",
+        defaultValue: "جميع الحقوق محفوظة.",
+      },
+      {
+        key: "footerTagline",
+        label: "السطر السفلي: صنع بحب…",
+        role: "body",
+        group: "الفوتر والسطر السفلي",
+        defaultValue: "صنع بحب من قلب الطبيعة",
+      },
+      {
+        key: "displayEmojis",
+        label: "إظهار الإيموجي في العرض",
+        role: "body",
+        hint: "إخفاؤه لا يمسح أي إيموجي محفوظ في قاعدة البيانات.",
+        group: "إعدادات العرض",
+        defaultValue: "show",
       },
     ],
   },
@@ -351,6 +411,20 @@ export function getPageSchema(page: PageKey): PageSchema {
 
 export function getFieldSchema(page: PageKey, field: string): EditableField | null {
   return getPageSchema(page).fields.find((entry) => entry.key === field) ?? null
+}
+
+/** مفتاح خيار إظهار/إخفاء الإيموجي في العرض (قيمته show أو hide). */
+export const EMOJI_VISIBILITY_FIELD = "displayEmojis"
+
+/**
+ * ترتيب صفحات المحرر كما يظهر الموقع من أعلى لأسفل:
+ * نصوص الموقع العامة (هيدر/فوتر) ثم صفحات المتجر.
+ */
+export function getOrderedPageSchemas(): PageSchema[] {
+  const order: PageKey[] = ["site", "home", "products", "packages", "about", "contact", "policies"]
+  return order
+    .map((id) => PAGE_CONTENT_SCHEMA.find((entry) => entry.id === id))
+    .filter((entry): entry is PageSchema => Boolean(entry))
 }
 
 export type PageContentMap = Record<string, Record<string, string>>
@@ -397,6 +471,18 @@ export function getPageField(page: PageKey, field: string): string {
   const fallback = schema?.defaultValue ?? ""
   const saved = readPageContent()[page]?.[field]
   return typeof saved === "string" && saved.trim() ? saved : fallback
+}
+
+/** هل الإيموجي ظاهر في العرض؟ الإخفاء لا يمسح القيم المحفوظة. */
+export function emojisVisible(): boolean {
+  return readPageContent()["site"]?.[EMOJI_VISIBILITY_FIELD] !== "hide"
+}
+
+/** قيمة حقل جاهزة للعرض: تُخفي الإيموجي فقط إذا اختارت المديرة ذلك. */
+export function getDisplayField(page: PageKey, field: string): string {
+  const value = getPageField(page, field)
+  if (field === EMOJI_VISIBILITY_FIELD || emojisVisible()) return value
+  return stripEmoji(value)
 }
 
 export function getPageValues(page: PageKey): Record<string, string> {
@@ -463,13 +549,12 @@ export function countCustomFields(page: PageKey): number {
   return Object.values(saved).filter((value) => typeof value === "string" && value.trim()).length
 }
 
-/** حالة حقل تفاعلية في مكوّنات العميل. */
-export function usePageField(page: PageKey, field: string): string {
+/** حالة حقل تفاعلية في مكوّنات العميل. */export function usePageField(page: PageKey, field: string): string {
   const fallback = getFieldSchema(page, field)?.defaultValue ?? ""
   const [value, setValue] = useState(fallback)
 
   useEffect(() => {
-    const sync = () => setValue(getPageField(page, field))
+    const sync = () => setValue(getDisplayField(page, field))
     sync()
     window.addEventListener(PAGE_CONTENT_UPDATED_EVENT, sync)
     window.addEventListener("storage", sync)
@@ -480,4 +565,22 @@ export function usePageField(page: PageKey, field: string): string {
   }, [page, field])
 
   return value
+}
+
+/** حالة تفاعلية لظهور الإيموجي — لمكونات لا تقرأ حقول الصفحات (مثل البنرات). */
+export function useEmojisVisible(): boolean {
+  const [visible, setVisible] = useState(true)
+
+  useEffect(() => {
+    const sync = () => setVisible(emojisVisible())
+    sync()
+    window.addEventListener(PAGE_CONTENT_UPDATED_EVENT, sync)
+    window.addEventListener("storage", sync)
+    return () => {
+      window.removeEventListener(PAGE_CONTENT_UPDATED_EVENT, sync)
+      window.removeEventListener("storage", sync)
+    }
+  }, [])
+
+  return visible
 }
