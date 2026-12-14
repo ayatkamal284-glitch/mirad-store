@@ -4,6 +4,7 @@ import { Testimonials } from "@/components/storefront/Testimonials"
 import { EditableText } from "@/components/storefront/EditableText"
 import { SectionBanner } from "@/components/storefront/SectionBanner"
 import { BrandLogo } from "@/components/storefront/BrandLogo"
+import { BrandHeroCaption } from "@/components/storefront/BrandHeroCaption"
 import { LeafIcon } from "@/components/ui/Icons"
 import { miradItems, miradPackages, miradProducts } from "@/lib/catalog/mirad"
 
@@ -87,7 +88,7 @@ export default function HomePage() {
               </Link>
             </div>
 
-            <dl className="mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-primary-800 pt-6 text-center">
+            <dl className="brand-mirad-only mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-primary-800 pt-6 text-center">
               <div>
                 <dt className="text-xs text-primary-300">عنصر عناية</dt>
                 <dd className="mt-1 text-2xl font-bold text-accent-300">{miradItems.length}</dd>
@@ -110,8 +111,7 @@ export default function HomePage() {
                 className="h-72 w-full object-cover sm:h-96"
               />
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-primary-950 via-primary-950/80 to-transparent p-6">
-                <p className="text-lg font-bold text-white">مِيرَاد</p>
-                <p className="mt-1 text-sm text-primary-200">جمال من قلب الطبيعة — لكل شعر وبشرة وجسم.</p>
+                <BrandHeroCaption />
               </div>
             </div>
           </div>
@@ -150,7 +150,7 @@ export default function HomePage() {
       </section>
 
       {/* لماذا مِيرَاد */}
-      <section className="mx-auto max-w-7xl px-4 py-14">
+      <section className="brand-mirad-only mx-auto max-w-7xl px-4 py-14">
         <div className="text-center">
           <p className="text-sm font-bold text-primary-600">لماذا مِيرَاد؟</p>
           <h2 className="mt-2 text-3xl font-bold text-primary-950">عناية بسيطة… بجودة تلمسينها</h2>
@@ -168,6 +168,40 @@ export default function HomePage() {
                   fallback={card.bodyFallback}
                   preserveLines
                 />
+              </p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* ليه DrEyYoO؟ */}
+      <section className="brand-dreyyoo-only mx-auto max-w-7xl px-4 py-14">
+        <div className="text-center">
+          <p className="text-sm font-bold text-primary-600">لماذا DrEyYoO؟</p>
+          <EditableText
+            page="home"
+            field="whyTitle"
+            as="h2"
+            className="mt-2 text-3xl font-bold text-primary-950"
+            fallback="ليه DrEyYoO؟"
+          />
+        </div>
+        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            ["whyPoint1", "طبيعي 100 بالمئة بدون كيماويات"],
+            ["whyPoint2", "تركيبات مصممة لاحتياج البنت اليومي"],
+            ["whyPoint3", "تحضير سهل في 10 دقايق"],
+            ["whyPoint4", "متابعة حقيقية في البرامج"],
+          ].map(([field, fallback], index) => (
+            <article
+              key={field}
+              className="rounded-brand border border-black/5 bg-white p-6 shadow-sm"
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-100 text-sm font-bold text-primary-800">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <p className="mt-3 text-sm font-bold leading-7 text-primary-950">
+                <EditableText page="home" field={field} fallback={fallback} preserveLines />
               </p>
             </article>
           ))}

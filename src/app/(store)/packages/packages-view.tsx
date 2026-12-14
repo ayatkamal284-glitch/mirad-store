@@ -5,10 +5,24 @@ import { PackageCard } from "@/components/storefront/PackageCard"
 import { EditableText } from "@/components/storefront/EditableText"
 import { SectionBanner } from "@/components/storefront/SectionBanner"
 import { useEffectiveCatalog } from "@/lib/catalog/store"
+import { DREYYOO_PROGRAM_START } from "@/lib/catalog/dreyyoo"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 
 export function PackagesView() {
   const { packages } = useEffectiveCatalog()
+  const { brand } = useActiveBrand()
+  const isDreyyoo = brand === "dreyyoo"
   const visible = packages.filter((item) => item.availability !== "hidden")
+  const regular = visible.filter((item) => item.section !== "online-programs")
+  const programs = visible.filter((item) => item.section === "online-programs")
+
+  const grid = (items: typeof visible) => (
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      {items.map((item) => (
+        <PackageCard key={item.id} item={item} brandName="DrEyYoO" showQuickAdd />
+      ))}
+    </div>
+  )
 
   return (
     <main className="arabic pb-16">
@@ -42,7 +56,46 @@ export function PackagesView() {
         <div className="pt-6 empty:hidden">
           <SectionBanner slot="packages" />
         </div>
-        {visible.length === 0 ? (
+
+        {isDreyyoo ? (
+          <div className="space-y-14 pt-14">
+            <section id="packages" className="scroll-mt-32">
+              <h2 className="mb-2 text-2xl font-bold text-primary-950">
+                باكدجات موفرة - جربيهم كلهم
+              </h2>
+              <p className="mb-6 text-sm text-gray-600">
+                مجموعات تركيبات جاهزة بأسعار أوفر، مع كروت استخدام ومتابعة.
+              </p>
+              {regular.length === 0 ? (
+                <p className="rounded-brand border border-dashed border-black/10 bg-white p-8 text-center text-sm text-gray-500">
+                  لا توجد باكدجات متاحة حالياً.
+                </p>
+              ) : (
+                grid(regular)
+              )}
+            </section>
+
+            <section id="online-programs" className="scroll-mt-32">
+              <h2 className="mb-2 text-2xl font-bold text-primary-950">
+                برامج DrEyYoO - 4 أسابيع أونلاين
+              </h2>
+              <p className="mb-4 text-sm text-gray-600">
+                مش أعشاب بس. برامج مصممة لجسمك ونمط حياتك، بمتابعة حقيقية.
+              </p>
+              <div className="mb-6 rounded-brand border border-accent-300 bg-accent-50 p-4 text-sm leading-7 text-primary-900">
+                <strong className="font-bold">طريقة البدء: </strong>
+                {DREYYOO_PROGRAM_START}
+              </div>
+              {programs.length === 0 ? (
+                <p className="rounded-brand border border-dashed border-black/10 bg-white p-8 text-center text-sm text-gray-500">
+                  لا توجد برامج متاحة حالياً.
+                </p>
+              ) : (
+                grid(programs)
+              )}
+            </section>
+          </div>
+        ) : visible.length === 0 ? (
           <p className="mt-14 rounded-brand border border-dashed border-black/10 bg-white p-10 text-center text-sm text-gray-500">
             لا توجد باكدجات متاحة حالياً.
           </p>
@@ -54,48 +107,66 @@ export function PackagesView() {
           </div>
         )}
 
-        <section className="mt-14 grid gap-6 rounded-brand border border-black/5 bg-white p-6 shadow-sm sm:p-8 lg:grid-cols-3">
-          <div>
-            <h2 className="text-xl font-bold text-primary-950">ماذا يميز الباكدج؟</h2>
-            <p className="mt-2 text-sm leading-7 text-gray-600">
-              بدلاً من شراء المنتجات منفردة، تحصلين على مجموعة متناسقة مع دليل استخدام
-              ونصائح متابعة، بسعر أوفر في أغلب الحالات.
+        {isDreyyoo ? (
+          <section className="mt-14 rounded-brand bg-primary-900 p-8 text-center text-white sm:p-12">
+            <h2 className="text-3xl font-bold">محتاجة مساعدة تختاري تركيبتك؟</h2>
+            <p className="mx-auto mt-3 max-w-2xl leading-8 text-primary-100">
+              تصفّحي المشروبات العشبية والتركيبات المتاحة، أو تواصلي معنا على واتساب
+              ونرشّح لك الأنسب ليومك.
             </p>
-          </div>
-          <div>
-            <h3 className="font-bold text-primary-900">كروت الاستخدام والمتابعة</h3>
-            <p className="mt-2 text-sm leading-7 text-gray-600">
-              خطوات واضحة لكل منتج، وترتيب أسبوعي يساعدك على الالتزام دون حيرة.
-            </p>
-          </div>
-          <div>
-            <h3 className="font-bold text-primary-900">شحن مجاني وهدايا</h3>
-            <p className="mt-2 text-sm leading-7 text-gray-600">
-              باكدج الفخامة والملكة يشملان شحناً مجانياً لأي مكان في مصر، وكارت خصم 10%
-              على الطلب القادم، وهدية من اختيارك.
-            </p>
-          </div>
-        </section>
+            <Link
+              href="/products/"
+              className="mt-6 inline-flex rounded-brand bg-accent-500 px-6 py-3 text-sm font-bold text-primary-950 transition-colors hover:bg-accent-400"
+            >
+              تصفّحي المنتجات
+            </Link>
+          </section>
+        ) : (
+          <>
+            <section className="mt-14 grid gap-6 rounded-brand border border-black/5 bg-white p-6 shadow-sm sm:p-8 lg:grid-cols-3">
+              <div>
+                <h2 className="text-xl font-bold text-primary-950">ماذا يميز الباكدج؟</h2>
+                <p className="mt-2 text-sm leading-7 text-gray-600">
+                  بدلاً من شراء المنتجات منفردة، تحصلين على مجموعة متناسقة مع دليل استخدام
+                  ونصائح متابعة، بسعر أوفر في أغلب الحالات.
+                </p>
+              </div>
+              <div>
+                <h3 className="font-bold text-primary-900">كروت الاستخدام والمتابعة</h3>
+                <p className="mt-2 text-sm leading-7 text-gray-600">
+                  خطوات واضحة لكل منتج، وترتيب أسبوعي يساعدك على الالتزام دون حيرة.
+                </p>
+              </div>
+              <div>
+                <h3 className="font-bold text-primary-900">شحن مجاني وهدايا</h3>
+                <p className="mt-2 text-sm leading-7 text-gray-600">
+                  باكدج الفخامة والملكة يشملان شحناً مجانياً لأي مكان في مصر، وكارت خصم 10%
+                  على الطلب القادم، وهدية من اختيارك.
+                </p>
+              </div>
+            </section>
 
-        <section className="mt-10 rounded-brand bg-primary-900 p-8 text-center text-white sm:p-12">
-          <EditableText
-            page="packages"
-            field="productsCtaTitle"
-            as="h2"
-            className="text-3xl font-bold"
-            fallback="تفضّلين الشراء الفردي؟"
-          />
-          <p className="mx-auto mt-3 max-w-2xl leading-8 text-primary-100">
-            كل منتجات مِيرَاد متاحة أيضاً بشكل فردي بأوزان وأحجام مختلفة، حتى تختاري
-            ما يناسب روتينك بالضبط.
-          </p>
-          <Link
-            href="/products/"
-            className="mt-6 inline-flex rounded-brand bg-accent-500 px-6 py-3 text-sm font-bold text-primary-950 transition-colors hover:bg-accent-400"
-          >
-            تصفّحي المنتجات الفردية
-          </Link>
-        </section>
+            <section className="mt-10 rounded-brand bg-primary-900 p-8 text-center text-white sm:p-12">
+              <EditableText
+                page="packages"
+                field="productsCtaTitle"
+                as="h2"
+                className="text-3xl font-bold"
+                fallback="تفضّلين الشراء الفردي؟"
+              />
+              <p className="mx-auto mt-3 max-w-2xl leading-8 text-primary-100">
+                كل منتجات مِيرَاد متاحة أيضاً بشكل فردي بأوزان وأحجام مختلفة، حتى تختاري
+                ما يناسب روتينك بالضبط.
+              </p>
+              <Link
+                href="/products/"
+                className="mt-6 inline-flex rounded-brand bg-accent-500 px-6 py-3 text-sm font-bold text-primary-950 transition-colors hover:bg-accent-400"
+              >
+                تصفّحي المنتجات الفردية
+              </Link>
+            </section>
+          </>
+        )}
       </div>
     </main>
   )

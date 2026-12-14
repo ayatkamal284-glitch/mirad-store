@@ -28,7 +28,16 @@ const asString = (value: unknown, fallback = ""): string =>
 
 const flag = (value: unknown): boolean => value === true || value === 1 || value === "1"
 
-const SECTIONS: MiradSection[] = ["hair", "skin", "body", "package"]
+const SECTIONS: MiradSection[] = [
+  "hair",
+  "skin",
+  "body",
+  "package",
+  "herbal-blends",
+  "single-herbs",
+  "care-snacks",
+  "online-programs",
+]
 
 // ============================================================
 // Catalog

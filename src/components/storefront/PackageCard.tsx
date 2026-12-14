@@ -2,13 +2,30 @@ import Link from "next/link"
 import type { MiradItem } from "@/lib/catalog/mirad"
 import { formatEGP, getDefaultVariant, getItemStock } from "@/lib/catalog/mirad"
 import { getItemHref } from "@/lib/catalog/store"
+import { isDreyyooSection } from "@/lib/catalog/dreyyoo"
+import { QuickAddButton } from "./QuickAddButton"
+import { BookProgramButton } from "./BookProgramButton"
 
-export function PackageCard({ item }: { item: MiradItem }) {
+export function PackageCard({
+  item,
+  brandName: brandNameProp,
+  showQuickAdd = false,
+}: {
+  item: MiradItem
+  brandName?: string
+  showQuickAdd?: boolean
+}) {
   const variant = getDefaultVariant(item)
   const stock = getItemStock(item)
   const available = item.availability === "available" && stock > 0
   const hidden = item.availability === "hidden"
   const href = getItemHref(item)
+  const isDreyyoo = isDreyyooSection(item.section)
+  const brandName = brandNameProp ?? (isDreyyoo ? "DrEyYoO" : "مِيرَاد")
+  const badge =
+    item.section === "online-programs"
+      ? `برنامج ${brandName}`
+      : `باكدج ${brandName}`
 
   if (hidden) return null
 
@@ -17,11 +34,11 @@ export function PackageCard({ item }: { item: MiradItem }) {
       <Link href={href} className="relative block overflow-hidden bg-primary-50">
         <img
           src={item.image_url}
-          alt={`${item.name} — مِيرَاد`}
+          alt={`${item.name} — ${brandName}`}
           className="h-56 w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
         <span className="absolute right-3 top-3 rounded-full bg-primary-950/90 px-3 py-1 text-[11px] font-bold text-accent-300">
-          باكدج مِيرَاد
+          {badge}
         </span>
         {item.free_shipping && (
           <span className="absolute left-3 top-3 rounded-full bg-accent-500 px-3 py-1 text-[11px] font-bold text-primary-950">
@@ -40,6 +57,11 @@ export function PackageCard({ item }: { item: MiradItem }) {
 
         <div className="mt-3 flex flex-wrap items-baseline gap-2">
           <span className="text-2xl font-bold text-primary-800">{formatEGP(variant.price)}</span>
+          {variant.compare_at_price && variant.compare_at_price > variant.price ? (
+            <span className="text-sm text-gray-400 line-through">
+              {formatEGP(variant.compare_at_price)}
+            </span>
+          ) : null}
           {!item.free_shipping && (
             <span className="text-xs text-gray-500">+ الشحن</span>
           )}
@@ -72,6 +94,13 @@ export function PackageCard({ item }: { item: MiradItem }) {
           >
             تفاصيل الباكدج
           </Link>
+          {showQuickAdd ? (
+            item.section === "online-programs" ? (
+              <BookProgramButton item={item} />
+            ) : (
+              <QuickAddButton item={item} />
+            )
+          ) : null}
           {!available && (
             <Link
               href={`${href}#notify`}

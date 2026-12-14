@@ -197,6 +197,7 @@ export default function LiveEditor() {
   const orderedSchemas = useMemo(() => getOrderedPageSchemas(), [])
   const schema = useMemo(() => getPageSchema(page), [page])
   const { brand } = useActiveBrand()
+  const activeBrand = brand ?? "mirad"
 
   useEffect(() => {
     setValues(getPageValues(page))
@@ -235,6 +236,7 @@ export default function LiveEditor() {
 
   const visibleFields = schema.fields.filter((field) => {
     if (field.key === EMOJI_VISIBILITY_FIELD) return false
+    if (field.brands && !field.brands.includes(activeBrand)) return false
     if (!onlyModified) return true
     return (values[field.key] ?? field.defaultValue) !== field.defaultValue
   })
@@ -252,6 +254,7 @@ export default function LiveEditor() {
       const pageValues = getPageValues(entry.id)
       for (const field of entry.fields) {
         if (field.key === EMOJI_VISIBILITY_FIELD) continue
+        if (field.brands && !field.brands.includes(activeBrand)) continue
         const value = pageValues[field.key] ?? field.defaultValue
         if (`${field.label} ${field.key} ${value}`.toLowerCase().includes(term)) {
           results.push({ page: entry.id, pageLabel: entry.label, field, value })
@@ -260,7 +263,7 @@ export default function LiveEditor() {
     }
     return results
     // revision وbrand يُعيدان الحساب بعد كل حفظ أو تبديل براند
-  }, [query, orderedSchemas, revision, brand])
+  }, [query, orderedSchemas, revision, brand, activeBrand])
 
   const searching = query.trim().length > 0
 

@@ -11,6 +11,7 @@ import { DEFAULT_SHIPPING_SETTINGS, type ShippingSettings } from "@/lib/shipping
 import type { BannerMap } from "@/lib/store/banners"
 import type { PageContentMap } from "@/lib/store/page-content"
 import { miradItems } from "@/lib/catalog/mirad"
+import { dreyyooItems } from "@/lib/catalog/dreyyoo"
 import type { CatalogOverride } from "@/lib/catalog/store"
 import { apiError } from "@/lib/api/server"
 import { dbQuery, isDatabaseConfigured } from "@/lib/db/neon"
@@ -115,8 +116,8 @@ export async function GET(request: Request) {
     ])
 
     const catalogItems = catalogRows.map(rowToCatalogItem)
-    // الكتالوج الأساسي الثابت لمِيرَاد فقط؛ DrEyYoO كتالوجه كله من قاعدة البيانات.
-    const baseCatalog = brand === "mirad" ? miradItems : []
+    // الكتالوج الأساسي الثابت لكل براند على حدة.
+    const baseCatalog = brand === "mirad" ? miradItems : dreyyooItems
     const baseIds = new Set(baseCatalog.map((item) => item.id))
     const matchedBase = new Set<number>()
     const overrides: Record<string, CatalogOverride> = {}
@@ -126,6 +127,9 @@ export async function GET(request: Request) {
       const base =
         baseCatalog.find((entry) => entry.id === item.id) ??
         baseCatalog.find((entry) => entry.name === item.name) ??
+        baseCatalog.find((entry) =>
+          entry.variants.some((variant) => variant.sku === item.variants[0]?.sku),
+        ) ??
         null
       if (base) {
         matchedBase.add(base.id)

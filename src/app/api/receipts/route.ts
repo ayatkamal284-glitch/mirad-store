@@ -28,6 +28,7 @@ type Body = {
   data_url?: string
   file_name?: string
   content_type?: string
+  brand_id?: string
 }
 
 const phoneDigits = (value: string): string => value.replace(/[^0-9]/g, "").slice(-10)
@@ -59,12 +60,14 @@ export async function POST(request: Request) {
     let buffer: Buffer | null = null
     let contentType = ""
     let fileName = "receipt"
+    let brand: "mirad" | "dreyyoo" = "mirad"
 
     const requestType = request.headers.get("content-type") ?? ""
     if (requestType.includes("multipart/form-data")) {
       const form = await request.formData()
       orderNumber = String(form.get("order_number") ?? "").trim()
       customerPhone = String(form.get("customer_phone") ?? "").trim()
+      brand = form.get("brand_id") === "dreyyoo" ? "dreyyoo" : "mirad"
       const file = form.get("file")
       if (file instanceof File) {
         buffer = Buffer.from(await file.arrayBuffer())
@@ -75,6 +78,7 @@ export async function POST(request: Request) {
       const body = await readJsonBody<Body>(request)
       orderNumber = (body?.order_number ?? "").trim()
       customerPhone = (body?.customer_phone ?? "").trim()
+      brand = body?.brand_id === "dreyyoo" ? "dreyyoo" : "mirad"
       const parsed = body?.data_url ? parseDataUrl(body.data_url) : null
       if (parsed) {
         buffer = parsed.buffer
@@ -91,8 +95,8 @@ export async function POST(request: Request) {
     }
 
     const order = await dbMutate<{ id: number; customer_phone: string | null }>(
-      `SELECT id, customer_phone FROM orders WHERE brand_id = 'mirad' AND order_number = $1 LIMIT 1`,
-      [orderNumber],
+      `SELECT id, customer_phone FROM orders WHERE brand_id = $2 AND order_number = $1 LIMIT 1`,
+      [orderNumber, brand],
     )
     if (!order[0]) return jsonError("الطلب غير موجود.", 404)
     if (!customerPhone || phoneDigits(customerPhone) !== phoneDigits(order[0].customer_phone ?? "")) {
@@ -107,8 +111,8 @@ export async function POST(request: Request) {
       contentType,
     })
     await dbMutate(
-      `UPDATE orders SET receipt_url = $1, updated_at = now() WHERE brand_id = 'mirad' AND order_number = $2`,
-      [blob.url, orderNumber],
+      `UPDATE orders SET receipt_url = $1, updated_at = now() WHERE brand_id = $3 AND order_number = $2`,
+      [blob.url, orderNumber, brand],
     )
     return Response.json({ ok: true, url: blob.url, pathname: blob.pathname })
   } catch (error) {

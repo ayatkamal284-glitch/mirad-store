@@ -122,7 +122,11 @@ export function StoreHeader() {
             <img
               src={brandInfo.logoUrl}
               alt={`شعار ${brandInfo.nameAr}`}
-              className="h-11 w-11 rounded-full border-2 border-accent-400 object-cover"
+              className={`h-11 w-11 rounded-full border-2 border-accent-400 ${
+                (brand ?? "mirad") === "dreyyoo"
+                  ? "bg-white object-contain p-0.5"
+                  : "object-cover"
+              }`}
             />
             <span className="leading-tight">
               <span className="block text-xl font-bold tracking-wide">{brandInfo.nameAr}</span>

@@ -22,15 +22,16 @@ import {
   type MiradSection,
   type MiradVariant,
 } from "./mirad"
+import { dreyyooItems } from "./dreyyoo"
 
 export const CATALOG_OVERRIDES_KEY = "mirad_catalog_overrides"
 export const CATALOG_CUSTOM_KEY = "mirad_catalog_custom"
 export const CATALOG_DELETED_KEY = "mirad_catalog_deleted"
 export const CATALOG_UPDATED_EVENT = "mirad:catalog-updated"
 
-/** الكتالوج الأساسي الثابت لكل براند: مِيرَاد فقط حتى الآن، وDrEyYoO يُدار كاملاً من اللوحة. */
+/** الكتالوج الأساسي الثابت لكل براند (منفصل تماماً بين البراندين). */
 function baseItems(brand: BrandId): MiradItem[] {
-  return brand === "mirad" ? miradItems : []
+  return brand === "mirad" ? miradItems : dreyyooItems
 }
 
 /** الحقول القابلة للتعديل من لوحة التحكم. */
@@ -153,9 +154,10 @@ export function getEffectivePackages(): MiradItem[] {
   return getEffectiveItems().filter((item) => item.type === "package")
 }
 
-/** رابط تفاصيل الصنف: مسار ثابت للعناصر الأساسية، وصفحة عامة للمضافة. */
+/** رابط تفاصيل الصنف: مسار ثابت لعناصر مِيرَاد الأساسية، وصفحة عامة لبقية العناصر. */
 export function getItemHref(item: MiradItem): string {
-  if (isBaseCatalogItem(item.id)) {
+  const brand = getActiveBrand()
+  if (brand === "mirad" && isBaseCatalogItem(item.id)) {
     return item.type === "package" ? `/packages/${item.id}/` : `/products/${item.id}/`
   }
   return `/item/?id=${item.id}`
@@ -360,6 +362,10 @@ export const SECTION_LABELS: Record<MiradSection, string> = {
   skin: "العناية بالبشرة",
   body: "العناية بالجسم",
   package: "باكدج مِيرَاد",
+  "herbal-blends": "المشروبات العشبية",
+  "single-herbs": "الأعشاب المفردة",
+  "care-snacks": "العناية والسناكس",
+  "online-programs": "البرامج الأونلاين",
 }
 
 /** مجموع المخزون لكل الأوزان/الأحجام. */

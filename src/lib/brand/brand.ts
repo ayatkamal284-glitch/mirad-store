@@ -42,9 +42,9 @@ export const BRANDS: Record<BrandId, BrandInfo> = {
     id: "dreyyoo",
     nameAr: "DrEyYoO",
     nameEn: "DrEyYoO",
-    tagline: "المشروبات العشبية والعناية الصحية",
+    tagline: "Rooted in Nature",
     description: "المشروبات العشبية والعناية الصحية.",
-    logoUrl: "/images/dreyyoo/logo-dreyyoo.svg",
+    logoUrl: "/images/dreyyoo/logo-dreyyoo.jpeg",
     theme: BRAND_THEMES.dreyyoo,
   },
 }

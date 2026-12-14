@@ -4,7 +4,7 @@
  */
 
 import { putJson } from "@/lib/api/client"
-import { getActiveBrand } from "@/lib/brand/brand"
+import { brandScopedKey, getActiveBrand } from "@/lib/brand/brand"
 
 export const PAYMENT_SETTINGS_KEY = "mirad_payment_settings"
 export const PAYMENT_SETTINGS_UPDATED_EVENT = "mirad:payment-settings-updated"
@@ -33,7 +33,7 @@ export const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
 export function readPaymentSettings(): PaymentSettings {
   if (typeof window === "undefined") return DEFAULT_PAYMENT_SETTINGS
   try {
-    const raw = window.localStorage.getItem(PAYMENT_SETTINGS_KEY)
+    const raw = window.localStorage.getItem(brandScopedKey(PAYMENT_SETTINGS_KEY))
     if (!raw) return DEFAULT_PAYMENT_SETTINGS
     const parsed = JSON.parse(raw) as Partial<PaymentSettings>
     return {
@@ -58,7 +58,7 @@ export async function savePaymentSettings(
   }
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.setItem(PAYMENT_SETTINGS_KEY, JSON.stringify(next))
+      window.localStorage.setItem(brandScopedKey(PAYMENT_SETTINGS_KEY), JSON.stringify(next))
       window.dispatchEvent(new Event(PAYMENT_SETTINGS_UPDATED_EVENT))
     } catch {
       // تجاهل

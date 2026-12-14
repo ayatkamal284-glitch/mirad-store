@@ -32,6 +32,8 @@ export type EditableField = {
   defaultValue: string
   /** عنوان مجموعة داخل الصفحة (لتنظيم الحقول بترتيب ظهورها في الموقع). */
   group?: string
+  /** يقتصر الحقل على براندات معينة (فارغ = متاح للجميع). */
+  brands?: BrandId[]
 }
 
 export type PageSchema = {
@@ -97,6 +99,46 @@ export const PAGE_CONTENT_SCHEMA: PageSchema[] = [
         multiline: true,
         defaultValue:
           "فريق مِيرَاد موجود لمساعدتك في اختيار المنتج أو الباكدج المناسب لشعرك وبشرتك. تواصلي معنا على واتساب وسنرد عليك بأسرع وقت.",
+      },
+      {
+        key: "whyTitle",
+        label: "قسم «ليه DrEyYoO؟»: العنوان",
+        role: "title",
+        group: "قسم ليه DrEyYoO؟",
+        brands: ["dreyyoo"],
+        defaultValue: "ليه DrEyYoO؟",
+      },
+      {
+        key: "whyPoint1",
+        label: "نقطة 1",
+        role: "body",
+        group: "قسم ليه DrEyYoO؟",
+        brands: ["dreyyoo"],
+        defaultValue: "طبيعي 100 بالمئة بدون كيماويات",
+      },
+      {
+        key: "whyPoint2",
+        label: "نقطة 2",
+        role: "body",
+        group: "قسم ليه DrEyYoO؟",
+        brands: ["dreyyoo"],
+        defaultValue: "تركيبات مصممة لاحتياج البنت اليومي",
+      },
+      {
+        key: "whyPoint3",
+        label: "نقطة 3",
+        role: "body",
+        group: "قسم ليه DrEyYoO؟",
+        brands: ["dreyyoo"],
+        defaultValue: "تحضير سهل في 10 دقايق",
+      },
+      {
+        key: "whyPoint4",
+        label: "نقطة 4",
+        role: "body",
+        group: "قسم ليه DrEyYoO؟",
+        brands: ["dreyyoo"],
+        defaultValue: "متابعة حقيقية في البرامج",
       },
     ],
   },
@@ -422,6 +464,7 @@ export function getPageSchema(page: PageKey): PageSchema {
 const BRAND_FIELD_DEFAULTS: Partial<Record<BrandId, Record<string, string>>> = {
   dreyyoo: {
     "site.headerTagline": "المشروبات العشبية والعناية الصحية",
+    "site.navAbout": "حكاية DrEyYoO",
     "site.footerAbout":
       "مشروبات عشبية وعناية صحية مختارة، لتمنحك روتيناً طبيعياً بسيطاً يشبهك.",
     "site.footerTagline": "صحة من قلب الطبيعة",
@@ -434,17 +477,22 @@ const BRAND_FIELD_DEFAULTS: Partial<Record<BrandId, Record<string, string>>> = {
     "site.value2Body": "مشروبات وأعشاب ترافقك خطوة بخطوة في يومك.",
     "site.value3Title": "عناية تشبهك",
     "site.value3Body": "منتجات للمشروبات العشبية والعناية الصحية لكل احتياج.",
-    "home.heroEyebrow": "مشروبات عشبية 100% — صنع بعناية",
-    "home.heroTitle": "صحتك تبدأ",
-    "home.heroHighlight": "من كوب طبيعي",
+    "site.homeCtaProducts": "تسوقي المنتجات",
+    "site.homeCtaPackages": "احجزي برنامجك",
+    "home.heroEyebrow": "أعشاب طبيعية وعناية صحية",
+    "home.heroTitle": "DrEyYoO",
+    "home.heroHighlight": "توازنك الأنثوي يبدأ من كوباية",
     "home.heroDescription":
-      "في DrEyYoO نؤمن أن الصحة تبدأ من مكوّنات طبيعية بسيطة: مشروبات عشبية وأعشاب صحية ترافقك في يومك خطوة بخطوة.",
+      "أعشاب طبيعية 100 بالمئة، تركيبات مصممة ليكي. لباور يومك، وروقان ليلك، وراحتك وقت البريود.",
     "home.storyTitle": "من الطبيعة إلى كوبك",
     "home.storyBody":
       "بدأت DrEyYoO من فكرة بسيطة: مشروبات عشبية صادقة، بمكوّنات واضحة وطريقة استخدام مفهومة، تصل إليك كما خرجت من الطبيعة.",
     "about.heroTitle": "حكاية DrEyYoO",
     "about.heroDescription":
       "«DrEyYoO» علامة تهتم بالمشروبات العشبية والعناية الصحية: مكوّنات طبيعية، وصفات واضحة، وتفاصيل تحترمك.",
+    "about.storyTitle": "حكايتنا بدأت من كوباية",
+    "about.storyIntro":
+      "DrEyYoO اتعمل عشان البنت تلاقي حل طبيعي واحد لكل يومها. كوباية الصبح للباور، وكوباية بالليل للروقان، وكوباية وقت البريود للراحة. احنا مؤمنين إن توازنك الأنثوي مش محتاج حلول معقدة، هو محتاج روتين بسيط، طبيعي، ومصمم ليكي.",
     "products.heading": "منتجات DrEyYoO",
     "packages.heading": "باكدجات DrEyYoO",
     "contact.heading": "تواصلي مع DrEyYoO",

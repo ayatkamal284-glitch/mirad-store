@@ -26,6 +26,7 @@ export function StoreFooter() {
   const footerSectionsTitle = usePageField("site", "footerSectionsTitle")
   const footerContactTitle = usePageField("site", "footerContactTitle")
   const footerRights = usePageField("site", "footerRights")
+  const navAbout = usePageField("site", "navAbout")
 
   useEffect(() => {
     const sync = () => setContent(readStoreContent())
@@ -47,7 +48,11 @@ export function StoreFooter() {
             <img
               src={brandInfo.logoUrl}
               alt={`شعار ${brandInfo.nameAr}`}
-              className="h-12 w-12 rounded-full border-2 border-accent-400 object-cover"
+              className={`h-12 w-12 rounded-full border-2 border-accent-400 ${
+                (brand ?? "mirad") === "dreyyoo"
+                  ? "bg-white object-contain p-0.5"
+                  : "object-cover"
+              }`}
             />
             <div>
               <p className="text-lg font-bold text-white">{brandInfo.nameAr}</p>
@@ -66,7 +71,7 @@ export function StoreFooter() {
             <li><Link className="hover:text-white" href="/">الرئيسية</Link></li>
             <li><Link className="hover:text-white" href="/products/">المنتجات</Link></li>
             <li><Link className="hover:text-white" href="/packages/">الباكدجات</Link></li>
-            <li><Link className="hover:text-white" href="/about/">حكاية مِيرَاد</Link></li>
+            <li><Link className="hover:text-white" href="/about/">{navAbout}</Link></li>
             <li><Link className="hover:text-white" href="/policies/">الشحن والاستبدال</Link></li>
           </ul>
         </div>
@@ -92,18 +97,22 @@ export function StoreFooter() {
                 <span dir="ltr" className="numeric">{formatPhoneDisplay(content.whatsappNumber)}</span>
               </a>
             </li>
-            <li>
-              <a className="flex items-center gap-2 hover:text-white" href={content.instagramUrl} target="_blank" rel="noopener noreferrer">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary-800" aria-hidden="true">◎</span>
-                إنستغرام
-              </a>
-            </li>
-            <li>
-              <a className="flex items-center gap-2 hover:text-white" href={content.facebookUrl} target="_blank" rel="noopener noreferrer">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary-800" aria-hidden="true">f</span>
-                فيسبوك
-              </a>
-            </li>
+            {content.instagramUrl ? (
+              <li>
+                <a className="flex items-center gap-2 hover:text-white" href={content.instagramUrl} target="_blank" rel="noopener noreferrer">
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary-800" aria-hidden="true">◎</span>
+                  إنستغرام
+                </a>
+              </li>
+            ) : null}
+            {content.facebookUrl ? (
+              <li>
+                <a className="flex items-center gap-2 hover:text-white" href={content.facebookUrl} target="_blank" rel="noopener noreferrer">
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary-800" aria-hidden="true">f</span>
+                  فيسبوك
+                </a>
+              </li>
+            ) : null}
           </ul>
         </div>
       </div>

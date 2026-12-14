@@ -4,7 +4,8 @@
  */
 
 import { formatEGP } from "@/lib/shipping/egypt"
-import { WHATSAPP_NUMBER_DISPLAY } from "@/lib/catalog/contact"
+import { BRANDS } from "@/lib/brand/brand"
+import { formatPhoneDisplay, readStoreContent } from "@/lib/store/settings"
 import type { OrderRecord } from "@/lib/checkout/orders"
 import { PAYMENT_METHOD_LABELS, orderStatusLabel } from "./order-status"
 import { formatDateTimeAr } from "./order-actions"
@@ -18,9 +19,25 @@ function escapeHtml(value: unknown): string {
     .replace(/'/g, "&#39;")
 }
 
-function brandLogoUrl(): string {
-  if (typeof window === "undefined") return "/images/mirad/logo-mirad.jpg"
-  return `${window.location.origin}/images/mirad/logo-mirad.jpg`
+function brandMeta(order?: OrderRecord) {
+  return BRANDS[order?.brand_id === "dreyyoo" ? "dreyyoo" : "mirad"]
+}
+
+function brandLogoUrl(order?: OrderRecord): string {
+  const logo = brandMeta(order).logoUrl
+  if (typeof window === "undefined") return logo
+  return `${window.location.origin}${logo}`
+}
+
+function brandSubtitle(order?: OrderRecord): string {
+  return order?.brand_id === "dreyyoo"
+    ? "Rooted in Nature — مشروبات عشبية وعناية صحية"
+    : "جمال من قلب الطبيعة — عناية طبيعية 100%"
+}
+
+/** رقم واتساب البراند النشط من إعدادات المتجر (بدل الثابت القديم). */
+function brandPhone(): string {
+  return formatPhoneDisplay(readStoreContent().whatsappNumber)
 }
 
 function baseDocument(title: string, body: string): string {
@@ -110,13 +127,14 @@ function openPrintWindow(title: string, body: string, autoPrint = true): boolean
   return true
 }
 
-function brandHeader(docTitle: string, subtitle: string): string {
+function brandHeader(order: OrderRecord, docTitle: string, subtitle: string): string {
+  const brand = brandMeta(order)
   return `<header class="brand">
     <div class="brand-info">
-      <img class="brand-logo" src="${escapeHtml(brandLogoUrl())}" alt="شعار مِيرَاد" />
+      <img class="brand-logo" src="${escapeHtml(brandLogoUrl(order))}" alt="شعار ${escapeHtml(brand.nameAr)}" />
       <div>
-        <h1>مِيرَاد</h1>
-        <p>جمال من قلب الطبيعة — عناية طبيعية 100%</p>
+        <h1>${escapeHtml(brand.nameAr)}</h1>
+        <p>${escapeHtml(brandSubtitle(order))}</p>
       </div>
     </div>
     <div class="doc-title">
@@ -162,7 +180,7 @@ export function printOrderInvoice(order: OrderRecord): boolean {
     : ""
 
   const body = `
-    ${brandHeader("فاتورة طلب", `رقم الطلب: ${order.order_number}`)}
+    ${brandHeader(order, "فاتورة طلب", `رقم الطلب: ${order.order_number}`)}
     <div class="meta-grid">
       <section class="box">
         <h3>بيانات العميلة</h3>
@@ -203,8 +221,8 @@ export function printOrderInvoice(order: OrderRecord): boolean {
     ${couponLine ? `<section class="box">${couponLine}${receiptLine}</section>` : receiptLine ? `<section class="box">${receiptLine}</section>` : ""}
     ${notesLine}
     <footer class="footer">
-      <span>مِيرَاد — متجر المنتجات الطبيعية</span>
-      <span class="numeric">واتساب: ${escapeHtml(WHATSAPP_NUMBER_DISPLAY)}</span>
+      <span>${escapeHtml(brandMeta(order).nameAr)}${order.brand_id === "dreyyoo" ? " — مشروبات عشبية وعناية صحية" : " — متجر المنتجات الطبيعية"}</span>
+      <span class="numeric">واتساب: ${escapeHtml(brandPhone())}</span>
       <span class="numeric">${escapeHtml(order.order_number)}</span>
     </footer>`
 
@@ -226,9 +244,9 @@ export function printShippingLabel(order: OrderRecord): boolean {
     <div class="label-sheet">
       <div class="label-head">
         <div style="display:flex;align-items:center;gap:12px">
-          <img class="brand-logo" src="${escapeHtml(brandLogoUrl())}" alt="شعار مِيرَاد" />
+          <img class="brand-logo" src="${escapeHtml(brandLogoUrl(order))}" alt="شعار ${escapeHtml(brandMeta(order).nameAr)}" />
           <div>
-            <h1 style="margin:0;font-size:24px;color:#0b2e1e">مِيرَاد</h1>
+            <h1 style="margin:0;font-size:24px;color:#0b2e1e">${escapeHtml(brandMeta(order).nameAr)}</h1>
             <p style="margin:2px 0 0;font-size:12px;color:#4b6357">بوليصة شحن — مصر</p>
           </div>
         </div>
@@ -265,8 +283,8 @@ export function printShippingLabel(order: OrderRecord): boolean {
       }
       <div class="cut">— قص هنا —</div>
       <footer class="footer" style="border-top:none;margin-top:6px">
-        <span>المرسل: مِيرَاد — للتواصل</span>
-        <span class="numeric">${escapeHtml(WHATSAPP_NUMBER_DISPLAY)}</span>
+        <span>المرسل: ${escapeHtml(brandMeta(order).nameAr)} — للتواصل</span>
+        <span class="numeric">${escapeHtml(brandPhone())}</span>
       </footer>
     </div>`
 

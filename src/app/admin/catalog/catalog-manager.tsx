@@ -11,6 +11,8 @@
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { uploadImage } from "@/lib/api/client"
+import { isDreyyooSection } from "@/lib/catalog/dreyyoo"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 import {
   AVAILABILITY_META,
   SECTION_LABELS,
@@ -57,6 +59,13 @@ const KIND_LABELS = {
 
 export function CatalogManager({ kind }: Props) {
   const { products, packages, ready } = useEffectiveCatalog()
+  const { brand } = useActiveBrand()
+  const activeBrand = brand ?? "mirad"
+  const sectionOptions = Object.entries(SECTION_LABELS).filter(([id]) =>
+    activeBrand === "dreyyoo"
+      ? isDreyyooSection(id)
+      : id !== "package" && !isDreyyooSection(id),
+  )
   const source = kind === "product" ? products : packages
   const labels = KIND_LABELS[kind]
 
@@ -176,6 +185,7 @@ export function CatalogManager({ kind }: Props) {
             item={editing}
             isNew={isNew}
             kind={kind}
+            sectionOptions={sectionOptions}
             onCancel={() => {
               setEditing(null)
               setIsNew(false)
@@ -401,6 +411,7 @@ function ItemEditor({
   item,
   isNew,
   kind,
+  sectionOptions,
   onCancel,
   onSaved,
   onError,
@@ -408,6 +419,7 @@ function ItemEditor({
   item: MiradItem
   isNew: boolean
   kind: "product" | "package"
+  sectionOptions: Array<[string, string]>
   onCancel: () => void
   onSaved: (item: MiradItem) => void
   onError: (text: string) => void
@@ -536,9 +548,11 @@ function ItemEditor({
               onChange={(event) => patch({ section: event.target.value as MiradSection })}
               className="input-field"
             >
-              <option value="hair">العناية بالشعر</option>
-              <option value="skin">العناية بالبشرة</option>
-              <option value="body">العناية بالجسم</option>
+              {sectionOptions.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
             </select>
           </Field>
         ) : null}

@@ -111,10 +111,10 @@ export function StoreDataSync() {
         write(key(STORE_CONTENT_KEY), payload.settings, STORE_CONTENT_UPDATED_EVENT)
       }
       if (payload.paymentSettings) {
-        write(PAYMENT_SETTINGS_KEY, payload.paymentSettings, PAYMENT_SETTINGS_UPDATED_EVENT)
+        write(key(PAYMENT_SETTINGS_KEY), payload.paymentSettings, PAYMENT_SETTINGS_UPDATED_EVENT)
       }
       if (payload.shippingSettings) {
-        write(SHIPPING_SETTINGS_KEY, payload.shippingSettings, SHIPPING_SETTINGS_UPDATED_EVENT)
+        write(key(SHIPPING_SETTINGS_KEY), payload.shippingSettings, SHIPPING_SETTINGS_UPDATED_EVENT)
       }
       if (Array.isArray(payload.reviews)) {
         write(REVIEWS_STORAGE_KEY, payload.reviews, REVIEWS_UPDATED_EVENT)

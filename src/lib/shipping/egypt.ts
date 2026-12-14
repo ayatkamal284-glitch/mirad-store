@@ -4,7 +4,7 @@
  */
 
 import { putJson } from "@/lib/api/client"
-import { getActiveBrand } from "@/lib/brand/brand"
+import { brandScopedKey, getActiveBrand } from "@/lib/brand/brand"
 
 export const EGYPT_PROVINCES = [
   "القاهرة",
@@ -96,7 +96,7 @@ export const DEFAULT_SHIPPING_SETTINGS: ShippingSettings = {
 export function readShippingSettings(): ShippingSettings {
   if (typeof window === "undefined") return DEFAULT_SHIPPING_SETTINGS
   try {
-    const raw = window.localStorage.getItem(SHIPPING_SETTINGS_KEY)
+    const raw = window.localStorage.getItem(brandScopedKey(SHIPPING_SETTINGS_KEY))
     if (!raw) return DEFAULT_SHIPPING_SETTINGS
     const parsed = JSON.parse(raw) as Partial<ShippingSettings> & Record<string, unknown>
     const threshold =
@@ -134,7 +134,7 @@ export async function saveShippingSettings(settings: ShippingSettings): Promise<
   }
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.setItem(SHIPPING_SETTINGS_KEY, JSON.stringify(next))
+      window.localStorage.setItem(brandScopedKey(SHIPPING_SETTINGS_KEY), JSON.stringify(next))
       window.dispatchEvent(new Event(SHIPPING_SETTINGS_UPDATED_EVENT))
     } catch {
       // تجاهل

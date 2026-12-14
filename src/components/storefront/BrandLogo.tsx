@@ -14,5 +14,12 @@ export function BrandLogo({
 }) {
   const { brand } = useActiveBrand()
   const info = BRANDS[brand ?? "mirad"]
-  return <img src={info.logoUrl} alt={`${altPrefix} ${info.nameAr}`} className={className} />
+  const fit = brand === "dreyyoo" ? "bg-white object-contain p-6" : "object-cover"
+  return (
+    <img
+      src={info.logoUrl}
+      alt={`${altPrefix} ${info.nameAr}`}
+      className={`${className} ${fit}`}
+    />
+  )
 }

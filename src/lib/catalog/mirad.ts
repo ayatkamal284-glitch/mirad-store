@@ -4,7 +4,16 @@
  * يمكن لاحقاً استبدال المصدر بقراءة من D1 دون تغيير الواجهة.
  */
 
-export type MiradSection = "hair" | "skin" | "body" | "package"
+export type MiradSection =
+  | "hair"
+  | "skin"
+  | "body"
+  | "package"
+  // أقسام DrEyYoO (لا تُستخدم في كتالوج مِيرَاد الثابت)
+  | "herbal-blends"
+  | "single-herbs"
+  | "care-snacks"
+  | "online-programs"
 export type MiradItemType = "product" | "package"
 export type ItemAvailability = "available" | "out_of_stock" | "hidden"
 

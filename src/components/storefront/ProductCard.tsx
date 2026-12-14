@@ -7,12 +7,18 @@ import {
   getItemStock,
 } from "@/lib/catalog/mirad"
 import { getItemHref } from "@/lib/catalog/store"
+import { isDreyyooSection } from "@/lib/catalog/dreyyoo"
+import { QuickAddButton } from "./QuickAddButton"
 
 const SECTION_LABELS: Record<string, string> = {
   hair: "العناية بالشعر",
   skin: "العناية بالبشرة",
   body: "العناية بالجسم",
   package: "باكدج",
+  "herbal-blends": "المشروبات العشبية",
+  "single-herbs": "الأعشاب المفردة",
+  "care-snacks": "العناية والسناكس",
+  "online-programs": "البرامج الأونلاين",
 }
 
 export function ProductCard({ item }: { item: MiradItem }) {
@@ -22,6 +28,7 @@ export function ProductCard({ item }: { item: MiradItem }) {
   const available = item.availability === "available" && stock > 0
   const hidden = item.availability === "hidden"
   const href = getItemHref(item)
+  const itemBrand = isDreyyooSection(item.section) ? "DrEyYoO" : "مِيرَاد"
 
   if (hidden) return null
 
@@ -30,7 +37,7 @@ export function ProductCard({ item }: { item: MiradItem }) {
       <Link href={href} className="relative block overflow-hidden bg-primary-50">
         <img
           src={item.image_url}
-          alt={`${item.name} — مِيرَاد`}
+          alt={`${item.name} — ${itemBrand}`}
           className="h-52 w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
         <span className="absolute right-3 top-3 rounded-full bg-primary-900/90 px-3 py-1 text-[11px] font-bold text-white">
@@ -85,6 +92,7 @@ export function ProductCard({ item }: { item: MiradItem }) {
           >
             التفاصيل
           </Link>
+          {isDreyyooSection(item.section) ? <QuickAddButton item={item} /> : null}
           {!available && (
             <Link
               href={`${href}#notify`}

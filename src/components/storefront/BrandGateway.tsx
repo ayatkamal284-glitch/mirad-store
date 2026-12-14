@@ -43,7 +43,9 @@ export function BrandGateway() {
                 <img
                   src={info.logoUrl}
                   alt={`شعار ${info.nameAr}`}
-                  className="h-20 w-20 rounded-full border border-black/5 object-cover shadow-sm"
+                  className={`h-20 w-20 rounded-full border border-black/5 shadow-sm ${
+                    id === "dreyyoo" ? "bg-white object-contain p-1" : "object-cover"
+                  }`}
                 />
                 <span className="mt-4 block text-xl font-bold text-primary-950">{info.nameAr}</span>
                 <span className="mt-1 block text-xs font-medium text-primary-600">

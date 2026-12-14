@@ -67,7 +67,7 @@ export function ContactChannels() {
 
   return (
     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-      {channels.map((channel) => (
+      {channels.filter((channel) => Boolean(channel.href)).map((channel) => (
         <article key={channel.name} className="flex h-full flex-col rounded-brand border border-black/5 bg-white p-6 shadow-sm">
           <span
             className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-900 text-xl font-bold text-accent-300"

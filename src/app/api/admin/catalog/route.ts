@@ -13,6 +13,7 @@ import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
 import { dbMutate, dbQuery } from "@/lib/db/neon"
 import { catalogItemToParams, rowToCatalogItem, type CatalogRow } from "@/lib/db/mappers"
 import { miradItems, type MiradItem } from "@/lib/catalog/mirad"
+import { dreyyooItems } from "@/lib/catalog/dreyyoo"
 import { invalidateStorefrontCache } from "@/lib/cache/redis"
 
 export const runtime = "nodejs"
@@ -104,8 +105,11 @@ export async function POST(request: Request) {
 
     const targetId = Number(body.id)
     if (!Number.isFinite(targetId)) return jsonError("معرّف الصنف غير صالح.")
-    // الكتالوج الأساسي الثابت لمِيرَاد فقط.
-    const base = brand === "mirad" ? miradItems.find((item) => item.id === targetId) : undefined
+    // الكتالوج الأساسي الثابت لكل براند.
+    const base =
+      brand === "mirad"
+        ? miradItems.find((item) => item.id === targetId)
+        : dreyyooItems.find((item) => item.id === targetId)
 
     if (body.action === "delete") {
       const rowId = await resolveTargetId(targetId, base?.name ?? "", brand)

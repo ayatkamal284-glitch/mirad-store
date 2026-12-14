@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useState } from "react"
-import type { MiradItem, MiradVariant } from "@/lib/catalog/mirad"
+import type { MiradItem, MiradSection, MiradVariant } from "@/lib/catalog/mirad"
 import { BRANDS, getActiveBrand, isBrandId, type BrandId } from "@/lib/brand/brand"
 
 export const CART_STORAGE_KEY = "mirad_cart"
@@ -21,6 +21,8 @@ export type CartItem = {
   brand_id: BrandId
   id: number
   type: CartItemType
+  /** قسم المنتج — يميز البرامج الأونلاين (لا تحتاج شحناً). */
+  section?: MiradSection
   name: string
   variantId: string
   variantLabel: string
@@ -58,6 +60,7 @@ export function createCartItem(
     brand_id: brand,
     id: item.id,
     type: item.type,
+    section: item.section,
     name: item.name,
     variantId: variant.id,
     variantLabel: variant.label,
@@ -135,6 +138,7 @@ function normalizeItem(raw: unknown): CartItem | null {
     brand_id: brand,
     id,
     type,
+    section: typeof source.section === "string" ? (source.section as MiradSection) : undefined,
     name,
     variantId,
     variantLabel,

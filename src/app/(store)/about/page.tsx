@@ -113,7 +113,7 @@ export default function AboutPage() {
         </section>
 
         {/* المعنى */}
-        <section className="mt-12 rounded-brand border border-accent-300 bg-accent-50 p-8">
+        <section className="brand-mirad-only mt-12 rounded-brand border border-accent-300 bg-accent-50 p-8">
           <h2 className="text-2xl font-bold text-primary-950">لماذا اسم «مِيرَاد»؟</h2>
           <p className="mt-4 leading-8 text-gray-700">
             كلمة «مِيرَاد» مرتبطة بالعطاء والضيافة. اخترناها لأننا نرى العناية

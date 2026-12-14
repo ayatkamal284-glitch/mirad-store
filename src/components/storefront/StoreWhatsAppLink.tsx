@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { WHATSAPP_URL } from "@/lib/catalog/contact"
+import { BRAND_UPDATED_EVENT } from "@/lib/brand/brand"
 import {
   STORE_CONTENT_UPDATED_EVENT,
   readStoreContent,
@@ -22,9 +23,11 @@ export function StoreWhatsAppLink({
     const sync = () => setUrl(whatsAppUrlFrom(readStoreContent().whatsappNumber))
     sync()
     window.addEventListener(STORE_CONTENT_UPDATED_EVENT, sync)
+    window.addEventListener(BRAND_UPDATED_EVENT, sync)
     window.addEventListener("storage", sync)
     return () => {
       window.removeEventListener(STORE_CONTENT_UPDATED_EVENT, sync)
+      window.removeEventListener(BRAND_UPDATED_EVENT, sync)
       window.removeEventListener("storage", sync)
     }
   }, [])

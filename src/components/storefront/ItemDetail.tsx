@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useMemo, useState } from "react"
 import type { MiradItem, MiradReview, MiradVariant } from "@/lib/catalog/mirad"
 import { formatEGP, getDiscountPercent, getItemStock } from "@/lib/catalog/mirad"
+import { useRouter } from "next/navigation"
 import { useEffectiveCatalog } from "@/lib/catalog/store"
 import { BRANDS } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
@@ -17,7 +18,11 @@ const SECTION_LABELS: Record<string, string> = {
   hair: "العناية بالشعر",
   skin: "العناية بالبشرة",
   body: "العناية بالجسم",
-  package: "باكدج مِيرَاد",
+  package: "باكدج",
+  "herbal-blends": "المشروبات العشبية",
+  "single-herbs": "الأعشاب المفردة",
+  "care-snacks": "العناية والسناكس",
+  "online-programs": "البرامج الأونلاين",
 }
 
 export function ItemDetail({
@@ -70,10 +75,16 @@ export function ItemDetail({
   const [notifyPhone, setNotifyPhone] = useState("")
   const [notifyEmail, setNotifyEmail] = useState("")
   const [notifyStatus, setNotifyStatus] = useState<"idle" | "sending" | "done">("idle")
+  const router = useRouter()
+  const isProgram = item.section === "online-programs"
 
   const handleAddToCart = () => {
     if (!selected || outOfStock) return
     addToCart(createCartItem(item, selected, 1))
+    if (isProgram) {
+      router.push("/checkout/")
+      return
+    }
     setAdded(true)
     window.setTimeout(() => setAdded(false), 2500)
   }
@@ -144,7 +155,9 @@ export function ItemDetail({
               className="h-full max-h-[520px] w-full object-cover"
             />
             <span className="absolute right-4 top-4 rounded-full bg-primary-900/90 px-3 py-1 text-xs font-bold text-white">
-              {SECTION_LABELS[item.section]}
+              {item.section === "package"
+                ? `باكدج ${brandName}`
+                : SECTION_LABELS[item.section] ?? ""}
             </span>
             {discount !== null && (
               <span className="absolute left-4 top-4 rounded-full bg-accent-500 px-3 py-1 text-xs font-bold text-primary-950">
@@ -246,7 +259,7 @@ export function ItemDetail({
                   onClick={handleAddToCart}
                   className="flex-1 rounded-brand bg-primary-800 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-primary-700"
                 >
-                  أضيفي إلى السلة
+                  {isProgram ? "احجزي دلوقتي" : "أضيفي إلى السلة"}
                 </button>
               )}
               <Link

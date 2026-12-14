@@ -1,13 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="DrEyYoO">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="DrEyYoO — Rooted in Nature">
   <defs>
     <linearGradient id="dreyyoo-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8B5CF6"/>
-      <stop offset="1" stop-color="#4C1D95"/>
+      <stop offset="0" stop-color="#2E9E44"/>
+      <stop offset="1" stop-color="#1F7A33"/>
     </linearGradient>
   </defs>
-  <rect width="200" height="200" rx="100" fill="url(#dreyyoo-bg)"/>
-  <path d="M100 46c-27 0-44 17-44 44 0 35 44 60 44 60s44-25 44-60c0-27-17-44-44-44z" fill="#ffffff" opacity="0.12"/>
-  <path d="M100 54c-24 0-39 15-39 39 0 31 39 53 39 53s39-22 39-53c0-24-15-39-39-39z" fill="none" stroke="#FECDD3" stroke-width="5"/>
-  <path d="M100 78v46M100 102c-11 0-19-7-19-18 11 0 19 7 19 18zm0 0c11 0 19-7 19-18-11 0-19 7-19 18z" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="100" y="172" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="19" font-weight="bold" fill="#ffffff">DrEyYoO</text>
+  <circle cx="100" cy="100" r="100" fill="url(#dreyyoo-bg)"/>
+  <circle cx="100" cy="100" r="91" fill="none" stroke="#F4B41A" stroke-width="2" opacity="0.75"/>
+  <path d="M100 34c24 7 37 23 37 44 0 26-22 46-37 55-15-9-37-29-37-55 0-21 13-37 37-44z" fill="#F4B41A" opacity="0.14"/>
+  <path d="M100 34c24 7 37 23 37 44 0 26-22 46-37 55-15-9-37-29-37-55 0-21 13-37 37-44z" fill="none" stroke="#F4B41A" stroke-width="3"/>
+  <path d="M100 52v66M100 76c-9 0-16-6-16-15 9 0 16 6 16 15zm0 0c9 0 16-6 16-15-9 0-16 6-16 15z" fill="none" stroke="#F4B41A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="100" y="152" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="800" letter-spacing="0.5" fill="#ffffff">DR;EYYOO</text>
+  <text x="100" y="169" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="7.5" letter-spacing="2.4" fill="#F4B41A">ROOTED IN NATURE</text>
 </svg>

@@ -49,6 +49,9 @@ export function getStoreContentDefaults(brand: BrandId = getActiveBrand()): Stor
     return {
       ...DEFAULT_STORE_CONTENT,
       announcementText: "مشروبات عشبية وعناية صحية • توصيل لكل محافظات مصر",
+      whatsappNumber: "01107125868",
+      instagramUrl: "https://www.instagram.com/dr_eyyoo_eg/",
+      facebookUrl: "",
     }
   }
   return DEFAULT_STORE_CONTENT

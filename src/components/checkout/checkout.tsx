@@ -30,7 +30,7 @@ import {
 } from "@/lib/checkout/orders"
 import { BRANDS } from "@/lib/brand/brand"
 import { readPaymentSettings } from "@/lib/checkout/payment-config"
-import { WHATSAPP_URL } from "@/lib/catalog/contact"
+import { StoreWhatsAppLink } from "@/components/storefront/StoreWhatsAppLink"
 
 const PROVINCE_STORAGE_KEY = "mirad_cart_province"
 const PENDING_KEY = "mirad_checkout_pending"
@@ -132,6 +132,12 @@ export default function CheckoutView() {
 
   const subtotal = useMemo(() => getCartSubtotal(cart), [cart])
   const freeShippingItem = useMemo(() => hasFreeShippingItem(cart), [cart])
+  const programOnly = useMemo(
+    () =>
+      cart.items.length > 0 &&
+      cart.items.every((line) => line.section === "online-programs"),
+    [cart],
+  )
   const shipping = useMemo(
     () =>
       calculateShipping({
@@ -228,11 +234,11 @@ export default function CheckoutView() {
       setError("اكتبي رقم هاتف صحيح (11 رقماً على الأقل).")
       return
     }
-    if (!form.province) {
+    if (!programOnly && !form.province) {
       setError("اختاري المحافظة لحساب الشحن.")
       return
     }
-    if (!form.address.trim()) {
+    if (!programOnly && !form.address.trim()) {
       setError("اكتبي العنوان بالتفصيل (الشارع/العلامة المميزة).")
       return
     }
@@ -365,14 +371,9 @@ export default function CheckoutView() {
             >
               متابعة التسوق
             </Link>
-            <a
-              href={WHATSAPP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-brand border border-primary-700 px-6 py-3 text-center text-sm font-bold text-primary-800 transition-colors hover:bg-primary-50"
-            >
+            <StoreWhatsAppLink className="rounded-brand border border-primary-700 px-6 py-3 text-center text-sm font-bold text-primary-800 transition-colors hover:bg-primary-50">
               تواصلي معنا على واتساب
-            </a>
+            </StoreWhatsAppLink>
           </div>
           <p className="mt-3 text-center text-xs text-gray-500">
             احتفظي برقم الطلب للمتابعة. يمكنك أيضاً استرجاع بياناتك برقم الهاتف في طلبك القادم.
@@ -480,8 +481,18 @@ export default function CheckoutView() {
 
           {/* عنوان الشحن */}
           <section className="rounded-brand border border-black/5 bg-white p-5 shadow-sm">
-            <h2 className="text-lg font-bold text-primary-950">عنوان الشحن</h2>
+            <h2 className="text-lg font-bold text-primary-950">
+              {programOnly ? "بيانات الحجز" : "عنوان الشحن"}
+            </h2>
+            {programOnly ? (
+              <p className="mt-3 rounded-brand bg-primary-50 px-4 py-3 text-xs leading-6 text-primary-900">
+                البرنامج أونلاين ولا يحتاج عنوان شحن. بعد تأكيد الحجز سنرسل لك Google Form
+                لتسجيل بياناتك.
+              </p>
+            ) : null}
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {!programOnly ? (
+                <>
               <label className="block text-sm">
                 <span className="mb-1 block font-bold text-primary-900">المحافظة *</span>
                 <select
@@ -519,6 +530,8 @@ export default function CheckoutView() {
                   rows={3}
                 />
               </label>
+                </>
+              ) : null}
               <label className="block text-sm sm:col-span-2">
                 <span className="mb-1 block font-bold text-primary-900">ملاحظات (اختياري)</span>
                 <textarea
@@ -761,7 +774,11 @@ export default function CheckoutView() {
           <div className="rounded-brand border border-accent-200 bg-accent-50 p-4 text-xs leading-6 text-gray-700">
             <p className="font-bold text-primary-900">الشحن إلى</p>
             <p className="mt-1">
-              {form.province ? `${form.province} — ${shipping.isFree ? "مجاني" : formatEGP(shipping.amount)}` : "لم تُختَر المحافظة بعد"}
+              {programOnly
+                ? "أونلاين — بدون شحن"
+                : form.province
+                  ? `${form.province} — ${shipping.isFree ? "مجاني" : formatEGP(shipping.amount)}`
+                  : "لم تُختَر المحافظة بعد"}
             </p>
           </div>
         </aside>
