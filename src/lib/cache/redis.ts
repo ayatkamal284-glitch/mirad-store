@@ -14,7 +14,7 @@ import { Redis } from "@upstash/redis"
 export const STOREFRONT_CACHE_TTL_SECONDS = 60
 export const REDIS_TIMEOUT_MS = 1500
 
-export const STOREFRONT_CACHE_PREFIX = "mirad:cache:storefront:v2"
+export const STOREFRONT_CACHE_PREFIX = "mirad:cache:storefront:v3"
 
 /** مفتاح كاش منفصل لكل براند حتى لا تتداخل بياناتهما. */
 export function storefrontCacheKey(brand: string | null | undefined): string {

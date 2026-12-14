@@ -494,7 +494,11 @@ const BRAND_FIELD_DEFAULTS: Partial<Record<BrandId, Record<string, string>>> = {
     "about.storyIntro":
       "DrEyYoO اتعمل عشان البنت تلاقي حل طبيعي واحد لكل يومها. كوباية الصبح للباور، وكوباية بالليل للروقان، وكوباية وقت البريود للراحة. احنا مؤمنين إن توازنك الأنثوي مش محتاج حلول معقدة، هو محتاج روتين بسيط، طبيعي، ومصمم ليكي.",
     "products.heading": "منتجات DrEyYoO",
+    "products.intro":
+      "تركيبات عشبية وأعشاب مفردة وعناية خارجية من DrEyYoO. اختاري القسم ثم تصفّحي الوزن والسعر والطعم وطريقة التحضير بالتفصيل.",
     "packages.heading": "باكدجات DrEyYoO",
+    "packages.intro":
+      "باكدجات موفرة وبرامج أونلاين من DrEyYoO، بمتابعة حقيقية وكروت استخدام تناسب احتياجك.",
     "contact.heading": "تواصلي مع DrEyYoO",
     "policies.heading": "الشحن والسياسات",
   },

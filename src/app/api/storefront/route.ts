@@ -79,7 +79,7 @@ export async function GET(request: Request) {
     ] = await Promise.all([
       dbQuery<CatalogRow>(
         `SELECT * FROM catalog_items
-         WHERE brand_id = $1 AND COALESCE(is_deleted, 0) = 0
+         WHERE brand_id = $1
          ORDER BY sort_order ASC, id ASC`,
         [brand],
       ),
@@ -115,15 +115,14 @@ export async function GET(request: Request) {
       ),
     ])
 
-    const catalogItems = catalogRows.map(rowToCatalogItem)
     // الكتالوج الأساسي الثابت لكل براند على حدة.
     const baseCatalog = brand === "mirad" ? miradItems : dreyyooItems
-    const baseIds = new Set(baseCatalog.map((item) => item.id))
-    const matchedBase = new Set<number>()
+    const deletedBase = new Set<number>()
     const overrides: Record<string, CatalogOverride> = {}
     const custom = []
 
-    for (const item of catalogItems) {
+    for (const row of catalogRows) {
+      const item = rowToCatalogItem(row)
       const base =
         baseCatalog.find((entry) => entry.id === item.id) ??
         baseCatalog.find((entry) => entry.name === item.name) ??
@@ -131,15 +130,22 @@ export async function GET(request: Request) {
           entry.variants.some((variant) => variant.sku === item.variants[0]?.sku),
         ) ??
         null
+
+      // الحذف الناعم الصريح فقط هو ما يخفي الصنف الأساسي.
+      // غياب الصف من قاعدة البيانات لا يعني الحذف (مهم لبراند لم يُبذر بعد).
+      if (row.is_deleted) {
+        if (base) deletedBase.add(base.id)
+        continue
+      }
+
       if (base) {
-        matchedBase.add(base.id)
         const { id: _id, slug: _slug, type: _type, ...editable } = item
         overrides[String(base.id)] = editable
       } else {
         custom.push(item)
       }
     }
-    const deleted = [...baseIds].filter((id) => !matchedBase.has(id))
+    const deleted = [...deletedBase]
 
     const pageContent: PageContentMap = {}
     for (const row of pageRows) {
