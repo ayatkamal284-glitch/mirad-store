@@ -107,7 +107,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <StoreDataSync />
       <AdminDataSync />
       <header className="sticky top-0 z-40 border-b border-primary-800 bg-primary-900 text-white shadow-sm">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:py-4">
           <Link href="/admin/" className="flex items-center gap-3" aria-label="لوحة تحكم مِيرَاد">
             <img
               src="/images/mirad/logo-mirad.jpg"
@@ -125,8 +125,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <div className="text-sm font-bold">{user.full_name_ar}</div>
               <div className="text-[11px] text-primary-100">
                 {ROLE_LABELS[user.role] ?? user.role}
-                <span className="mx-1">•</span>
-                <span className="numeric" dir="ltr">{user.email}</span>
+                <span className="mx-1 hidden sm:inline">•</span>
+                <span className="numeric hidden sm:inline" dir="ltr">{user.email}</span>
               </div>
             </div>
             <Link
@@ -145,15 +145,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
         </div>
 
-        <nav className="border-t border-primary-800 bg-primary-950/40" aria-label="تنقل لوحة التحكم">
-          <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-3 py-2">
+        <nav className="border-t border-primary-800 bg-primary-950/50" aria-label="تنقل لوحة التحكم">
+          <div className="mx-auto flex max-w-7xl snap-x gap-1.5 overflow-x-auto px-3 py-2.5">
             {visibleNav.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`whitespace-nowrap rounded-brand px-3 py-2 text-sm font-medium transition-colors ${
+                aria-current={isActive(item) ? "page" : undefined}
+                className={`snap-start whitespace-nowrap rounded-brand px-3 py-2 text-[13px] font-medium transition-colors sm:text-sm ${
                   isActive(item)
-                    ? "bg-accent-500 text-primary-950"
+                    ? "bg-accent-500 text-primary-950 shadow-sm"
                     : "text-primary-100 hover:bg-primary-800 hover:text-white"
                 }`}
               >
