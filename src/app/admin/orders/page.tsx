@@ -660,6 +660,12 @@ function FragmentRow({
                 </div>
 
                 <div className="mt-3 flex flex-wrap gap-2">
+                  <Link
+                    href="/admin/followups/"
+                    className="rounded-brand border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-bold text-primary-800 hover:bg-primary-100"
+                  >
+                    سجل متابعة 4 أسابيع
+                  </Link>
                   <a
                     href={buildOrderWhatsAppUrl(order)}
                     target="_blank"
