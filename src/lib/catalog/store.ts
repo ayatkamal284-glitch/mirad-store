@@ -209,6 +209,25 @@ export function saveCatalogItem(item: MiradItem): MiradItem {
   return item
 }
 
+/** نسخة جديدة من صنف داخل نفس البراند (خيارات وصور ومحتويات ومراجع منسوخة). */
+export function duplicateCatalogItem(item: MiradItem): MiradItem {
+  const stamp = Date.now()
+  return {
+    ...item,
+    id: nextCatalogId(),
+    slug: `${item.slug}-copy-${stamp}`,
+    name: `${item.name} (نسخة)`,
+    variants: item.variants.map((variant, index) => ({
+      ...variant,
+      id: `${variant.id}-copy-${stamp}-${index}`,
+      sku: `${variant.sku}-COPY-${stamp}-${index}`,
+    })),
+    image_urls: item.image_urls ? [...item.image_urls] : undefined,
+    package_item_ids: item.package_item_ids ? [...item.package_item_ids] : undefined,
+    package_contents: [...item.package_contents],
+  }
+}
+
 export function deleteCatalogItem(id: number): void {
   const state = readState()
   state.custom = state.custom.filter((item) => item.id !== id)

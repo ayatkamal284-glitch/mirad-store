@@ -23,6 +23,7 @@ import {
   commaToArray,
   createEmptyItem,
   deleteCatalogItem,
+  duplicateCatalogItem,
   getItemHref,
   hasCatalogCustomizations,
   itemStock,
@@ -218,6 +219,8 @@ export function CatalogManager({ kind }: Props) {
           />
         </section>
 
+        <BulkEditor items={source} />
+
         <section className="overflow-hidden rounded-brand border border-primary-200 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
             <h2 className="font-bold text-primary-950">
@@ -371,6 +374,166 @@ export function CatalogManager({ kind }: Props) {
         </p>
       </div>
     </main>
+  )
+}
+
+function BulkEditor({ items }: { items: MiradItem[] }) {
+  const [selected, setSelected] = useState<number[]>([])
+  const [action, setAction] = useState<"availability" | "featured" | "price" | "stock">(
+    "availability",
+  )
+  const [availability, setAvailability] = useState<MiradItem["availability"]>("available")
+  const [featured, setFeatured] = useState(true)
+  const [percent, setPercent] = useState("")
+  const [stock, setStock] = useState("")
+  const [message, setMessage] = useState<string | null>(null)
+
+  const toggle = (id: number) =>
+    setSelected((current) =>
+      current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id],
+    )
+
+  const apply = () => {
+    if (selected.length === 0) {
+      setMessage("اختاري عنصراً واحداً على الأقل.")
+      return
+    }
+    const percentValue = Number(percent)
+    const stockValue = Number(stock)
+    if (action === "price" && (!Number.isFinite(percentValue) || percentValue === 0)) {
+      setMessage("اكتبي نسبة سعر صحيحة (مثال: -10).")
+      return
+    }
+    if (action === "stock" && (!Number.isFinite(stockValue) || stockValue < 0)) {
+      setMessage("اكتبي مخزوناً صحيحاً.")
+      return
+    }
+    let count = 0
+    for (const id of selected) {
+      const item = items.find((entry) => entry.id === id)
+      if (!item) continue
+      let next: MiradItem = item
+      if (action === "availability") next = { ...item, availability }
+      else if (action === "featured") next = { ...item, is_featured: featured }
+      else if (action === "price") {
+        next = {
+          ...item,
+          variants: item.variants.map((variant) => ({
+            ...variant,
+            price: Math.max(0, Math.round(variant.price * (1 + percentValue / 100))),
+          })),
+        }
+      } else {
+        next = {
+          ...item,
+          variants: item.variants.map((variant) => ({
+            ...variant,
+            stock_quantity: Math.floor(stockValue),
+          })),
+        }
+      }
+      saveCatalogItem(next)
+      count += 1
+    }
+    setSelected([])
+    setMessage(`تم تحديث ${count} عنصراً في البراند النشط.`)
+  }
+
+  return (
+    <section className="card mb-5">
+      <h2 className="font-bold text-primary-950">تحديث جماعي</h2>
+      <p className="mt-1 text-xs text-gray-500">
+        اختاري العناصر ثم طبّقي التغيير على البراند النشط فقط.
+      </p>
+      <div className="mt-3 max-h-44 space-y-1 overflow-y-auto rounded-brand border border-gray-100 p-2">
+        {items.length === 0 ? (
+          <p className="text-xs text-gray-500">لا توجد عناصر.</p>
+        ) : (
+          items.map((item) => (
+            <label key={item.id} className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={selected.includes(item.id)}
+                onChange={() => toggle(item.id)}
+              />
+              <span className="flex-1">{item.name}</span>
+              <span className="text-gray-400">#{item.id}</span>
+            </label>
+          ))
+        )}
+      </div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="block text-xs">
+          الإجراء
+          <select
+            value={action}
+            onChange={(event) => setAction(event.target.value as typeof action)}
+            className="input-field py-1"
+          >
+            <option value="availability">حالة التوفر</option>
+            <option value="featured">التمييز</option>
+            <option value="price">تعديل السعر بنسبة</option>
+            <option value="stock">ضبط المخزون</option>
+          </select>
+        </label>
+        {action === "availability" ? (
+          <label className="block text-xs">
+            الحالة
+            <select
+              value={availability}
+              onChange={(event) =>
+                setAvailability(event.target.value as MiradItem["availability"])
+              }
+              className="input-field py-1"
+            >
+              <option value="available">متوفر</option>
+              <option value="out_of_stock">نفذت الكمية</option>
+              <option value="hidden">مخفي</option>
+            </select>
+          </label>
+        ) : null}
+        {action === "featured" ? (
+          <label className="flex items-center gap-2 pt-4 text-xs">
+            <input
+              type="checkbox"
+              checked={featured}
+              onChange={(event) => setFeatured(event.target.checked)}
+            />
+            مميز بالرئيسية
+          </label>
+        ) : null}
+        {action === "price" ? (
+          <label className="block text-xs">
+            النسبة %
+            <input
+              value={percent}
+              onChange={(event) => setPercent(event.target.value)}
+              type="number"
+              className="input-field py-1"
+              placeholder="مثال: -10"
+            />
+          </label>
+        ) : null}
+        {action === "stock" ? (
+          <label className="block text-xs">
+            المخزون لكل خيار
+            <input
+              value={stock}
+              onChange={(event) => setStock(event.target.value)}
+              type="number"
+              min={0}
+              className="input-field py-1"
+            />
+          </label>
+        ) : null}
+        <div className="flex items-end">
+          <button type="button" onClick={apply} className="btn-primary px-4 py-2 text-xs">
+            تطبيق على المحدد
+          </button>
+        </div>
+      </div>
+      {message ? <p className="mt-2 text-xs font-bold text-primary-700">{message}</p> : null}
+    </section>
   )
 }
 
@@ -950,6 +1113,15 @@ function ItemEditor({
         >
           إلغاء
         </button>
+        {!isNew ? (
+          <button
+            type="button"
+            onClick={() => onSaved(duplicateCatalogItem(form))}
+            className="rounded bg-primary-100 px-4 py-2 text-sm font-bold text-primary-800 hover:bg-primary-200"
+          >
+            تكرار
+          </button>
+        ) : null}
       </div>
     </section>
   )
