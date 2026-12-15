@@ -52,6 +52,7 @@ export type EditableItemFields = Pick<
   | "is_featured"
   | "free_shipping"
   | "package_contents"
+  | "package_item_ids"
   | "usage_card"
   | "follow_up_card"
   | "discount_card"
@@ -185,6 +186,7 @@ export function saveCatalogItem(item: MiradItem): MiradItem {
       is_featured: item.is_featured,
       free_shipping: item.free_shipping,
       package_contents: item.package_contents,
+      package_item_ids: item.package_item_ids,
       usage_card: item.usage_card,
       follow_up_card: item.follow_up_card,
       discount_card: item.discount_card,

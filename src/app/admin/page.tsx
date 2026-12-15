@@ -21,6 +21,10 @@ import { useActiveBrand } from "@/lib/brand/use-brand"
 import { getJson } from "@/lib/api/client"
 import { useEffectiveCatalog } from "@/lib/catalog/store"
 import { rowToFollowup, weeksCompleted, type FollowupRow } from "@/lib/admin/followups"
+import { BRANDS } from "@/lib/brand/brand"
+import { getItemImages } from "@/lib/catalog/mirad"
+import { readShippingSettings } from "@/lib/shipping/egypt"
+import { listCoupons } from "@/lib/coupons/coupons"
 import {
   ORDER_STATUS_META,
   PAYMENT_METHOD_LABELS,
@@ -65,7 +69,7 @@ export default function AdminDashboardPage() {
   const [customers, setCustomers] = useState<CustomerProfile[]>([])
   const { brand } = useActiveBrand()
   const activeBrand = brand ?? "mirad"
-  const { packages } = useEffectiveCatalog()
+  const { items, packages } = useEffectiveCatalog()
   const [followupsDue, setFollowupsDue] = useState<number | null>(null)
 
   useEffect(() => {
@@ -97,6 +101,26 @@ export default function AdminDashboardPage() {
       ).length,
     [packages],
   )
+
+  const brandReadiness = useMemo(() => {
+    const missingImages = items.filter((item) => getItemImages(item).length === 0).length
+    const outOfStock = items.filter((item) => item.availability === "out_of_stock").length
+    const hidden = items.filter((item) => item.availability === "hidden").length
+    const shipping = readShippingSettings()
+    const activeCoupons = listCoupons().filter((coupon) => coupon.isActive).length
+    return [
+      { label: "عناصر بدون صور", value: missingImages, ok: missingImages === 0 },
+      { label: "عناصر نفدت", value: outOfStock, ok: outOfStock === 0 },
+      { label: "عناصر مخفية", value: hidden, ok: hidden === 0 },
+      {
+        label: "حد الشحن المجاني",
+        value: shipping.freeShippingThreshold === null ? "غير مضبوط" : `${shipping.freeShippingThreshold} ج`,
+        ok: shipping.freeShippingThreshold !== null,
+      },
+      { label: "كوبونات فعالة", value: activeCoupons, ok: activeCoupons > 0 },
+      { label: "برامج أونلاين", value: activePrograms, ok: activePrograms > 0 },
+    ]
+  }, [items, activePrograms])
 
   useEffect(() => {
     const syncAuth = () => setUser(getCurrentUser())
@@ -264,6 +288,35 @@ export default function AdminDashboardPage() {
             <div className="mt-1 text-xl font-bold text-primary-950">
               {followupsDue === null ? "—" : followupsDue}
             </div>
+          </div>
+        </section>
+
+        <section className="card mb-6">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="font-bold text-primary-950">
+              جاهزية البراند: {BRANDS[activeBrand].nameAr}
+            </h2>
+            <Link
+              href="/admin/settings/"
+              className="text-xs font-medium text-primary-700 hover:underline"
+            >
+              الإعدادات
+            </Link>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {brandReadiness.map((entry) => (
+              <div
+                key={entry.label}
+                className={`flex items-center justify-between gap-2 rounded-brand border px-3 py-2 text-xs ${
+                  entry.ok
+                    ? "border-green-200 bg-green-50 text-green-800"
+                    : "border-amber-200 bg-amber-50 text-amber-900"
+                }`}
+              >
+                <span>{entry.label}</span>
+                <strong className="numeric">{entry.value}</strong>
+              </div>
+            ))}
           </div>
         </section>
 

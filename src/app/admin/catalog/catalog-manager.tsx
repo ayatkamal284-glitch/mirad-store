@@ -12,6 +12,7 @@ import { useMemo, useState } from "react"
 import Link from "next/link"
 import { uploadImage } from "@/lib/api/client"
 import { isDreyyooSection } from "@/lib/catalog/dreyyoo"
+import { packagePricingHealth } from "@/lib/admin/package-health"
 import { BRANDS, getActiveBrand } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
 import { safeImageUrl } from "@/lib/security/urls"
@@ -193,6 +194,7 @@ export function CatalogManager({ kind }: Props) {
             isNew={isNew}
             kind={kind}
             sectionOptions={sectionOptions}
+            allProducts={products}
             onCancel={() => {
               setEditing(null)
               setIsNew(false)
@@ -419,6 +421,7 @@ function ItemEditor({
   isNew,
   kind,
   sectionOptions,
+  allProducts,
   onCancel,
   onSaved,
   onError,
@@ -427,6 +430,7 @@ function ItemEditor({
   isNew: boolean
   kind: "product" | "package"
   sectionOptions: Array<[string, string]>
+  allProducts: MiradItem[]
   onCancel: () => void
   onSaved: (item: MiradItem) => void
   onError: (text: string) => void
@@ -592,6 +596,65 @@ function ItemEditor({
             </select>
           </Field>
         ) : null}
+
+        {kind === "package" ? (
+          <Field label="مكونات الباكدج (منتجات مرتبطة)">
+            <div className="grid max-h-48 gap-1 overflow-y-auto rounded-brand border border-gray-100 p-2 sm:grid-cols-2">
+              {allProducts.length === 0 ? (
+                <p className="text-xs text-gray-500">لا توجد منتجات في هذا البراند بعد.</p>
+              ) : (
+                allProducts.map((entry) => (
+                  <label key={entry.id} className="flex items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={(form.package_item_ids ?? []).includes(entry.id)}
+                      onChange={(event) => {
+                        const current = form.package_item_ids ?? []
+                        patch({
+                          package_item_ids: event.target.checked
+                            ? [...current, entry.id]
+                            : current.filter((id) => id !== entry.id),
+                        })
+                      }}
+                    />
+                    <span className="flex-1">{entry.name}</span>
+                    <span className="text-gray-500">{entry.variants[0]?.price ?? 0} ج</span>
+                  </label>
+                ))
+              )}
+            </div>
+          </Field>
+        ) : null}
+
+        {kind === "package"
+          ? (() => {
+              const health = packagePricingHealth(form, allProducts)
+              if (!health.hasComponents) return null
+              return (
+                <div
+                  className={`rounded-brand border px-3 py-2 text-xs leading-6 ${
+                    health.warning
+                      ? "border-amber-300 bg-amber-50 text-amber-900"
+                      : "border-green-200 bg-green-50 text-green-800"
+                  }`}
+                >
+                  <p className="font-bold">صحة تسعير الباكدج</p>
+                  <p>
+                    مجموع المكونات: {health.componentsTotal} ج | سعر الباكدج:{" "}
+                    {health.packagePrice} ج
+                    {health.compareAtPrice !== null
+                      ? ` | السعر السابق: ${health.compareAtPrice} ج`
+                      : ""}
+                  </p>
+                  {health.warning ? (
+                    health.reasons.map((reason) => <p key={reason}>- {reason}</p>)
+                  ) : (
+                    <p>- التسعير متسق مع المكونات.</p>
+                  )}
+                </div>
+              )
+            })()
+          : null}
 
         <Field label="حالة الصنف">
           <select

@@ -59,6 +59,8 @@ export type MiradItem = {
   is_featured: boolean
   free_shipping: boolean
   package_contents: string[]
+  /** مراجع منتجات حقيقية داخل نفس البراند (لحساب صحة تسعير الباكدج). */
+  package_item_ids?: number[]
   usage_card: string[]
   follow_up_card: string[]
   discount_card: string | null
