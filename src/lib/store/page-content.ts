@@ -195,6 +195,18 @@ export const PAGE_CONTENT_SCHEMA: PageSchema[] = [
         role: "title",
         defaultValue: "محتارة من أين تبدئين؟",
       },
+      {
+        key: "availableBadge",
+        label: "شارة: متوفر",
+        role: "body",
+        defaultValue: "متوفر",
+      },
+      {
+        key: "outOfStockBadge",
+        label: "شارة: نفذت الكمية",
+        role: "body",
+        defaultValue: "نفذت الكمية",
+      },
     ],
   },
   {

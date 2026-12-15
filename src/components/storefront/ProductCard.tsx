@@ -14,6 +14,7 @@ import { getItemHref } from "@/lib/catalog/store"
 import { isDreyyooSection } from "@/lib/catalog/dreyyoo"
 import { QuickAddButton } from "./QuickAddButton"
 import { CardImageCarousel } from "./CardImageCarousel"
+import { usePageField } from "@/lib/store/page-content"
 
 const SECTION_LABELS: Record<string, string> = {
   hair: "العناية بالشعر",
@@ -36,6 +37,8 @@ export function ProductCard({ item }: { item: MiradItem }) {
   const hidden = item.availability === "hidden"
   const href = getItemHref(item)
   const itemBrand = isDreyyooSection(item.section) ? "DrEyYoO" : "مِيرَاد"
+  const availableLabel = usePageField("products", "availableBadge")
+  const outOfStockLabel = usePageField("products", "outOfStockBadge")
 
   if (hidden) return null
 
@@ -77,9 +80,9 @@ export function ProductCard({ item }: { item: MiradItem }) {
 
         <div className="mt-3 flex items-center gap-2">
           {available ? (
-            <span className="rounded-full bg-primary-100 px-3 py-1 text-xs font-bold text-primary-800">متوفر</span>
+            <span className="rounded-full bg-primary-100 px-3 py-1 text-xs font-bold text-primary-800">{availableLabel}</span>
           ) : (
-            <span className="rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-700">نفذت الكمية</span>
+            <span className="rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-700">{outOfStockLabel}</span>
           )}
           {item.free_shipping && (
             <span className="rounded-full bg-accent-100 px-3 py-1 text-xs font-bold text-accent-800">شحن مجاني</span>
