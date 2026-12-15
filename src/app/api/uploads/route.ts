@@ -10,6 +10,7 @@ import {
   ALLOWED_IMAGE_TYPES,
   MAX_UPLOAD_BYTES,
   extensionForType,
+  fileContentMatchesType,
   isAllowedType,
   isBlobConfigured,
   sanitizeFileName,
@@ -42,11 +43,16 @@ export async function POST(request: Request) {
       return jsonError("نوع الملف غير مدعوم. استخدمي صورة JPEG أو PNG أو WebP أو GIF أو AVIF.")
     }
 
+    const bytes = Buffer.from(await file.arrayBuffer())
+    if (!fileContentMatchesType(bytes, file.type)) {
+      return jsonError("محتوى الملف لا يطابق نوعه المعلن.")
+    }
+
     const extension = extensionForType(file.type)
     const base = sanitizeFileName(file.name.replace(/\.[^.]+$/, "")) || "image"
     const blob = await uploadToBlob({
       pathname: `uploads/${Date.now()}-${base}.${extension}`,
-      body: file,
+      body: bytes,
       contentType: file.type,
     })
     return Response.json({

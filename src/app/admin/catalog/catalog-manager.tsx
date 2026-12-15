@@ -14,6 +14,7 @@ import { uploadImage } from "@/lib/api/client"
 import { isDreyyooSection } from "@/lib/catalog/dreyyoo"
 import { BRANDS, getActiveBrand } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
+import { safeImageUrl } from "@/lib/security/urls"
 import {
   AVAILABILITY_META,
   SECTION_LABELS,
@@ -613,7 +614,7 @@ function ItemEditor({
                   className="flex flex-wrap items-center gap-2 rounded-brand border border-gray-100 p-2"
                 >
                   <img
-                    src={url}
+                    src={safeImageUrl(url)}
                     alt=""
                     className="h-12 w-12 rounded border border-gray-200 object-cover"
                   />

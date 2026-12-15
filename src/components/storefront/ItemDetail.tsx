@@ -13,6 +13,7 @@ import { submitStockNotification } from "@/lib/catalog/forms"
 import { addToCart, createCartItem } from "@/lib/cart/cart"
 import { Stars, RatingSummary } from "./Stars"
 import { ReviewForm } from "./ReviewForm"
+import { safeImageUrl } from "@/lib/security/urls"
 
 const SECTION_LABELS: Record<string, string> = {
   hair: "العناية بالشعر",
@@ -71,14 +72,14 @@ export function ItemDetail({
   const outOfStock = itemOutOfStock || variantOutOfStock
 
   const [added, setAdded] = useState(false)
-  const images = getItemImages(item)
+  const images = getItemImages(item).map(safeImageUrl).filter(Boolean)
   const [imageIndex, setImageIndex] = useState(0)
 
   useEffect(() => {
     setImageIndex(0)
   }, [item.id])
 
-  const activeImage = images[Math.min(imageIndex, Math.max(0, images.length - 1))] ?? item.image_url
+  const activeImage = images[Math.min(imageIndex, Math.max(0, images.length - 1))] ?? BRANDS[brand ?? "mirad"].logoUrl
   const [notifyName, setNotifyName] = useState("")
   const [notifyPhone, setNotifyPhone] = useState("")
   const [notifyEmail, setNotifyEmail] = useState("")

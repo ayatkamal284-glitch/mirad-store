@@ -9,6 +9,7 @@
 import { useEffect, useState } from "react"
 import { InstagramIcon, PhoneIcon } from "@/components/ui/Icons"
 import { BRAND_UPDATED_EVENT } from "@/lib/brand/brand"
+import { safeHref } from "@/lib/security/urls"
 import {
   DEFAULT_STORE_CONTENT,
   STORE_CONTENT_UPDATED_EVENT,
@@ -34,15 +35,16 @@ export function FloatingContactButtons() {
   }, [])
 
   const whatsappUrl = whatsAppUrlFrom(content.whatsappNumber)
+  const instagramUrl = safeHref(content.instagramUrl)
 
   return (
     <div
       className="fixed bottom-4 left-4 z-50 flex flex-col items-center gap-2"
       aria-label="تواصل سريع"
     >
-      {content.instagramUrl ? (
+      {instagramUrl ? (
         <a
-          href={content.instagramUrl}
+          href={instagramUrl}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="إنستغرام"

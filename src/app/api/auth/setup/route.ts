@@ -18,6 +18,7 @@ import {
 } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
 import { dbMutate, dbQuery, isDatabaseConfigured } from "@/lib/db/neon"
+import { enforceRateLimit } from "@/lib/cache/rate-limit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -51,6 +52,10 @@ export async function POST(request: Request) {
   const email = normalizeEmail(body?.email ?? "")
   const password = body?.password ?? ""
   const confirmPassword = body?.confirmPassword ?? ""
+
+  // حماية من محاولات التخمين على نافذة أول دخول.
+  const limited = await enforceRateLimit(request, "setup", 10, 600, email)
+  if (limited) return limited
 
   const rows = await dbQuery<SetupRow>(
     `SELECT id, email, role, full_name_ar, brand_id, password_hash, password_set_at

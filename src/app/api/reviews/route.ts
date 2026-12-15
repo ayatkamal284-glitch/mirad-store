@@ -8,6 +8,7 @@ import { authorize } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
 import { dbMutate, dbQuery, isDatabaseConfigured } from "@/lib/db/neon"
 import { invalidateStorefrontCache } from "@/lib/cache/redis"
+import { enforceRateLimit } from "@/lib/cache/rate-limit"
 import { rowToStoreReview, type ReviewRow } from "@/lib/db/mappers"
 import type { StoreReview } from "@/lib/reviews/store"
 
@@ -48,6 +49,8 @@ export async function POST(request: Request) {
 
   try {
     if (action === "submit") {
+      const limited = await enforceRateLimit(request, "reviews", 10, 600)
+      if (limited) return limited
       const review = body?.review
       const itemId = Number(review?.itemId)
       const comment = (review?.comment ?? "").trim()

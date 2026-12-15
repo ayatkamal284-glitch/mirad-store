@@ -11,6 +11,7 @@ import {
   ALLOWED_RECEIPT_TYPES,
   MAX_UPLOAD_BYTES,
   extensionForType,
+  fileContentMatchesType,
   isAllowedType,
   isBlobConfigured,
   sanitizeFileName,
@@ -92,6 +93,9 @@ export async function POST(request: Request) {
     if (buffer.length > MAX_UPLOAD_BYTES) return jsonError("حجم الإيصال أكبر من 5 ميجابايت.", 413)
     if (!isAllowedType(contentType, ALLOWED_RECEIPT_TYPES)) {
       return jsonError("نوع الإيصال غير مدعوم (صورة أو PDF فقط).")
+    }
+    if (!fileContentMatchesType(buffer, contentType)) {
+      return jsonError("محتوى الإيصال لا يطابق نوعه المعلن.")
     }
 
     const order = await dbMutate<{ id: number; customer_phone: string | null }>(

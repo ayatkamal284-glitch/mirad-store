@@ -8,6 +8,7 @@
 
 import Link from "next/link"
 import { useState } from "react"
+import { safeImageUrl } from "@/lib/security/urls"
 
 export function CardImageCarousel({
   href,
@@ -22,7 +23,7 @@ export function CardImageCarousel({
   heightClass?: string
   badge?: React.ReactNode
 }) {
-  const safeImages = images.filter(Boolean).slice(0, 10)
+  const safeImages = images.map(safeImageUrl).filter(Boolean).slice(0, 10)
   const [index, setIndex] = useState(0)
 
   if (safeImages.length === 0) return null

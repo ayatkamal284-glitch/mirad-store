@@ -14,11 +14,14 @@ import {
 import { usePageField } from "@/lib/store/page-content"
 import { BRANDS } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
+import { safeHref } from "@/lib/security/urls"
 
 export function StoreFooter() {
   const [content, setContent] = useState<StoreContentSettings>(DEFAULT_STORE_CONTENT)
   const { brand } = useActiveBrand()
   const brandInfo = BRANDS[brand ?? "mirad"]
+  const instagramUrl = safeHref(content.instagramUrl)
+  const facebookUrl = safeHref(content.facebookUrl)
   const footerAbout = usePageField("site", "footerAbout")
   const footerTagline = usePageField("site", "footerTagline")
   const footerBrandLine = usePageField("site", "footerBrandLine")
@@ -97,17 +100,17 @@ export function StoreFooter() {
                 <span dir="ltr" className="numeric">{formatPhoneDisplay(content.whatsappNumber)}</span>
               </a>
             </li>
-            {content.instagramUrl ? (
+            {instagramUrl ? (
               <li>
-                <a className="flex items-center gap-2 hover:text-white" href={content.instagramUrl} target="_blank" rel="noopener noreferrer">
+                <a className="flex items-center gap-2 hover:text-white" href={instagramUrl} target="_blank" rel="noopener noreferrer">
                   <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary-800" aria-hidden="true">◎</span>
                   إنستغرام
                 </a>
               </li>
             ) : null}
-            {content.facebookUrl ? (
+            {facebookUrl ? (
               <li>
-                <a className="flex items-center gap-2 hover:text-white" href={content.facebookUrl} target="_blank" rel="noopener noreferrer">
+                <a className="flex items-center gap-2 hover:text-white" href={facebookUrl} target="_blank" rel="noopener noreferrer">
                   <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary-800" aria-hidden="true">f</span>
                   فيسبوك
                 </a>

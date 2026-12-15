@@ -10,6 +10,9 @@ import { useEffect, useState } from "react"
 import { useBannerConfig, type BannerSlot } from "@/lib/store/banners"
 import { useEmojisVisible } from "@/lib/store/page-content"
 import { stripEmoji } from "@/lib/store/emoji"
+import { safeHref, safeImageUrl } from "@/lib/security/urls"
+import { BRANDS } from "@/lib/brand/brand"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 
 export function SectionBanner({
   slot,
@@ -20,6 +23,8 @@ export function SectionBanner({
 }) {
   const config = useBannerConfig(slot)
   const showEmojis = useEmojisVisible()
+  const { brand } = useActiveBrand()
+  const fallbackImage = BRANDS[brand ?? "mirad"].logoUrl
   const slides = config.slides.filter((slide) => slide.isActive !== false).slice(0, 10)
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -58,10 +63,12 @@ export function SectionBanner({
           const isActive = slideIndex === index
           const displayTitle = showEmojis ? slide.title : stripEmoji(slide.title)
           const displaySubtitle = showEmojis ? slide.subtitle : stripEmoji(slide.subtitle)
+          const imageUrl = safeImageUrl(slide.image_url) || fallbackImage
+          const linkUrl = safeHref(slide.link_url)
           const media = (
             <img
-              src={slide.image_url}
-              alt={slide.alt || slide.title || "بانر مِيرَاد"}
+              src={imageUrl}
+              alt={slide.alt || slide.title || "بانر المتجر"}
               className="h-full w-full object-cover"
               loading={slideIndex === 0 ? "eager" : "lazy"}
             />
@@ -74,12 +81,12 @@ export function SectionBanner({
               }`}
               aria-hidden={!isActive}
             >
-              {slide.link_url ? (
+              {linkUrl ? (
                 <a
-                  href={slide.link_url}
+                  href={linkUrl}
                   className="block h-full w-full"
-                  target={slide.link_url.startsWith("http") ? "_blank" : undefined}
-                  rel={slide.link_url.startsWith("http") ? "noopener noreferrer" : undefined}
+                  target={linkUrl.startsWith("http") ? "_blank" : undefined}
+                  rel={linkUrl.startsWith("http") ? "noopener noreferrer" : undefined}
                   tabIndex={isActive ? 0 : -1}
                 >
                   {media}

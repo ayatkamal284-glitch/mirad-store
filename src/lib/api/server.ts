@@ -17,8 +17,14 @@ export function apiError(error: unknown): NextResponse {
   if (error instanceof DatabaseNotConfiguredError) {
     return jsonError(error.message, 503)
   }
-  console.error("[api]", error)
-  const message = error instanceof Error ? error.message : "خطأ غير متوقع"
+  // لا نسجّل سلاسل الاتصال أو التوكنات في السجلات.
+  const raw = error instanceof Error ? error.message : String(error)
+  const safe = raw
+    .replace(/postgres(ql)?:\/\/[^\s"']+/gi, "[database-url]")
+    .replace(/(password|secret|token|apikey|api_key)\s*[=:]\s*[^\s,;"']+/gi, "$1=[redacted]")
+    .slice(0, 500)
+  console.error("[api]", safe)
+  const message = raw
   if (/duplicate key|unique constraint/i.test(message)) {
     return jsonError("هذا السجل موجود بالفعل.", 409)
   }

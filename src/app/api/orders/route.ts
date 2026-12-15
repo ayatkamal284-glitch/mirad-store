@@ -9,6 +9,7 @@ import { dbQuery, isDatabaseConfigured } from "@/lib/db/neon"
 import { enforceRateLimit } from "@/lib/cache/rate-limit"
 import { invalidateStorefrontCache } from "@/lib/cache/redis"
 import { saveOrderRow, upsertCustomerRow } from "@/lib/db/order-writes"
+import { expectedShippingAmount, loadBrandShippingSettings } from "@/lib/shipping/server"
 import { rowToOrderRecord, type OrderItemRow, type OrderRow } from "@/lib/db/mappers"
 import type { CustomerProfile, OrderRecord } from "@/lib/checkout/orders"
 
@@ -33,16 +34,115 @@ export async function POST(request: Request) {
     return jsonError("علامة تجارية غير معروفة.", 403)
   }
   if (order.items.length === 0) return jsonError("لا يمكن حفظ طلب بدون بنود.")
+  if (order.items.length > 100) return jsonError("عدد بنود الطلب كبير جداً.")
   if (!order.customer_phone?.trim()) return jsonError("رقم هاتف العميلة مطلوب.")
-  const programOnly = order.items.every(
+  if ((order.customer_name_ar ?? "").trim().length > 120) return jsonError("اسم العميلة طويل جداً.")
+  if ((order.address_detail ?? "").length > 500) return jsonError("العنوان طويل جداً.")
+  if ((order.notes_ar ?? "").length > 1000) return jsonError("الملاحظات طويلة جداً.")
+  if ((order.province ?? "").length > 80 || (order.city ?? "").length > 80) {
+    return jsonError("بيانات المكان غير صالحة.")
+  }
+
+  // التحقق من البنود والأسعار
+  let itemsSubtotal = 0
+  for (const line of order.items) {
+    const quantity = Number(line.quantity)
+    const unitPrice = Number(line.unitPrice)
+    const lineTotal = Number(line.lineTotal)
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+      return jsonError("كمية بند غير صالحة.")
+    }
+    if (!Number.isFinite(unitPrice) || unitPrice < 0) return jsonError("سعر بند غير صالح.")
+    if (!Number.isFinite(lineTotal) || Math.abs(lineTotal - unitPrice * quantity) > 1) {
+      return jsonError("إجمالي بند غير متسق.")
+    }
+    itemsSubtotal += unitPrice * quantity
+  }
+  if (Math.abs(itemsSubtotal - Number(order.subtotal)) > 1) {
+    return jsonError("المجموع الفرعي غير متسق مع بنود الطلب.")
+  }
+
+  const discount = Number(order.discount_amount)
+  const shippingAmount = Number(order.shipping_amount)
+  if (!Number.isFinite(discount) || discount < 0 || discount > Number(order.subtotal) + 1) {
+    return jsonError("قيمة الخصم غير صالحة.")
+  }
+  if (!Number.isFinite(shippingAmount) || shippingAmount < 0) {
+    return jsonError("قيمة الشحن غير صالحة.")
+  }
+
+  const physicalLines = order.items.filter(
     (line) =>
-      line.section === "online-programs" || /^DREYYOO-PROGRAM/i.test(line.sku ?? ""),
+      line.section !== "online-programs" && !/^DREYYOO-PROGRAM/i.test(line.sku ?? ""),
   )
-  if (programOnly && Number(order.shipping_amount) !== 0) {
+  const programOnly = physicalLines.length === 0
+  if (programOnly && shippingAmount !== 0) {
     return jsonError("البرامج الأونلاين لا تتطلب شحن محافظات.")
   }
-  const expectedTotal =
-    Number(order.subtotal) - Number(order.discount_amount) + Number(order.shipping_amount)
+
+  // تحقق خادمي من الشحن بحسب المحافظة (العناصر المادية فقط).
+  if (!programOnly) {
+    if (!order.province?.trim()) return jsonError("المحافظة مطلوبة لطلبات الشحن.")
+    const shippingSettings = await loadBrandShippingSettings(order.brand_id)
+    const expectedShipping = expectedShippingAmount({
+      province: order.province,
+      physicalSubtotal: physicalLines.reduce(
+        (sum, line) => sum + Number(line.unitPrice) * Number(line.quantity),
+        0,
+      ),
+      hasFreeShippingItem: physicalLines.some((line) => Boolean(line.freeShipping)),
+      settings: shippingSettings,
+    })
+    if (expectedShipping === null) return jsonError("المحافظة غير معروفة.")
+    if (Math.abs(shippingAmount - expectedShipping) > 1) {
+      return jsonError("سعر الشحن لا يطابق المحافظة المحددة. حدّثي الصفحة وحاولي مرة أخرى.")
+    }
+  }
+
+  // تحقق الكوبون والخصم
+  if (order.coupon_code) {
+    const couponRows = await dbQuery<{
+      type: string
+      value: number
+      min_order_amount: number | null
+      max_uses: number | null
+      uses_count: number
+      is_active: number | boolean
+      expires_at: string | null
+    }>(
+      `SELECT type, value, min_order_amount, max_uses, uses_count, is_active, expires_at
+       FROM coupons WHERE brand_id = $1 AND upper(code) = upper($2) LIMIT 1`,
+      [order.brand_id, order.coupon_code],
+    )
+    const coupon = couponRows[0]
+    if (!coupon || !(coupon.is_active === true || coupon.is_active === 1)) {
+      return jsonError("الكوبون غير صالح.")
+    }
+    if (coupon.expires_at && new Date(coupon.expires_at).getTime() < Date.now()) {
+      return jsonError("انتهت صلاحية الكوبون.")
+    }
+    if (coupon.min_order_amount !== null && Number(order.subtotal) < Number(coupon.min_order_amount)) {
+      return jsonError("الكوبون لا ينطبق على مبلغ هذا الطلب.")
+    }
+    if (coupon.max_uses !== null && Number(coupon.uses_count) >= Number(coupon.max_uses)) {
+      return jsonError("انتهى عدد مرات استخدام الكوبون.")
+    }
+    const rawDiscount =
+      coupon.type === "percentage"
+        ? Math.round((Number(order.subtotal) * Number(coupon.value)) / 100)
+        : Number(coupon.value)
+    const expectedDiscount = Math.max(
+      0,
+      Math.min(rawDiscount, Number(order.subtotal)),
+    )
+    if (Math.abs(discount - expectedDiscount) > 1) {
+      return jsonError("قيمة الخصم غير متطابقة مع الكوبون.")
+    }
+  } else if (discount > 0) {
+    return jsonError("لا يمكن تطبيق خصم بدون كوبون صالح.")
+  }
+
+  const expectedTotal = Number(order.subtotal) - discount + shippingAmount
   if (
     !Number.isFinite(expectedTotal) ||
     Math.abs(expectedTotal - Number(order.total_amount)) > 1

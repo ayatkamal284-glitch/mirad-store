@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { ChatIcon } from "@/components/ui/Icons"
 import { BRANDS } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
+import { safeHref } from "@/lib/security/urls"
 import {
   DEFAULT_STORE_CONTENT,
   STORE_CONTENT_UPDATED_EVENT,
@@ -49,7 +50,7 @@ export function ContactChannels() {
       name: "إنستغرام",
       description: `تابعي جديد ${brandName}، آراء العميلات، ونصائح العناية الطبيعية.`,
       value: instagramHandle(content.instagramUrl),
-      href: content.instagramUrl,
+      href: safeHref(content.instagramUrl),
       action: "زيارة حساب إنستغرام",
       icon: "◎",
       ltr: false,
@@ -58,7 +59,7 @@ export function ContactChannels() {
       name: "فيسبوك",
       description: `صفحة ${brandName} على فيسبوك للمنشورات والعروض والتواصل.`,
       value: `صفحة ${brandName}`,
-      href: content.facebookUrl,
+      href: safeHref(content.facebookUrl),
       action: "زيارة صفحة فيسبوك",
       icon: "f",
       ltr: false,

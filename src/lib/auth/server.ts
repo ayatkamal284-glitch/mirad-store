@@ -45,7 +45,15 @@ type AdminRow = {
 }
 
 function sessionSecret(): string {
-  return process.env.SESSION_SECRET?.trim() || "mirad-dev-session-secret"
+  const explicit = process.env.SESSION_SECRET?.trim()
+  if (explicit) return explicit
+  // لا سر افتراضي معروف في الإنتاج: نشتق سراً فريداً من متغير خادم لا يظهر للعميل.
+  const dbUrl =
+    process.env.DATABASE_URL ?? process.env.POSTGRES_URL ?? process.env.DATABASE_URL_UNPOOLED
+  if (dbUrl) {
+    return createHash("sha256").update(`mirad-admin-session:${dbUrl}`).digest("hex")
+  }
+  return "mirad-dev-session-secret"
 }
 
 export function hashSessionToken(token: string): string {

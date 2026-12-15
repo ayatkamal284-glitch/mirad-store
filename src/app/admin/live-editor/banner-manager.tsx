@@ -12,6 +12,8 @@ import { useEffect, useState } from "react"
 import { uploadImage } from "@/lib/api/client"
 import { SectionBanner } from "@/components/storefront/SectionBanner"
 import { useActiveBrand } from "@/lib/brand/use-brand"
+import { BRANDS } from "@/lib/brand/brand"
+import { safeImageUrl } from "@/lib/security/urls"
 import {
   BANNER_SLOTS,
   BANNERS_UPDATED_EVENT,
@@ -81,6 +83,7 @@ export function BannerManager() {
   const [uploading, setUploading] = useState<string | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const { brand } = useActiveBrand()
+  const fallbackImage = BRANDS[brand ?? "mirad"].logoUrl
 
   useEffect(() => {
     const sync = () => setConfig(getBannerConfig(slot))
@@ -314,7 +317,7 @@ export function BannerManager() {
                 </label>
                 {draft.image_url ? (
                   <img
-                    src={draft.image_url}
+                    src={safeImageUrl(draft.image_url) || fallbackImage}
                     alt="معاينة البانر"
                     className="h-16 w-24 rounded-brand border border-gray-200 object-cover"
                   />
@@ -386,7 +389,7 @@ export function BannerManager() {
                     <div className="flex flex-wrap items-start gap-3">
                       <div className="space-y-1">
                         <img
-                          src={slide.image_url}
+                          src={safeImageUrl(slide.image_url) || fallbackImage}
                           alt={slide.alt}
                           className="h-20 w-28 rounded-brand border border-gray-100 object-cover"
                         />

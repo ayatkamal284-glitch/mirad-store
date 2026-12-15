@@ -8,6 +8,7 @@ import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
 import { dbQuery, isDatabaseConfigured } from "@/lib/db/neon"
 import { upsertCustomerRow } from "@/lib/db/order-writes"
 import { rowToCustomerProfile, type CustomerRow } from "@/lib/db/mappers"
+import { enforceRateLimit } from "@/lib/cache/rate-limit"
 import type { CustomerProfile } from "@/lib/checkout/orders"
 
 export const runtime = "nodejs"
@@ -19,6 +20,8 @@ export async function POST(request: Request) {
   }
   const body = await readJsonBody<{ customer?: CustomerProfile; brand_id?: string }>(request)
   if (!body?.customer?.phone) return jsonError("بيانات العميلة غير مكتملة.")
+  const limited = await enforceRateLimit(request, "customers", 20, 600)
+  if (limited) return limited
   const brand = body.brand_id === "dreyyoo" ? "dreyyoo" : body.customer.brand_id ?? "mirad"
   try {
     await upsertCustomerRow({ ...body.customer, brand_id: brand })

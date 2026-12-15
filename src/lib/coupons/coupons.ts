@@ -111,7 +111,10 @@ function readCustomCoupons(): CouponRule[] {
 export function listCoupons(): CouponRule[] {
   const custom = readCustomCoupons()
   const byCode = new Map<string, CouponRule>()
-  for (const coupon of DEFAULT_COUPONS) byCode.set(coupon.code, coupon)
+  // الكوبونات الافتراضية تخص مِيرَاد فقط؛ DrEyYoO يستخدم كوبوناته من قاعدة بياناته.
+  if (getActiveBrand() === "mirad") {
+    for (const coupon of DEFAULT_COUPONS) byCode.set(coupon.code, coupon)
+  }
   for (const coupon of custom) byCode.set(coupon.code, coupon)
   return Array.from(byCode.values())
 }
