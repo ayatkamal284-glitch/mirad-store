@@ -5,6 +5,7 @@ import { EditableText } from "@/components/storefront/EditableText"
 import { SectionBanner } from "@/components/storefront/SectionBanner"
 import { BrandLogo } from "@/components/storefront/BrandLogo"
 import { BrandHeroCaption } from "@/components/storefront/BrandHeroCaption"
+import { BrandStoryMedia } from "@/components/storefront/BrandStoryMedia"
 import { LeafIcon } from "@/components/ui/Icons"
 import { miradItems, miradPackages, miradProducts } from "@/lib/catalog/mirad"
 
@@ -219,7 +220,13 @@ export default function HomePage() {
       <section className="mx-auto max-w-7xl px-4 py-16">
         <div className="grid items-center gap-8 overflow-hidden rounded-brand bg-primary-900 text-white lg:grid-cols-2">
           <div className="p-8 sm:p-10">
-            <p className="text-sm font-bold text-accent-300">حكاية مِيرَاد</p>
+            <EditableText
+              page="home"
+              field="storyEyebrow"
+              as="p"
+              className="text-sm font-bold text-accent-300"
+              fallback="حكاية مِيرَاد"
+            />
             <EditableText
               page="home"
               field="storyTitle"
@@ -239,16 +246,10 @@ export default function HomePage() {
               href="/about/"
               className="mt-6 inline-flex rounded-brand bg-accent-500 px-6 py-3 text-sm font-bold text-primary-950 transition-colors hover:bg-accent-400"
             >
-              اقرئي الحكاية كاملة
+              <EditableText page="home" field="storyCta" fallback="اقرئي الحكاية كاملة" />
             </Link>
           </div>
-          <div className="h-full min-h-64 bg-primary-800">
-            <img
-              src="/images/mirad/sidr.jpg"
-              alt="أعشاب طبيعية من مِيرَاد"
-              className="h-full w-full object-cover"
-            />
-          </div>
+          <BrandStoryMedia />
         </div>
       </section>
 

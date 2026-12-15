@@ -73,6 +73,12 @@ export const PAGE_CONTENT_SCHEMA: PageSchema[] = [
           "في مِيرَاد نؤمن أن العناية الحقيقية تبدأ من مكوّنات بسيطة وصادقة. سدر، حناء، مشاط، أعشاب وزيوت طبيعية… وباكدجات جاهزة ترافقك خطوة بخطوة في روتين يشبهك.",
       },
       {
+        key: "storyEyebrow",
+        label: "النص الفرعي فوق عنوان الحكاية",
+        role: "body",
+        defaultValue: "حكاية مِيرَاد",
+      },
+      {
         key: "storyTitle",
         label: "عنوان قسم الحكاية",
         role: "title",
@@ -85,6 +91,24 @@ export const PAGE_CONTENT_SCHEMA: PageSchema[] = [
         multiline: true,
         defaultValue:
           "بدأت مِيرَاد من فكرة بسيطة: أن تجد كل امرأة عناية طبيعية صادقة، بمكوّنات مفهومة وطريقة استخدام واضحة. اسم «مِيرَاد» يحمل معنى العطاء والضيافة، وهو ما نقدّمه في كل عبوة: عطاء من الطبيعة، وضيافة في التفاصيل.",
+      },
+      {
+        key: "storyImageUrl",
+        label: "صورة قسم الحكاية (رابط)",
+        role: "body",
+        defaultValue: "/images/mirad/sidr.jpg",
+      },
+      {
+        key: "storyImageAlt",
+        label: "نص بديل لصورة الحكاية",
+        role: "body",
+        defaultValue: "أعشاب طبيعية من مِيرَاد",
+      },
+      {
+        key: "storyCta",
+        label: "زر «اقرئي الحكاية»",
+        role: "body",
+        defaultValue: "اقرئي الحكاية كاملة",
       },
       {
         key: "contactTitle",
@@ -484,9 +508,13 @@ const BRAND_FIELD_DEFAULTS: Partial<Record<BrandId, Record<string, string>>> = {
     "home.heroHighlight": "توازنك الأنثوي يبدأ من كوباية",
     "home.heroDescription":
       "أعشاب طبيعية 100 بالمئة، تركيبات مصممة ليكي. لباور يومك، وروقان ليلك، وراحتك وقت البريود.",
-    "home.storyTitle": "من الطبيعة إلى كوبك",
+    "home.storyTitle": "حكايتنا بدأت من كوباية",
     "home.storyBody":
-      "بدأت DrEyYoO من فكرة بسيطة: مشروبات عشبية صادقة، بمكوّنات واضحة وطريقة استخدام مفهومة، تصل إليك كما خرجت من الطبيعة.",
+      "DrEyYoO اتعمل عشان البنت تلاقي حل طبيعي واحد لكل يومها: كوباية الصبح للباور، وكوباية بالليل للروقان، وكوباية وقت البريود للراحة. روتين بسيط، طبيعي، ومصمم ليكي.",
+    "home.storyEyebrow": "حكاية DrEyYoO",
+    "home.storyImageUrl": "/images/dreyyoo/logo-dreyyoo.jpeg",
+    "home.storyImageAlt": "DrEyYoO — مشروبات عشبية وعناية صحية",
+    "home.storyCta": "اقرئي حكاية DrEyYoO",
     "about.heroTitle": "حكاية DrEyYoO",
     "about.heroDescription":
       "«DrEyYoO» علامة تهتم بالمشروبات العشبية والعناية الصحية: مكوّنات طبيعية، وصفات واضحة، وتفاصيل تحترمك.",
