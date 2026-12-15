@@ -134,7 +134,7 @@ export function StoreDataSync() {
             fallback.expiresAt !== coupon.expiresAt
           )
         })
-        write(CUSTOM_COUPONS_KEY, custom, COUPONS_UPDATED_EVENT)
+        write(key(CUSTOM_COUPONS_KEY), custom, COUPONS_UPDATED_EVENT)
       }
     }
 

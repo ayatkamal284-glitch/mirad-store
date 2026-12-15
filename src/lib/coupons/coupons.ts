@@ -4,7 +4,7 @@
  */
 
 import { postJson } from "@/lib/api/client"
-import { getActiveBrand } from "@/lib/brand/brand"
+import { getActiveBrand, brandScopedKey } from "@/lib/brand/brand"
 
 export type CouponType = "percentage" | "fixed"
 
@@ -83,7 +83,7 @@ function writeUsage(usage: Record<string, number>): void {
 function readCustomCoupons(): CouponRule[] {
   if (typeof window === "undefined") return []
   try {
-    const raw = window.localStorage.getItem(CUSTOM_COUPONS_KEY)
+    const raw = window.localStorage.getItem(brandScopedKey(CUSTOM_COUPONS_KEY))
     const parsed = raw ? JSON.parse(raw) : []
     if (!Array.isArray(parsed)) return []
     return parsed
@@ -126,7 +126,7 @@ export function listCoupons(): CouponRule[] {
 function writeCustomCoupons(coupons: CouponRule[]): void {
   if (typeof window === "undefined") return
   try {
-    window.localStorage.setItem(CUSTOM_COUPONS_KEY, JSON.stringify(coupons))
+    window.localStorage.setItem(brandScopedKey(CUSTOM_COUPONS_KEY), JSON.stringify(coupons))
     window.dispatchEvent(new Event(COUPONS_UPDATED_EVENT))
   } catch {
     // تجاهل

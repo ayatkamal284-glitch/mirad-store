@@ -14,7 +14,7 @@
  * لا يُشترط وجود API لتسجيل الطلب؛ الواجهة الثابتة تعمل بالكامل محلياً.
  */
 
-import { postJson } from "@/lib/api/client"
+import { apiUrl, postJson } from "@/lib/api/client"
 import type { CartItem } from "@/lib/cart/cart"
 import { getActiveBrand, isBrandId, type BrandId } from "@/lib/brand/brand"
 
@@ -22,7 +22,7 @@ export const ORDERS_STORAGE_KEY = "mirad_orders"
 export const CUSTOMERS_STORAGE_KEY = "mirad_customers"
 export const ORDERS_UPDATED_EVENT = "mirad:orders-updated"
 export const CUSTOMERS_UPDATED_EVENT = "mirad:customers-updated"
-export const MAX_RECEIPT_BYTES = 5 * 1024 * 1024
+export const MAX_RECEIPT_BYTES = 4 * 1024 * 1024
 
 export type PaymentMethod = "cash_on_delivery" | "wallet"
 export type OrderStatus =
@@ -452,17 +452,48 @@ export async function placeOrder(input: PlaceOrderInput): Promise<{
   return { order, customer, synced }
 }
 
-/** رفع إيصال الدفع في الخلفية وربطه بالطلب (لا يعطّل الواجهة). */
-function uploadReceipt(order: OrderRecord, dataUrl: string): Promise<boolean> {
+/** يحوّل Data URL إلى Blob لإرساله multipart (أصغر من Base64 بنحو الثلث). */
+function dataUrlToBlob(dataUrl: string): Blob {
+  const [meta, base64] = dataUrl.split(",")
+  const mime = meta.match(/^data:([^;]+)/)?.[1] ?? "image/jpeg"
+  const binary = atob(base64 ?? "")
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index)
+  }
+  return new Blob([bytes], { type: mime })
+}
+
+/**
+ * رفع إيصال الدفع في الخلفية وربطه بالطلب (لا يعطّل الواجهة).
+ * يُرسل multipart بدل JSON Base64 لتجنب تجاوز حد جسم الطلب في الاستضافة.
+ */
+async function uploadReceipt(order: OrderRecord, dataUrl: string): Promise<boolean> {
   const meta = describeDataUrl(dataUrl)
-  return postJson("/api/receipts", {
-    brand_id: order.brand_id,
-    order_number: order.order_number,
-    customer_phone: order.customer_phone,
-    file_name: meta.fileName,
-    content_type: meta.contentType,
-    data_url: dataUrl,
-  })
+  try {
+    const blob = dataUrlToBlob(dataUrl)
+    const form = new FormData()
+    form.append("order_number", order.order_number)
+    form.append("customer_phone", order.customer_phone)
+    form.append("brand_id", order.brand_id)
+    form.append("file", new File([blob], meta.fileName, { type: blob.type || meta.contentType }))
+
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => controller.abort(), 30_000)
+    try {
+      const response = await fetch(apiUrl("/api/receipts"), {
+        method: "POST",
+        body: form,
+        credentials: "same-origin",
+        signal: controller.signal,
+      })
+      return response.ok
+    } finally {
+      window.clearTimeout(timer)
+    }
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -493,7 +524,7 @@ export function fileToDataUrl(file: File): Promise<string> {
       return
     }
     if (file.size > MAX_RECEIPT_BYTES) {
-      reject(new Error("حجم الصورة أكبر من 5 ميجابايت"))
+      reject(new Error("حجم الصورة أكبر من 4 ميجابايت"))
       return
     }
     const reader = new FileReader()
