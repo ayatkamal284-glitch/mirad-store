@@ -7,11 +7,11 @@ import { FloatingContactButtons } from "@/components/storefront/FloatingContactB
 
 export default function StoreLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-surface">
+    <div className="storefront flex min-h-screen flex-col bg-surface">
       <script
         dangerouslySetInnerHTML={{
           __html:
-            "try{var b=localStorage.getItem('mirad_active_brand');if(b)document.documentElement.dataset.brand=b}catch(e){}",
+            "try{var b=localStorage.getItem('mirad_active_brand');if(b)document.documentElement.dataset.brand=b;var k=b&&b!=='mirad'?'mirad_layout_theme_'+b:'mirad_layout_theme';var t=localStorage.getItem(k);if(t)document.documentElement.dataset.theme=t}catch(e){}",
         }}
       />
       <StoreDataSync />

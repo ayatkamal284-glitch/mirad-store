@@ -15,6 +15,7 @@ import { usePageField } from "@/lib/store/page-content"
 import { BRANDS } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
 import { safeHref } from "@/lib/security/urls"
+import { LayoutThemeSwitcher } from "./LayoutThemeSwitcher"
 
 export function StoreFooter() {
   const [content, setContent] = useState<StoreContentSettings>(DEFAULT_STORE_CONTENT)
@@ -122,8 +123,9 @@ export function StoreFooter() {
 
       <div className="border-t border-primary-800">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-primary-300 sm:flex-row">
-          <p>© {new Date().getFullYear()} مِيرَاد — {footerRights}</p>
+          <p>© {new Date().getFullYear()} {brandInfo.nameAr} — {footerRights}</p>
           <p>{footerTagline}</p>
+          <LayoutThemeSwitcher />
         </div>
       </div>
     </footer>
