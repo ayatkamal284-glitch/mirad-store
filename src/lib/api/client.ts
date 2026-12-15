@@ -16,16 +16,23 @@ export type JsonResult<T> = {
   data: T | null
 }
 
-/** طلب JSON كامل مع الحالة والبيانات. */
+/** مهلة افتراضية لأي طلب API حتى لا تعلّق الواجهة عند تعطّل الشبكة. */
+export const DEFAULT_API_TIMEOUT_MS = 20_000
+
+/** طلب JSON كامل مع الحالة والبيانات ومهلة إجهاض مضمونة. */
 export async function requestJson<T>(
   path: string,
   init: RequestInit = {},
+  timeoutMs = DEFAULT_API_TIMEOUT_MS,
 ): Promise<JsonResult<T>> {
   if (typeof window === "undefined") return { ok: false, status: 0, data: null }
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
   try {
     const response = await fetch(apiUrl(path), {
       credentials: "same-origin",
       ...init,
+      signal: init.signal ?? controller.signal,
       headers: {
         ...(init.body ? { "Content-Type": "application/json" } : {}),
         ...(init.headers ?? {}),
@@ -40,6 +47,8 @@ export async function requestJson<T>(
     return { ok: response.ok, status: response.status, data }
   } catch {
     return { ok: false, status: 0, data: null }
+  } finally {
+    window.clearTimeout(timer)
   }
 }
 
@@ -66,6 +75,8 @@ export async function uploadImage(
   file: File,
 ): Promise<{ ok: boolean; url?: string; error?: string }> {
   if (typeof window === "undefined") return { ok: false, error: "يتطلب متصفحاً." }
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), 45_000)
   try {
     const form = new FormData()
     form.append("file", file)
@@ -73,6 +84,7 @@ export async function uploadImage(
       method: "POST",
       body: form,
       credentials: "same-origin",
+      signal: controller.signal,
     })
     const data = (await response.json().catch(() => null)) as
       | { url?: string; error?: string }
@@ -81,5 +93,7 @@ export async function uploadImage(
     return { ok: true, url: data?.url }
   } catch {
     return { ok: false, error: "تعذّر الاتصال بالخادم." }
+  } finally {
+    window.clearTimeout(timer)
   }
 }

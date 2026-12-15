@@ -25,10 +25,13 @@ import {
   getCustomerByPhone,
   normalizePhone,
   placeOrder,
+  syncOrder,
+  type CustomerProfile,
   type OrderRecord,
   type PaymentMethod,
 } from "@/lib/checkout/orders"
 import { BRANDS } from "@/lib/brand/brand"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 import { readPaymentSettings } from "@/lib/checkout/payment-config"
 import { StoreWhatsAppLink } from "@/components/storefront/StoreWhatsAppLink"
 
@@ -76,6 +79,12 @@ export default function CheckoutView() {
   const [agree, setAgree] = useState(false)
   const [error, setError] = useState("")
   const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
+  const { brand } = useActiveBrand()
+  const activeBrandName = BRANDS[brand ?? "mirad"].nameAr
+  const [syncFailed, setSyncFailed] = useState(false)
+  const [retryingSync, setRetryingSync] = useState(false)
+  const [placedCustomer, setPlacedCustomer] = useState<CustomerProfile | null>(null)
   const [placedOrder, setPlacedOrder] = useState<OrderRecord | null>(null)
   const receiptInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -259,9 +268,12 @@ export default function CheckoutView() {
       return
     }
 
+    if (submittingRef.current) return
+    submittingRef.current = true
     setSubmitting(true)
+    setSyncFailed(false)
     try {
-      const { order } = await placeOrder({
+      const { order, customer, synced } = await placeOrder({
         customer_name_ar: form.name.trim(),
         customer_phone: form.phone.trim(),
         customer_email: form.email.trim(),
@@ -289,12 +301,23 @@ export default function CheckoutView() {
         // تجاهل
       }
       setPlacedOrder(order)
+      setPlacedCustomer(customer)
+      setSyncFailed(!synced)
       window.scrollTo({ top: 0, behavior: "smooth" })
     } catch (err) {
       setError(err instanceof Error ? err.message : "حدث خطأ أثناء تسجيل الطلب، حاولي مرة أخرى.")
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
+  }
+
+  const handleRetrySync = async () => {
+    if (!placedOrder || retryingSync) return
+    setRetryingSync(true)
+    const ok = await syncOrder(placedOrder, placedCustomer)
+    setRetryingSync(false)
+    setSyncFailed(!ok)
   }
 
   if (placedOrder) {
@@ -305,12 +328,32 @@ export default function CheckoutView() {
             <span className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-primary-100 text-3xl" aria-hidden="true">
               ✓
             </span>
-            <h1 className="mt-4 text-3xl font-bold text-primary-950">تم تسجيل طلبك بنجاح</h1>
+            <h1 className="mt-4 text-3xl font-bold text-primary-950">
+              {syncFailed ? "تم حفظ طلبك" : "تم تسجيل طلبك بنجاح"}
+            </h1>
             <p className="mt-2 text-sm leading-7 text-gray-600">
-              وصل طلبك إلى مِيرَاد مباشرة، ولا تحتاجين لأي تأكيد على واتساب. سنبدأ تجهيزه
-              ونتواصل معك عند الشحن.
+              {syncFailed
+                ? "طلبك محفوظ على هذا الجهاز، وسنحتاج إعادة إرساله مرة أخرى ليصل إلى المتجر."
+                : `وصل طلبك إلى ${BRANDS[placedOrder.brand_id].nameAr} مباشرة، ولا تحتاجين لأي تأكيد على واتساب. سنبدأ تجهيزه ونتواصل معك عند الشحن.`}
             </p>
           </div>
+
+          {syncFailed ? (
+            <div className="mt-5 rounded-brand border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-900">
+              <p className="font-bold">تعذّر إرسال الطلب إلى الخادم الآن.</p>
+              <p className="mt-1">
+                احتفظي برقم الطلب وحاولي مرة أخرى بعد لحظات، أو تواصلي معنا لتأكيده.
+              </p>
+              <button
+                type="button"
+                onClick={() => void handleRetrySync()}
+                disabled={retryingSync}
+                className="mt-3 rounded-brand bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+              >
+                {retryingSync ? "جارٍ الإرسال..." : "إعادة إرسال الطلب"}
+              </button>
+            </div>
+          ) : null}
 
           <div className="mt-6 rounded-brand bg-primary-50 p-4 text-center">
             <p className="text-sm text-primary-800">رقم الطلب</p>
@@ -355,7 +398,7 @@ export default function CheckoutView() {
                 <span className="numeric font-bold" dir="ltr">{paymentSettings.walletNumber}</span>{" "}
                 ({paymentSettings.walletName}) عبر {paymentSettings.walletChannels}.
               </p>
-              <p className="mt-1">تم ربط إيصال التحويل بطلبك، وسيتم تأكيد الدفع من فريق مِيرَاد.</p>
+              <p className="mt-1">تم ربط إيصال التحويل بطلبك، وسيتم تأكيد الدفع من فريق {BRANDS[placedOrder.brand_id].nameAr}.</p>
             </div>
           ) : (
             <div className="mt-5 rounded-brand border border-accent-300 bg-accent-50 p-4 text-sm leading-7 text-gray-700">
@@ -767,7 +810,7 @@ export default function CheckoutView() {
               {submitting ? "جارٍ تسجيل الطلب…" : "تأكيد الطلب"}
             </button>
             <p className="mt-2 text-center text-[11px] leading-5 text-gray-500">
-              يُسجَّل الطلب مباشرة في نظام مِيرَاد، دون الحاجة لتأكيده على واتساب.
+              يُسجَّل الطلب مباشرة في نظام {activeBrandName}، دون الحاجة لتأكيده على واتساب.
             </p>
           </div>
 

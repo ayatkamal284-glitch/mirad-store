@@ -430,28 +430,54 @@ export async function placeOrder(input: PlaceOrderInput): Promise<{
   // 2) تحديث/إنشاء ملف العميلة
   const customer = upsertCustomer(input, orderNumber, total)
 
-  // 3) مزامنة اختيارية مع الـ API (لا تُعطّل الطلب عند الفشل)
-  const receiptMeta = describeDataUrl(input.receipt_data_url)
-  const syncResults = await Promise.allSettled([
-    postJson("/api/orders", { brand_id: order.brand_id, order, customer }),
-    postJson("/api/customers", { brand_id: customer.brand_id ?? order.brand_id, customer }),
-    input.receipt_data_url
-      ? postJson("/api/receipts", {
-          brand_id: order.brand_id,
-          order_number: orderNumber,
-          customer_phone: order.customer_phone,
-          file_name: receiptMeta.fileName,
-          content_type: receiptMeta.contentType,
-          data_url: input.receipt_data_url,
-        })
-      : Promise.resolve(true),
-  ])
+  // 3) مزامنة الطلب مع الـ API — ننتظر الطلب فقط (بمهلة) حتى لا تعلّق صفحة النجاح.
+  //    الإيصال لا يُرسل داخل الطلب لأنه Base64 كبير؛ يُرفع منفصلاً ويُربط في الخادم.
+  const synced = await postJson("/api/orders", {
+    brand_id: order.brand_id,
+    order: { ...order, receipt_data_url: null },
+    customer,
+  })
 
-  const synced = syncResults.every(
-    (result) => result.status === "fulfilled" && result.value === true,
-  )
+  if (synced) {
+    // مزامنة ملف العميلة والإيصال في الخلفية.
+    void postJson("/api/customers", { brand_id: customer.brand_id ?? order.brand_id, customer })
+    if (input.receipt_data_url) void uploadReceipt(order, input.receipt_data_url)
+  }
 
   return { order, customer, synced }
+}
+
+/** رفع إيصال الدفع في الخلفية وربطه بالطلب (لا يعطّل الواجهة). */
+function uploadReceipt(order: OrderRecord, dataUrl: string): Promise<boolean> {
+  const meta = describeDataUrl(dataUrl)
+  return postJson("/api/receipts", {
+    brand_id: order.brand_id,
+    order_number: order.order_number,
+    customer_phone: order.customer_phone,
+    file_name: meta.fileName,
+    content_type: meta.contentType,
+    data_url: dataUrl,
+  })
+}
+
+/**
+ * إعادة إرسال طلب محفوظ محلياً إلى الخادم (زر إعادة المحاولة في صفحة النجاح).
+ */
+export async function syncOrder(
+  order: OrderRecord,
+  customer?: CustomerProfile | null,
+): Promise<boolean> {
+  const ok = await postJson("/api/orders", {
+    brand_id: order.brand_id,
+    order: { ...order, receipt_data_url: null },
+    customer: customer ?? undefined,
+  })
+  if (!ok) return false
+  if (customer) {
+    void postJson("/api/customers", { brand_id: customer.brand_id ?? order.brand_id, customer })
+  }
+  if (order.receipt_data_url) void uploadReceipt(order, order.receipt_data_url)
+  return true
 }
 
 /** تحويل ملف صورة إلى Data URL مع فحص النوع والحجم. */

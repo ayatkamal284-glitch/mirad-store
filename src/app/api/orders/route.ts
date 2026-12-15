@@ -46,11 +46,22 @@ export async function POST(request: Request) {
   try {
     const orderId = await saveOrderRow(order)
     if (body?.customer) {
-      await upsertCustomerRow({ ...body.customer, brand_id: body.customer.brand_id ?? order.brand_id })
+      // ملف العميلة ثانوي: لا يُفشل الطلب إذا تعذّر تحديثه.
+      try {
+        await upsertCustomerRow({ ...body.customer, brand_id: body.customer.brand_id ?? order.brand_id })
+      } catch {
+        // تجاهل — الطلب نفسه محفوظ
+      }
     }
-    // طلب جديد = بيانات جديدة في اللوحة/المتجر: أبطلي الكاش فوراً.
+    // طلب جديد = بيانات جديدة في اللوحة/المتجر: أبطلي كاش البراند فوراً.
+    // الإبطال له مهلة داخلية ولا يرمي أخطاء، ولا يُفشل الاستجابة.
     await invalidateStorefrontCache(order.brand_id)
-    return Response.json({ ok: true, order_id: orderId, order_number: order.order_number })
+    return Response.json({
+      ok: true,
+      brand: order.brand_id,
+      order_id: orderId,
+      order_number: order.order_number,
+    })
   } catch (error) {
     return apiError(error)
   }
