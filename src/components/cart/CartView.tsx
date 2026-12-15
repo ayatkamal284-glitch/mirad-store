@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { CartIcon } from "@/components/ui/Icons"
 import { BRANDS } from "@/lib/brand/brand"
+import { usePageField } from "@/lib/store/page-content"
 import {
   clearCart,
   getCartSavings,
@@ -33,6 +34,9 @@ const PROVINCE_STORAGE_KEY = "mirad_cart_province"
 export function CartView() {
   const { cart, ready } = useCart()
   const [province, setProvince] = useState<string>("")
+  const emptyTitle = usePageField("cart", "emptyTitle")
+  const emptyBody = usePageField("cart", "emptyBody")
+  const summaryTitle = usePageField("cart", "summaryTitle")
   const [couponInput, setCouponInput] = useState("")
   const [appliedCoupon, setAppliedCouponState] = useState<string | null>(null)
   const [couponMessage, setCouponMessage] = useState<{ type: "error" | "success"; text: string } | null>(null)
@@ -134,10 +138,9 @@ export function CartView() {
       <div className="mx-auto max-w-3xl px-4 py-16">
         <div className="rounded-brand border border-black/5 bg-white p-8 text-center shadow-sm">
           <CartIcon className="mx-auto h-12 w-12 text-primary-300" />
-          <h2 className="mt-4 text-2xl font-bold text-primary-950">سلتك فارغة حالياً</h2>
+          <h2 className="mt-4 text-2xl font-bold text-primary-950">{emptyTitle}</h2>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-gray-600">
-            ابدئي بتصفّح المنتجات أو الباكدجات، وأضيفي ما يناسب روتينك. كل ما تضيفينه
-            يظهر هنا مع السعر والشحن تلقائياً.
+            {emptyBody}
           </p>
           <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
             <Link
@@ -271,7 +274,7 @@ export function CartView() {
         {/* الملخص */}
         <aside className="space-y-4">
           <div className="rounded-brand border border-black/5 bg-white p-5 shadow-sm">
-            <h2 className="text-xl font-bold text-primary-950">ملخص الطلب</h2>
+            <h2 className="text-xl font-bold text-primary-950">{summaryTitle}</h2>
 
             {/* المحافظة */}
             {hasPhysical ? (

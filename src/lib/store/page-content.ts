@@ -19,7 +19,7 @@ import {
 export const PAGE_CONTENT_KEY = "mirad_page_content"
 export const PAGE_CONTENT_UPDATED_EVENT = "mirad:page-content-updated"
 
-export type PageKey = "home" | "products" | "packages" | "about" | "contact" | "policies" | "site" | "whatsapp"
+export type PageKey = "home" | "products" | "packages" | "about" | "contact" | "policies" | "site" | "whatsapp" | "cart"
 
 export type FieldRole = "eyebrow" | "title" | "body"
 
@@ -516,6 +516,34 @@ export const PAGE_CONTENT_SCHEMA: PageSchema[] = [
         multiline: true,
         defaultValue:
           "شكراً لالتزامك خلال 4 أسابيع يا {اسم_العميلة}. النهاردة بنختم سوا 4 أسابيع من الالتزام والاهتمام بنفسك وروتينك.",
+      },
+    ],
+  },
+  {
+    id: "cart",
+    label: "نصوص السلة",
+    route: "/cart/",
+    description: "نصوص واجهة السلة الواحدة عبر كل أشكال التخطيط.",
+    fields: [
+      {
+        key: "emptyTitle",
+        label: "عنوان السلة الفارغة",
+        role: "title",
+        defaultValue: "سلتك فارغة حالياً",
+      },
+      {
+        key: "emptyBody",
+        label: "وصف السلة الفارغة",
+        role: "body",
+        multiline: true,
+        defaultValue:
+          "ابدئي بتصفّح المنتجات أو الباكدجات، وأضيفي ما يناسب روتينك. كل ما تضيفينه يظهر هنا مع السعر والشحن تلقائياً.",
+      },
+      {
+        key: "summaryTitle",
+        label: "عنوان ملخص الطلب",
+        role: "title",
+        defaultValue: "ملخص الطلب",
       },
     ],
   },

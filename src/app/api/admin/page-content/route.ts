@@ -28,7 +28,7 @@ type Body = {
   brand?: string
 }
 
-const PAGE_KEYS = ["home", "products", "packages", "about", "contact", "policies", "site", "whatsapp"]
+const PAGE_KEYS = ["home", "products", "packages", "about", "contact", "policies", "site", "whatsapp", "cart"]
 
 function resolveBrand(value: string | undefined): "mirad" | "dreyyoo" {
   return value === "dreyyoo" ? "dreyyoo" : "mirad"
