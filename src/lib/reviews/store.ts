@@ -8,6 +8,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { postJson } from "@/lib/api/client"
+import { brandScopedKey } from "@/lib/brand/brand"
 import { getMiradItem, miradReviews, type MiradReview } from "@/lib/catalog/mirad"
 
 export const REVIEWS_STORAGE_KEY = "mirad_reviews"
@@ -84,7 +85,7 @@ function readLegacyPending(): StoreReview[] {
 function writeReviews(reviews: StoreReview[]): void {
   if (!isBrowser()) return
   try {
-    window.localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(reviews))
+    window.localStorage.setItem(brandScopedKey(REVIEWS_STORAGE_KEY), JSON.stringify(reviews))
     window.dispatchEvent(new Event(REVIEWS_UPDATED_EVENT))
   } catch {
     // تجاهل
@@ -94,7 +95,7 @@ function writeReviews(reviews: StoreReview[]): void {
 export function readReviews(): StoreReview[] {
   if (!isBrowser()) return seedReviews()
   try {
-    const raw = window.localStorage.getItem(REVIEWS_STORAGE_KEY)
+    const raw = window.localStorage.getItem(brandScopedKey(REVIEWS_STORAGE_KEY))
     if (raw) {
       const parsed = JSON.parse(raw)
       if (Array.isArray(parsed)) {

@@ -117,7 +117,7 @@ export function StoreDataSync() {
         write(key(SHIPPING_SETTINGS_KEY), payload.shippingSettings, SHIPPING_SETTINGS_UPDATED_EVENT)
       }
       if (Array.isArray(payload.reviews)) {
-        write(REVIEWS_STORAGE_KEY, payload.reviews, REVIEWS_UPDATED_EVENT)
+        write(key(REVIEWS_STORAGE_KEY), payload.reviews, REVIEWS_UPDATED_EVENT)
       }
 
       if (Array.isArray(payload.coupons)) {

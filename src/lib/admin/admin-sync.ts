@@ -10,7 +10,7 @@
 
 import { getJson } from "@/lib/api/client"
 import { SESSION_STORAGE_KEY, getCurrentUser } from "@/lib/auth/auth"
-import { readActiveBrand } from "@/lib/brand/brand"
+import { brandScopedKey, readActiveBrand } from "@/lib/brand/brand"
 import {
   CUSTOMERS_STORAGE_KEY,
   CUSTOMERS_UPDATED_EVENT,
@@ -142,7 +142,7 @@ export function refreshAdminData(options: { force?: boolean } = {}): Promise<Adm
       }
 
       if (Array.isArray(payload.reviews) && payload.reviews.length > 0) {
-        writeArray(REVIEWS_STORAGE_KEY, payload.reviews, REVIEWS_UPDATED_EVENT)
+        writeArray(brandScopedKey(REVIEWS_STORAGE_KEY, brand), payload.reviews, REVIEWS_UPDATED_EVENT)
       }
 
       lastSyncAt = Date.now()
