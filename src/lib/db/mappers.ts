@@ -321,6 +321,9 @@ export type OrderRow = {
   customer_email: string | null
   customer_phone: string | null
   notes_ar: string | null
+  shipping_company?: string | null
+  tracking_number?: string | null
+  delivery_notes?: string | null
   created_at: string
   updated_at: string
 }
@@ -384,6 +387,9 @@ export function rowToOrderRecord(row: OrderRow, items: OrderItemRow[]): OrderRec
     customer_email: row.customer_email ?? "",
     customer_phone: row.customer_phone ?? "",
     notes_ar: row.notes_ar ?? "",
+    shipping_company: row.shipping_company ?? "",
+    tracking_number: row.tracking_number ?? "",
+    delivery_notes: row.delivery_notes ?? "",
     items: lines,
     created_at: row.created_at,
     updated_at: row.updated_at,

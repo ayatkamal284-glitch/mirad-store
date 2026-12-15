@@ -32,6 +32,7 @@ import {
 } from "@/lib/admin/order-actions"
 import { printOrderInvoice, printShippingLabel } from "@/lib/admin/print"
 import { ADMIN_DATA_SYNCED_EVENT, refreshAdminData } from "@/lib/admin/admin-sync"
+import { postJson } from "@/lib/api/client"
 import { BRANDS } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
 import {
@@ -395,6 +396,76 @@ export default function AdminOrdersPage() {
   )
 }
 
+function ShippingMetaForm({ order }: { order: OrderRecord }) {
+  const [company, setCompany] = useState(order.shipping_company ?? "")
+  const [tracking, setTracking] = useState(order.tracking_number ?? "")
+  const [notes, setNotes] = useState(order.delivery_notes ?? "")
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle")
+
+  const save = async () => {
+    setStatus("saving")
+    const ok = await postJson("/api/orders/status", {
+      order_number: order.order_number,
+      brand_id: order.brand_id,
+      shipping_company: company.trim(),
+      tracking_number: tracking.trim(),
+      delivery_notes: notes.trim(),
+    })
+    setStatus(ok ? "saved" : "error")
+    if (ok) void refreshAdminData({ force: true })
+  }
+
+  return (
+    <div className="mt-3 rounded-brand border border-gray-100 p-3">
+      <h4 className="mb-2 text-xs font-bold text-gray-700">بيانات الشحن والتوصيل</h4>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <label className="block text-[11px] font-medium text-gray-600">
+          شركة الشحن
+          <input
+            value={company}
+            onChange={(event) => setCompany(event.target.value)}
+            className="input-field py-1"
+            placeholder="مثال: شركة الشحن"
+          />
+        </label>
+        <label className="block text-[11px] font-medium text-gray-600">
+          رقم التتبع
+          <input
+            value={tracking}
+            onChange={(event) => setTracking(event.target.value)}
+            className="input-field py-1"
+            dir="ltr"
+          />
+        </label>
+        <label className="block text-[11px] font-medium text-gray-600">
+          ملاحظات التوصيل
+          <input
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            className="input-field py-1"
+          />
+        </label>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={status === "saving"}
+          className="rounded-brand bg-primary-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50"
+        >
+          {status === "saving" ? "جارٍ الحفظ..." : "حفظ بيانات الشحن"}
+        </button>
+        {status === "saved" ? (
+          <span className="text-[11px] font-bold text-green-700">تم الحفظ</span>
+        ) : null}
+        {status === "error" ? (
+          <span className="text-[11px] font-bold text-red-700">تعذّر الحفظ</span>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
 function FragmentRow({
   order,
   isOpen,
@@ -684,6 +755,8 @@ function FragmentRow({
                     </button>
                   ) : null}
                 </div>
+
+                <ShippingMetaForm order={order} />
 
                 <div className="mt-3 border-t border-gray-100 pt-3">
                   <h4 className="mb-1 text-xs font-bold text-gray-700">إيصال التحويل</h4>

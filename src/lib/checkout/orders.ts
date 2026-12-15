@@ -72,6 +72,9 @@ export type OrderRecord = {
   customer_email: string
   customer_phone: string
   notes_ar: string
+  shipping_company?: string
+  tracking_number?: string
+  delivery_notes?: string
   items: OrderLine[]
   created_at: string
   updated_at: string
