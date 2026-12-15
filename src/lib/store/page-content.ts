@@ -686,6 +686,17 @@ export function getDisplayField(page: PageKey, field: string): string {
   return stripEmoji(value)
 }
 
+/** استبدال متغيرات القالب مثل {اسم_العميلة} بقيمها مع إبقاء غير المعروف كما هو. */
+export function renderTemplate(
+  template: string,
+  variables: Record<string, string>,
+): string {
+  return (template ?? "").replace(/\{([^{}]+)\}/g, (match, rawKey: string) => {
+    const value = variables[rawKey.trim()]
+    return value === undefined ? match : value
+  })
+}
+
 export function getPageValues(page: PageKey): Record<string, string> {
   const schema = getPageSchema(page)
   const saved = readPageContent()[page] ?? {}

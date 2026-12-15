@@ -34,6 +34,8 @@ import {
 import { BRANDS } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
 import { readStoreContent, whatsAppUrlFrom } from "@/lib/store/settings"
+import { getPageField, usePageField } from "@/lib/store/page-content"
+import { renderMessageTemplate } from "@/lib/store/message-templates"
 import { classifyOrder } from "@/lib/admin/order-classification"
 import { readPaymentSettings } from "@/lib/checkout/payment-config"
 
@@ -84,6 +86,7 @@ export default function CheckoutView() {
   const submittingRef = useRef(false)
   const { brand } = useActiveBrand()
   const activeBrandName = BRANDS[brand ?? "mirad"].nameAr
+  const confirmCta = usePageField("cart", "confirmCta")
   const [syncFailed, setSyncFailed] = useState(false)
   const [retryingSync, setRetryingSync] = useState(false)
   const [placedCustomer, setPlacedCustomer] = useState<CustomerProfile | null>(null)
@@ -353,7 +356,17 @@ export default function CheckoutView() {
   if (placedOrder) {
     const placedChannel = classifyOrder(placedOrder)
     const needsProgramFollowUp = placedChannel === "online" || placedChannel === "mixed"
-    const whatsappMessage = `مرحباً ${BRANDS[placedOrder.brand_id].nameAr}، بخصوص طلبي رقم ${placedOrder.order_number}.${
+    const programName = placedOrder.items.map((line) => line.name).join(" + ") || "طلب المتجر"
+    const renderedTemplate = renderMessageTemplate(
+      getPageField("whatsapp", "orderConfirmation"),
+      {
+        "اسم_العميلة": placedOrder.customer_name_ar || "عميلة",
+        "البرنامج": programName,
+        "رقم_الطلب": placedOrder.order_number,
+        "رقم_الأسبوع": "1",
+      },
+    )
+    const whatsappMessage = `${renderedTemplate}${
       needsProgramFollowUp
         ? " أرسل لكم تفاصيل البرنامج (Google Form / InBody) عند الحاجة."
         : ""
@@ -878,7 +891,7 @@ export default function CheckoutView() {
               disabled={submitting}
               className="mt-4 w-full rounded-brand bg-primary-800 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-primary-700 disabled:opacity-60"
             >
-              {submitting ? "جارٍ تسجيل الطلب…" : "تأكيد الطلب"}
+              {submitting ? "جارٍ تسجيل الطلب…" : confirmCta}
             </button>
           </div>
 
