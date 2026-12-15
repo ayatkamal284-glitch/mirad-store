@@ -39,7 +39,7 @@ export function FloatingContactButtons() {
 
   return (
     <div
-      className="fixed bottom-4 left-4 z-50 flex flex-col items-center gap-2"
+      className="fixed bottom-4 left-3 z-50 flex flex-col items-center gap-2 sm:left-4"
       aria-label="تواصل سريع"
     >
       {instagramUrl ? (

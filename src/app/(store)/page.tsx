@@ -48,7 +48,7 @@ export default function HomePage() {
         <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-primary-700/40 blur-3xl" aria-hidden="true" />
         <div className="pointer-events-none absolute -bottom-32 -right-16 h-80 w-80 rounded-full bg-accent-500/20 blur-3xl" aria-hidden="true" />
 
-        <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:py-20 lg:grid-cols-2 lg:items-center">
+        <div className="relative mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:py-24 lg:grid-cols-2 lg:items-center">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-accent-400/40 bg-primary-900/60 px-4 py-1.5 text-xs font-bold text-accent-300">
               <LeafIcon className="h-3.5 w-3.5" />
@@ -58,7 +58,7 @@ export default function HomePage() {
                 fallback="عناية طبيعية 100% — صنع بحب في مصر"
               />
             </p>
-            <h1 className="mt-5 text-4xl font-bold leading-tight sm:text-5xl">
+            <h1 className="mt-6 text-balance text-4xl font-bold leading-[1.15] tracking-tight sm:text-5xl lg:text-6xl">
               <EditableText page="home" field="heroTitle" fallback="استمدي جمالك" />
               <EditableText
                 page="home"
@@ -72,20 +72,20 @@ export default function HomePage() {
               page="home"
               field="heroDescription"
               as="p"
-              className="mt-5 max-w-xl text-base leading-8 text-primary-100 sm:text-lg"
+              className="mt-6 max-w-xl text-base leading-8 text-primary-100 sm:text-lg sm:leading-9"
               fallback="في مِيرَاد نؤمن أن العناية الحقيقية تبدأ من مكوّنات بسيطة وصادقة. سدر، حناء، مشاط، أعشاب وزيوت طبيعية… وباكدجات جاهزة ترافقك خطوة بخطوة في روتين يشبهك."
               preserveLines
             />
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <Link
                 href="/products/"
-                className="rounded-brand bg-accent-500 px-6 py-3 text-center text-sm font-bold text-primary-950 transition-colors hover:bg-accent-400"
+                className="rounded-brand bg-accent-500 px-6 py-3 text-center text-sm font-bold text-primary-950 shadow-sm transition-colors hover:bg-accent-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-300 focus-visible:ring-offset-2 focus-visible:ring-offset-primary-950"
               >
                 <EditableText page="site" field="homeCtaProducts" fallback="تسوّقي المنتجات" />
               </Link>
               <Link
                 href="/packages/"
-                className="rounded-brand border border-primary-300/50 px-6 py-3 text-center text-sm font-bold text-white transition-colors hover:bg-primary-800"
+                className="rounded-brand border border-primary-300/50 px-6 py-3 text-center text-sm font-bold text-white transition-colors hover:bg-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-300 focus-visible:ring-offset-2 focus-visible:ring-offset-primary-950"
               >
                 <EditableText page="site" field="homeCtaPackages" fallback="اكتشفي الباكدجات" />
               </Link>

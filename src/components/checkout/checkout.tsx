@@ -857,6 +857,22 @@ export default function CheckoutView() {
               </span>
             </label>
 
+            <div className="mt-4 grid gap-2 rounded-brand border border-primary-100 bg-primary-50/70 p-3 text-[11px] leading-5 text-primary-900 sm:grid-cols-3">
+              <p>
+                <strong className="block font-bold">الدفع</strong>
+                محافظ إلكترونية أو عند الاستلام.
+              </p>
+              <p>
+                <strong className="block font-bold">الشحن</strong>
+                {programOnly
+                  ? "برامج أونلاين بدون شحن محافظات."
+                  : "يُحسب حسب المحافظة تلقائياً."}
+              </p>
+              <p>
+                <strong className="block font-bold">التأكيد</strong>
+                فوري في نظام {activeBrandName} دون واتساب.
+              </p>
+            </div>
             <button
               type="submit"
               disabled={submitting}
@@ -864,14 +880,6 @@ export default function CheckoutView() {
             >
               {submitting ? "جارٍ تسجيل الطلب…" : "تأكيد الطلب"}
             </button>
-            <p className="mt-2 text-center text-[11px] leading-5 text-gray-500">
-              الدفع عبر المحافظ الإلكترونية أو عند الاستلام •{" "}
-              {programOnly
-                ? "البرامج الأونلاين بدون شحن محافظات"
-                : "شحن المحافظات يُحسب حسب المحافظة تلقائياً"}{" "}
-              • يُسجَّل الطلب مباشرة في نظام {activeBrandName} ويظهر في لوحة التحكم دون
-              الحاجة لتأكيده على واتساب.
-            </p>
           </div>
 
           <div className="rounded-brand border border-accent-200 bg-accent-50 p-4 text-xs leading-6 text-gray-700">
