@@ -34,6 +34,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/marketing/", label: "التسويق", permission: "manage_marketing" },
   { href: "/admin/live-editor/", label: "المحرر الحي", permission: "manage_live_editor" },
   { href: "/admin/media/", label: "مكتبة الوسائط", permission: "manage_live_editor" },
+  { href: "/admin/audit/", label: "سجل التعديلات", permission: "view_dashboard" },
   { href: "/admin/settings/", label: "الإعدادات", permission: "financial_settings" },
   { href: "/admin/admins/", label: "المشرفات", permission: "manage_admins" },
 ]

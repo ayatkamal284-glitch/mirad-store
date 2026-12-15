@@ -14,6 +14,7 @@ import { authorize } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
 import { dbMutate } from "@/lib/db/neon"
 import { invalidateStorefrontCache } from "@/lib/cache/redis"
+import { logAdminActivity } from "@/lib/admin/audit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -56,7 +57,7 @@ async function upsertField(
 }
 
 export async function PUT(request: Request) {
-  const { response } = await authorize("manage_live_editor", request)
+  const { admin, response } = await authorize("manage_live_editor", request)
   if (response) return response
   const body = await readJsonBody<Body>(request)
   const page = body?.page ?? ""
@@ -75,6 +76,12 @@ export async function PUT(request: Request) {
         await deleteField(brand, page, field)
       }
       await invalidateStorefrontCache(brand)
+      await logAdminActivity({
+        brand,
+        actor: admin?.email,
+        action: body.reset ? "استعادة نص صفحة" : "حفظ نص صفحة",
+        target: field,
+      })
       return Response.json({ ok: true, brand, page, field })
     }
 

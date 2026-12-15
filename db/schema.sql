@@ -354,4 +354,16 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_company TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS tracking_number TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_notes TEXT;
 
+-- سجل التعديلات الإداري المعزول لكل براند
+CREATE TABLE IF NOT EXISTS admin_audit_log (
+  id SERIAL PRIMARY KEY,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  actor_email TEXT,
+  action TEXT NOT NULL,
+  target TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_admin_audit_brand
+  ON admin_audit_log (brand_id, created_at DESC);
+
 COMMIT;
