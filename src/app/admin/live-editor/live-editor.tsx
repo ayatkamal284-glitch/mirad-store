@@ -24,6 +24,7 @@ import {
   PAGE_CONTENT_UPDATED_EVENT,
   resetPageField,
   savePageField,
+  undoLastPageSave,
   type EditableField,
   type PageKey,
 } from "@/lib/store/page-content"
@@ -193,6 +194,7 @@ export default function LiveEditor() {
   const [revision, setRevision] = useState(0)
   const [showEmojis, setShowEmojis] = useState(true)
   const [emojiStatus, setEmojiStatus] = useState<Status>({ state: "idle" })
+  const [undoStatus, setUndoStatus] = useState<Status>({ state: "idle" })
 
   const orderedSchemas = useMemo(() => getOrderedPageSchemas(), [])
   const schema = useMemo(() => getPageSchema(page), [page])
@@ -225,6 +227,17 @@ export default function LiveEditor() {
       setValues((current) => ({ ...current, [field]: value }))
     }
     setRevision((current) => current + 1)
+  }
+
+  const handleUndo = async () => {
+    setUndoStatus({ state: "saving", text: "جارٍ التراجع..." })
+    const result = await undoLastPageSave()
+    if (result.ok) {
+      setUndoStatus({ state: "saved", text: "تم التراجع عن آخر حفظ." })
+      setRevision((current) => current + 1)
+    } else {
+      setUndoStatus({ state: "error", text: result.error ?? "تعذّر التراجع." })
+    }
   }
 
   // أي تحديث محلي (من المزامنة أو من حقل آخر) يُحدّث القيم والنتائج.
@@ -379,6 +392,15 @@ export default function LiveEditor() {
                     مسح الفلاتر
                   </button>
                 ) : null}
+                <button
+                  type="button"
+                  onClick={() => void handleUndo()}
+                  disabled={undoStatus.state === "saving"}
+                  className="pb-1 text-xs font-bold text-primary-700 hover:underline disabled:opacity-50"
+                >
+                  تراجع عن آخر حفظ
+                </button>
+                <StatusLine status={undoStatus} />
               </div>
             </section>
 

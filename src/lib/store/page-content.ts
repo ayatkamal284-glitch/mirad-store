@@ -670,6 +670,57 @@ export function getPageValues(page: PageKey): Record<string, string> {
 
 export type SaveResult = { ok: boolean; error: string | null }
 
+const HISTORY_KEY = "mirad_page_content_history"
+const HISTORY_LIMIT = 30
+
+type HistoryEntry = { page: PageKey; field: string; value: string | null }
+
+function readHistory(): HistoryEntry[] {
+  if (!isBrowser()) return []
+  try {
+    const raw = window.localStorage.getItem(brandScopedKey(HISTORY_KEY))
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? (parsed as HistoryEntry[]) : []
+  } catch {
+    return []
+  }
+}
+
+function writeHistory(entries: HistoryEntry[]): void {
+  if (!isBrowser()) return
+  try {
+    window.localStorage.setItem(
+      brandScopedKey(HISTORY_KEY),
+      JSON.stringify(entries.slice(-HISTORY_LIMIT)),
+    )
+  } catch {
+    // تجاهل
+  }
+}
+
+/** هل يوجد حفظ سابق يمكن التراجع عنه للبراند النشط؟ */
+export function hasUndoableChange(): boolean {
+  return readHistory().length > 0
+}
+
+/**
+ * تراجع عن آخر حفظ لحقل واحد: يستعيد القيمة السابقة (أو الافتراضية) ويحفظها
+ * في قاعدة البيانات عبر نفس المسار المعزول. متاح لكل براند على حدة.
+ */
+export async function undoLastPageSave(): Promise<
+  SaveResult & { page?: PageKey; field?: string }
+> {
+  const entries = readHistory()
+  const entry = entries.pop()
+  if (!entry) return { ok: false, error: "لا يوجد حفظ سابق للتراجع عنه." }
+  writeHistory(entries)
+  const value = entry.value ?? getFieldDefault(entry.page, entry.field)
+  const result = await savePageField(entry.page, entry.field, value, {
+    recordHistory: false,
+  })
+  return { ...result, page: entry.page, field: entry.field }
+}
+
 /**
  * حفظ حقل واحد فعلياً في Neon عبر /api/admin/page-content (ويُبطل الكاش هناك)،
  * مع تحديث محلي فوري. القيمة الافتراضية أو الفارغة تُعيد الحقل للأصل.
@@ -678,9 +729,15 @@ export async function savePageField(
   page: PageKey,
   field: string,
   value: string,
+  options: { recordHistory?: boolean } = {},
 ): Promise<SaveResult> {
   const schema = getFieldSchema(page, field)
   if (!schema) return { ok: false, error: "حقل غير معروف." }
+
+  if (options.recordHistory !== false) {
+    const previous = readPageContent()[page]?.[field] ?? null
+    writeHistory([...readHistory(), { page, field, value: previous }])
+  }
 
   const clean = typeof value === "string" ? value : ""
   const useDefault = !clean.trim() || clean === getFieldDefault(page, field)
