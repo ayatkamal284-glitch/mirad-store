@@ -34,6 +34,8 @@ export type EditableField = {
   group?: string
   /** يقتصر الحقل على براندات معينة (فارغ = متاح للجميع). */
   brands?: BrandId[]
+  /** نوع الحقل: نص عادي أو صورة (رابط/رفع مع معاينة). */
+  kind?: "text" | "image"
 }
 
 export type PageSchema = {
@@ -94,8 +96,9 @@ export const PAGE_CONTENT_SCHEMA: PageSchema[] = [
       },
       {
         key: "storyImageUrl",
-        label: "صورة قسم الحكاية (رابط)",
+        label: "صورة قسم الحكاية (رابط أو رفع)",
         role: "body",
+        kind: "image",
         defaultValue: "/images/mirad/sidr.jpg",
       },
       {

@@ -14,6 +14,8 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { EmojiPicker } from "@/components/admin/EmojiPicker"
+import { uploadImage } from "@/lib/api/client"
+import { safeImageUrl } from "@/lib/security/urls"
 import {
   EMOJI_VISIBILITY_FIELD,
   countCustomFields,
@@ -66,6 +68,8 @@ function FieldEditor({
 }) {
   const [draft, setDraft] = useState(value)
   const [status, setStatus] = useState<Status>({ state: "idle" })
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
 
   useEffect(() => {
@@ -97,6 +101,20 @@ function FieldEditor({
       const position = start + emoji.length
       element.setSelectionRange(position, position)
     })
+  }
+
+  const handleImageUpload = async (file: File | undefined) => {
+    if (!file) return
+    if (file.size > 4 * 1024 * 1024) {
+      setUploadError("حجم الصورة أكبر من 4 ميجابايت.")
+      return
+    }
+    setUploading(true)
+    setUploadError(null)
+    const result = await uploadImage(file)
+    setUploading(false)
+    if (result.ok && result.url) handleChange(result.url)
+    else setUploadError(result.error ?? "تعذّر رفع الصورة.")
   }
 
   const handleSave = async () => {
@@ -132,7 +150,39 @@ function FieldEditor({
           {hasEmoji(draft) ? " — يحتوي إيموجي" : ""}
         </span>
       </div>
-      {field.multiline ? (
+      {field.kind === "image" ? (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              value={draft}
+              onChange={(event) => handleChange(event.target.value)}
+              className="input-field min-w-48 flex-1"
+              dir="ltr"
+              placeholder="/images/… أو https://…"
+            />
+            <label className="cursor-pointer rounded-brand border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-medium text-primary-800 hover:bg-primary-100">
+              {uploading ? "جارٍ الرفع..." : "رفع صورة (حتى 4MB)"}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                className="hidden"
+                disabled={uploading}
+                onChange={(event) => void handleImageUpload(event.target.files?.[0])}
+              />
+            </label>
+          </div>
+          {uploadError ? <p className="text-[11px] text-red-700">{uploadError}</p> : null}
+          {safeImageUrl(draft) ? (
+            <img
+              src={safeImageUrl(draft)}
+              alt="معاينة الصورة"
+              className="h-32 w-full rounded-brand border border-gray-200 bg-primary-50 object-contain p-2"
+            />
+          ) : (
+            <p className="text-[11px] text-gray-500">أدخلي رابط صورة صالحاً لرؤية المعاينة.</p>
+          )}
+        </div>
+      ) : field.multiline ? (
         <textarea
           id={`field-${page}-${field.key}`}
           ref={(element) => {
