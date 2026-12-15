@@ -58,6 +58,40 @@ function fallbackCopy(value: string): boolean {
   }
 }
 
+function exportFollowupsCsv(records: FollowupRecord[]) {
+  const header = [
+    "الاسم",
+    "الهاتف",
+    "البرنامج",
+    "التجديد",
+    "الأسابيع المكتملة",
+    "رسالة الختام",
+    "تاريخ آخر تحديث",
+  ]
+  const lines = records.map((record) =>
+    [
+      record.customer_name,
+      record.phone,
+      record.program_name || record.program_type,
+      renewalLabel(record.renewal_count),
+      `${weeksCompleted(record)} من 4`,
+      record.closing_sent ? "أُرسلت" : "لم تُرسل",
+      record.updated_at ?? "",
+    ]
+      .map((value) => `"${String(value).replace(/"/g, '""')}"`)
+      .join(","),
+  )
+  // BOM حتى يفتح Excel العربية بشكل صحيح.
+  const csv = `\uFEFF${[header.join(","), ...lines].join("\r\n")}`
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement("a")
+  anchor.href = url
+  anchor.download = `followups-${new Date().toISOString().slice(0, 10)}.csv`
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
 export default function AdminFollowupsPage() {
   const { brand } = useActiveBrand()
   const activeBrand = brand ?? "mirad"
@@ -317,6 +351,13 @@ export default function AdminFollowupsPage() {
               className="rounded-brand border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50"
             >
               تحديث السجل
+            </button>
+            <button
+              type="button"
+              onClick={() => exportFollowupsCsv(records)}
+              className="rounded-brand border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-bold text-primary-800 hover:bg-primary-100"
+            >
+              تصدير CSV
             </button>
           </div>
 
