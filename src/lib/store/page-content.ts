@@ -19,7 +19,7 @@ import {
 export const PAGE_CONTENT_KEY = "mirad_page_content"
 export const PAGE_CONTENT_UPDATED_EVENT = "mirad:page-content-updated"
 
-export type PageKey = "home" | "products" | "packages" | "about" | "contact" | "policies" | "site"
+export type PageKey = "home" | "products" | "packages" | "about" | "contact" | "policies" | "site" | "whatsapp"
 
 export type FieldRole = "eyebrow" | "title" | "body"
 
@@ -472,6 +472,47 @@ export const PAGE_CONTENT_SCHEMA: PageSchema[] = [
         hint: "إخفاؤه لا يمسح أي إيموجي محفوظ في قاعدة البيانات.",
         group: "إعدادات العرض",
         defaultValue: "show",
+      },
+    ],
+  },
+  {
+    id: "whatsapp",
+    label: "قوالب رسائل واتساب",
+    route: "/admin/orders/",
+    description:
+      "قوالب رسائل المتابعة لكل براند. المتغيرات المتاحة: {اسم_العميلة} {البرنامج} {رقم_الطلب} {رقم_الأسبوع}.",
+    fields: [
+      {
+        key: "orderConfirmation",
+        label: "تأكيد الطلب",
+        role: "body",
+        multiline: true,
+        defaultValue:
+          "أهلاً {اسم_العميلة}، تم استلام طلبك رقم {رقم_الطلب}. هنبدأ التجهيز ونتواصل معاكي عند الشحن.",
+      },
+      {
+        key: "weeklyFollowup",
+        label: "المتابعة الأسبوعية (الأسابيع 1-4)",
+        role: "body",
+        multiline: true,
+        defaultValue:
+          "أهلاً {اسم_العميلة}، ده متابعة الأسبوع {رقم_الأسبوع} من {البرنامج}. إزاي حاسة نفسك؟",
+      },
+      {
+        key: "renewalReminder",
+        label: "تذكير التجديد",
+        role: "body",
+        multiline: true,
+        defaultValue:
+          "أهلاً {اسم_العميلة}، خلصت جلسات {البرنامج}. تحبي نجدد لـ 4 أسابيع جديدة؟",
+      },
+      {
+        key: "closingCard",
+        label: "بطاقة الشكر",
+        role: "body",
+        multiline: true,
+        defaultValue:
+          "شكراً لالتزامك خلال 4 أسابيع يا {اسم_العميلة}. النهاردة بنختم سوا 4 أسابيع من الالتزام والاهتمام بنفسك وروتينك.",
       },
     ],
   },
