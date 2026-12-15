@@ -16,6 +16,7 @@ import {
   brandScopedKey,
   readActiveBrand,
 } from "@/lib/brand/brand"
+import { LAYOUT_THEME_EVENT, LAYOUT_THEME_KEY } from "@/lib/theme/layout-theme"
 import {
   CATALOG_CUSTOM_KEY,
   CATALOG_DELETED_KEY,
@@ -39,6 +40,7 @@ import {
 type StorefrontPayload = {
   configured?: boolean
   brand?: string
+  layoutTheme?: string
   catalog?: { overrides?: unknown; custom?: unknown[]; deleted?: number[] }
   reviews?: unknown[]
   banners?: unknown
@@ -109,6 +111,14 @@ export function StoreDataSync() {
       }
       if (payload.settings) {
         write(key(STORE_CONTENT_KEY), payload.settings, STORE_CONTENT_UPDATED_EVENT)
+      }
+      if (typeof payload.layoutTheme === "string") {
+        try {
+          window.localStorage.setItem(key(LAYOUT_THEME_KEY), payload.layoutTheme)
+          window.dispatchEvent(new Event(LAYOUT_THEME_EVENT))
+        } catch {
+          // تجاهل
+        }
       }
       if (payload.paymentSettings) {
         write(key(PAYMENT_SETTINGS_KEY), payload.paymentSettings, PAYMENT_SETTINGS_UPDATED_EVENT)

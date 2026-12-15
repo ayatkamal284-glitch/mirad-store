@@ -191,9 +191,14 @@ export async function GET(request: Request) {
       return acc
     }, {} as BannerMap)
 
+    const layoutRow = settingsRows.find((row) => row.key_name === "layout_theme")
+    const layoutTheme =
+      typeof layoutRow?.value_json === "string" ? layoutRow.value_json : "theme1"
+
     const payload = {
       configured: true,
       brand,
+      layoutTheme,
       generatedAt: new Date().toISOString(),
       catalog: { overrides, custom, deleted },
       reviews: reviewRows.map(rowToStoreReview),
