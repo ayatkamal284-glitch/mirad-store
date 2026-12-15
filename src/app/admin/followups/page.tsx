@@ -144,6 +144,10 @@ export default function AdminFollowupsPage() {
         weeks: [false, false, false, false],
         closing_sent: false,
         closing_sent_at: null,
+        form_received: false,
+        inbody_received: false,
+        weekly_notes: {},
+        history: [],
       },
       "أُضيفت العميلة إلى سجل المتابعة.",
     )
@@ -176,6 +180,15 @@ export default function AdminFollowupsPage() {
         weeks: [false, false, false, false],
         closing_sent: false,
         closing_sent_at: null,
+        history: [
+          ...record.history,
+          {
+            renewal: record.renewal_count,
+            weeks: weeksCompleted(record),
+            completedAt: new Date().toISOString(),
+            closingSent: record.closing_sent,
+          },
+        ].slice(-20),
       },
       `بدأت ${renewalLabel(record.renewal_count + 1)} لنفس العميلة.`,
     )
@@ -349,6 +362,16 @@ export default function AdminFollowupsPage() {
                       >
                         {record.closing_sent ? "تم إرسال رسالة الختام" : "لم تُرسل بعد"}
                       </span>
+                      {completed === 2 && !readyForClosing ? (
+                        <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-800">
+                          منتصف المدة
+                        </span>
+                      ) : null}
+                      {completed === 3 ? (
+                        <span className="rounded-full border border-primary-200 bg-primary-50 px-2.5 py-1 text-[11px] font-bold text-primary-800">
+                          قرب النهاية
+                        </span>
+                      ) : null}
                     </div>
                   </div>
 
@@ -389,6 +412,78 @@ export default function AdminFollowupsPage() {
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
+                      onClick={() =>
+                        void persist(
+                          { ...record, form_received: !record.form_received },
+                          record.form_received
+                            ? "تم إلغاء تعليم استلام Google Form."
+                            : "تم تعليم استلام Google Form.",
+                        )
+                      }
+                      disabled={isBusy}
+                      className={`rounded-brand border px-3 py-1.5 text-xs font-bold disabled:opacity-50 ${
+                        record.form_received
+                          ? "border-green-200 bg-green-50 text-green-800"
+                          : "border-amber-200 bg-amber-50 text-amber-900"
+                      }`}
+                    >
+                      Google Form: {record.form_received ? "تم الاستلام" : "لم يُستلم"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void persist(
+                          { ...record, inbody_received: !record.inbody_received },
+                          record.inbody_received
+                            ? "تم إلغاء تعليم استلام InBody."
+                            : "تم تعليم استلام InBody.",
+                        )
+                      }
+                      disabled={isBusy}
+                      className={`rounded-brand border px-3 py-1.5 text-xs font-bold disabled:opacity-50 ${
+                        record.inbody_received
+                          ? "border-green-200 bg-green-50 text-green-800"
+                          : "border-amber-200 bg-amber-50 text-amber-900"
+                      }`}
+                    >
+                      InBody: {record.inbody_received ? "تم الاستلام" : "لم يُستلم"}
+                    </button>
+                  </div>
+
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                    {[1, 2, 3, 4].map((weekNumber) => {
+                      const key = String(weekNumber)
+                      const savedNote = record.weekly_notes[key] ?? ""
+                      return (
+                        <label key={key} className="block text-[11px]">
+                          <span className="mb-0.5 block font-bold text-gray-500">
+                            ملاحظة الأسبوع {weekNumber}
+                          </span>
+                          <input
+                            defaultValue={savedNote}
+                            key={`${record.phone_normalized}-${weekNumber}-${savedNote}`}
+                            onBlur={(event) => {
+                              const value = event.target.value
+                              if (value === savedNote) return
+                              void persist(
+                                {
+                                  ...record,
+                                  weekly_notes: { ...record.weekly_notes, [key]: value },
+                                },
+                                `تم حفظ ملاحظة الأسبوع ${weekNumber}.`,
+                              )
+                            }}
+                            className="input-field py-1"
+                            placeholder="ملاحظة مختصرة"
+                          />
+                        </label>
+                      )
+                    })}
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
                       onClick={() => void completeProgram(record)}
                       disabled={isBusy || readyForClosing}
                       className="rounded-brand border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-bold text-primary-800 hover:bg-primary-100 disabled:opacity-50"
@@ -405,6 +500,20 @@ export default function AdminFollowupsPage() {
                     </button>
                     {isBusy ? <span className="py-1 text-[11px] text-gray-500">جارٍ الحفظ...</span> : null}
                   </div>
+
+                  {record.history.length > 0 ? (
+                    <p className="mt-2 text-[11px] leading-6 text-gray-500">
+                      <span className="font-bold text-gray-700">الدورات السابقة: </span>
+                      {record.history
+                        .map(
+                          (entry) =>
+                            `دورة ${entry.renewal}: ${entry.weeks} من 4${
+                              entry.closingSent ? " - أُرسلت الختام" : ""
+                            }`,
+                        )
+                        .join(" | ")}
+                    </p>
+                  ) : null}
 
                   {readyForClosing ? (
                     <div className="mt-4 rounded-brand border border-accent-300 bg-accent-50 p-4">

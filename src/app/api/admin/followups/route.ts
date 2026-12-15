@@ -23,6 +23,10 @@ type Payload = {
   weeks?: boolean[]
   closing_sent?: boolean
   closing_sent_at?: string | null
+  form_received?: boolean
+  inbody_received?: boolean
+  weekly_notes?: Record<string, string>
+  history?: Array<Record<string, unknown>>
 }
 
 type Body = { brand?: string; record?: Payload }
@@ -79,8 +83,10 @@ export async function POST(request: Request) {
     const rows = await dbMutate<FollowupRow>(
       `INSERT INTO customer_followups
         (brand_id, phone_normalized, phone, customer_name, program_type, program_name,
-         renewal_count, week1, week2, week3, week4, closing_sent, closing_sent_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now())
+         renewal_count, week1, week2, week3, week4, closing_sent, closing_sent_at,
+         form_received, inbody_received, weekly_notes, history, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
+               $14, $15, $16::jsonb, $17::jsonb, now())
        ON CONFLICT (brand_id, phone_normalized) DO UPDATE SET
          phone = EXCLUDED.phone,
          customer_name = EXCLUDED.customer_name,
@@ -91,6 +97,10 @@ export async function POST(request: Request) {
          week3 = EXCLUDED.week3, week4 = EXCLUDED.week4,
          closing_sent = EXCLUDED.closing_sent,
          closing_sent_at = EXCLUDED.closing_sent_at,
+         form_received = EXCLUDED.form_received,
+         inbody_received = EXCLUDED.inbody_received,
+         weekly_notes = EXCLUDED.weekly_notes,
+         history = EXCLUDED.history,
          updated_at = now()
        RETURNING *`,
       [
@@ -107,6 +117,10 @@ export async function POST(request: Request) {
         week(3),
         closingSent,
         closingAt,
+        input?.form_received ? 1 : 0,
+        input?.inbody_received ? 1 : 0,
+        JSON.stringify(input?.weekly_notes ?? {}),
+        JSON.stringify(input?.history ?? []),
       ],
     )
     await invalidateStorefrontCache(brand)

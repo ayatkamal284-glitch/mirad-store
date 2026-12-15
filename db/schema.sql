@@ -343,4 +343,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_customer_followups_brand_phone
 CREATE INDEX IF NOT EXISTS idx_customer_followups_brand
   ON customer_followups (brand_id, updated_at DESC);
 
+-- حقول الدفعة الثانية: متابعة Google Form / InBody وملاحظات أسبوعية وأرشيف الدورات
+ALTER TABLE customer_followups ADD COLUMN IF NOT EXISTS form_received SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE customer_followups ADD COLUMN IF NOT EXISTS inbody_received SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE customer_followups ADD COLUMN IF NOT EXISTS weekly_notes JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE customer_followups ADD COLUMN IF NOT EXISTS history JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+-- بيانات الشحن/التوصيل في الطلبات (اختيارية للطلبات المادية)
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_company TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS tracking_number TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_notes TEXT;
+
 COMMIT;

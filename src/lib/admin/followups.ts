@@ -11,6 +11,13 @@ import type { BrandId } from "@/lib/brand/brand"
 export const PROGRAM_TYPES = ["برنامج أونلاين", "باكدج", "متابعة مستقلة"] as const
 export type ProgramType = (typeof PROGRAM_TYPES)[number]
 
+export type FollowupHistoryEntry = {
+  renewal: number
+  weeks: number
+  completedAt: string
+  closingSent: boolean
+}
+
 export type FollowupRecord = {
   id: number | null
   brand_id: BrandId
@@ -23,6 +30,10 @@ export type FollowupRecord = {
   weeks: [boolean, boolean, boolean, boolean]
   closing_sent: boolean
   closing_sent_at: string | null
+  form_received: boolean
+  inbody_received: boolean
+  weekly_notes: Record<string, string>
+  history: FollowupHistoryEntry[]
   updated_at?: string | null
 }
 
@@ -41,6 +52,10 @@ export type FollowupRow = {
   week4: number | boolean
   closing_sent: number | boolean
   closing_sent_at: string | null
+  form_received?: number | boolean
+  inbody_received?: number | boolean
+  weekly_notes?: Record<string, string> | null
+  history?: FollowupHistoryEntry[] | null
   updated_at: string
 }
 
@@ -75,6 +90,13 @@ export function rowToFollowup(row: FollowupRow): FollowupRecord {
     weeks: [flag(row.week1), flag(row.week2), flag(row.week3), flag(row.week4)],
     closing_sent: flag(row.closing_sent),
     closing_sent_at: row.closing_sent_at,
+    form_received: flag(row.form_received),
+    inbody_received: flag(row.inbody_received),
+    weekly_notes:
+      row.weekly_notes && typeof row.weekly_notes === "object"
+        ? (row.weekly_notes as Record<string, string>)
+        : {},
+    history: Array.isArray(row.history) ? (row.history as FollowupHistoryEntry[]) : [],
     updated_at: row.updated_at,
   }
 }
@@ -118,5 +140,9 @@ export function recordToPayload(record: FollowupRecord) {
     weeks: record.weeks,
     closing_sent: record.closing_sent,
     closing_sent_at: record.closing_sent_at,
+    form_received: record.form_received,
+    inbody_received: record.inbody_received,
+    weekly_notes: record.weekly_notes,
+    history: record.history,
   }
 }
