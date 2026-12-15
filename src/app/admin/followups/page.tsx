@@ -12,6 +12,8 @@ import { getJson, postJsonResult } from "@/lib/api/client"
 import { BRANDS } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
 import { readStoreContent, toWhatsAppDigits } from "@/lib/store/settings"
+import { getPageField } from "@/lib/store/page-content"
+import { renderMessageTemplate } from "@/lib/store/message-templates"
 import {
   PROGRAM_TYPES,
   buildClosingMessage,
@@ -251,6 +253,28 @@ export default function AdminFollowupsPage() {
       buildClosingMessage(record.customer_name),
     )}`
     window.open(url, "_blank", "noopener,noreferrer")
+  }
+
+  const sendTemplate = (
+    record: FollowupRecord,
+    field: "weeklyFollowup" | "renewalReminder",
+    week?: number,
+  ) => {
+    const template = getPageField("whatsapp", field)
+    const message = renderMessageTemplate(template, {
+      "اسم_العميلة": record.customer_name,
+      "البرنامج": record.program_name || record.program_type,
+      "رقم_الطلب": "",
+      "رقم_الأسبوع": week ? String(week) : "",
+    })
+    const target =
+      customerWhatsAppDigits(record.phone) ??
+      toWhatsAppDigits(readStoreContent().whatsappNumber)
+    window.open(
+      `https://wa.me/${target}?text=${encodeURIComponent(message)}`,
+      "_blank",
+      "noopener,noreferrer",
+    )
   }
 
   return (
@@ -538,6 +562,23 @@ export default function AdminFollowupsPage() {
                       className="rounded-brand border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                     >
                       تجديد لـ 4 أسابيع
+                    </button>
+                    {[1, 2, 3, 4].map((week) => (
+                      <button
+                        key={week}
+                        type="button"
+                        onClick={() => sendTemplate(record, "weeklyFollowup", week)}
+                        className="rounded-brand border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-[11px] font-medium text-teal-800 hover:bg-teal-100"
+                      >
+                        رسالة الأسبوع {week}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => sendTemplate(record, "renewalReminder")}
+                      className="rounded-brand border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-[11px] font-medium text-teal-800 hover:bg-teal-100"
+                    >
+                      تذكير التجديد
                     </button>
                     {isBusy ? <span className="py-1 text-[11px] text-gray-500">جارٍ الحفظ...</span> : null}
                   </div>
