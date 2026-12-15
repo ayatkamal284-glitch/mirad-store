@@ -5,7 +5,7 @@
  */
 import { authorize } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
-import { dbQuery, isDatabaseConfigured } from "@/lib/db/neon"
+import { dbMutate, dbQuery, isDatabaseConfigured } from "@/lib/db/neon"
 import { enforceRateLimit } from "@/lib/cache/rate-limit"
 import { invalidateStorefrontCache } from "@/lib/cache/redis"
 import { saveOrderRow, upsertCustomerRow } from "@/lib/db/order-writes"
@@ -151,7 +151,40 @@ export async function POST(request: Request) {
   }
 
   try {
+    // إعادة إرسال نفس الطلب لا تضاعف آثار المخزون أو الكوبون.
+    const existing = await dbQuery<{ id: number }>(
+      `SELECT id FROM orders WHERE brand_id = $1 AND order_number = $2 LIMIT 1`,
+      [order.brand_id, order.order_number],
+    )
+    const isNewOrder = existing.length === 0
     const orderId = await saveOrderRow(order)
+
+    if (isNewOrder) {
+      // عدّاد الكوبون في قاعدة البيانات (بحد أقصى الاستخدامات إن وُجد).
+      if (order.coupon_code) {
+        await dbMutate(
+          `UPDATE coupons SET uses_count = uses_count + 1, updated_at = now()
+           WHERE brand_id = $1 AND upper(code) = upper($2)
+             AND (max_uses IS NULL OR uses_count < max_uses)`,
+          [order.brand_id, order.coupon_code],
+        )
+      }
+      // خصم المخزون من صف الكتالوج المطابق للـ SKU (مرة واحدة لكل طلب جديد).
+      for (const line of order.items) {
+        if (!line.sku) continue
+        const quantity = Math.max(0, Math.floor(Number(line.quantity) || 0))
+        if (quantity === 0) continue
+        await dbMutate(
+          `UPDATE catalog_items
+           SET stock_quantity = GREATEST(0, stock_quantity - $3),
+               is_available = CASE WHEN stock_quantity - $3 <= 0 THEN 0 ELSE is_available END,
+               updated_at = now()
+           WHERE brand_id = $1 AND sku = $2`,
+          [order.brand_id, line.sku, quantity],
+        )
+      }
+    }
+
     if (body?.customer) {
       // ملف العميلة ثانوي: لا يُفشل الطلب إذا تعذّر تحديثه.
       try {

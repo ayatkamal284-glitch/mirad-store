@@ -96,6 +96,10 @@ export function CatalogManager({ kind }: Props) {
         (item) => item.availability === "available" && itemStock(item) > 0,
       ).length,
       out: source.filter((item) => item.availability === "out_of_stock").length,
+      low: source.filter((item) => {
+        const stock = itemStock(item)
+        return stock > 0 && stock <= 10
+      }).length,
       hidden: source.filter((item) => item.availability === "hidden").length,
       featured: source.filter((item) => item.is_featured).length,
     }),
@@ -173,12 +177,13 @@ export function CatalogManager({ kind }: Props) {
           </div>
         ) : null}
 
-        <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
           <MiniStat label="الإجمالي" value={counts.total} />
           <MiniStat label="متوفر" value={counts.available} tone="green" />
           <MiniStat label="نفذت الكمية" value={counts.out} tone="red" />
           <MiniStat label="مخفي" value={counts.hidden} tone="gray" />
           <MiniStat label="مميز بالرئيسية" value={counts.featured} tone="amber" />
+          <MiniStat label="مخزون منخفض" value={counts.low} tone="amber" />
         </section>
 
         {editing ? (

@@ -18,6 +18,9 @@ import {
 } from "@/lib/checkout/orders"
 import { computeDashboardStats } from "@/lib/admin/stats"
 import { useActiveBrand } from "@/lib/brand/use-brand"
+import { getJson } from "@/lib/api/client"
+import { useEffectiveCatalog } from "@/lib/catalog/store"
+import { rowToFollowup, weeksCompleted, type FollowupRow } from "@/lib/admin/followups"
 import {
   ORDER_STATUS_META,
   PAYMENT_METHOD_LABELS,
@@ -62,6 +65,38 @@ export default function AdminDashboardPage() {
   const [customers, setCustomers] = useState<CustomerProfile[]>([])
   const { brand } = useActiveBrand()
   const activeBrand = brand ?? "mirad"
+  const { packages } = useEffectiveCatalog()
+  const [followupsDue, setFollowupsDue] = useState<number | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    const load = async () => {
+      const result = await getJson<{ followups?: FollowupRow[] }>(
+        `/api/admin/followups?brand=${activeBrand}`,
+      )
+      if (cancelled) return
+      if (!result.ok || !result.data) {
+        setFollowupsDue(null)
+        return
+      }
+      const records = (result.data.followups ?? []).map(rowToFollowup)
+      setFollowupsDue(
+        records.filter((record) => weeksCompleted(record) < 4 || !record.closing_sent).length,
+      )
+    }
+    void load()
+    return () => {
+      cancelled = true
+    }
+  }, [activeBrand])
+
+  const activePrograms = useMemo(
+    () =>
+      packages.filter(
+        (item) => item.section === "online-programs" && item.availability !== "hidden",
+      ).length,
+    [packages],
+  )
 
   useEffect(() => {
     const syncAuth = () => setUser(getCurrentUser())
@@ -112,7 +147,10 @@ export default function AdminDashboardPage() {
 
   const quickLinks = [
     { href: "/admin/orders/", label: "إدارة الطلبات", permission: "view_orders" as const },
+    { href: "/admin/followups/", label: "متابعة 4 أسابيع", permission: "view_customers" as const },
     { href: "/admin/customers/", label: "ملفات العملاء", permission: "view_customers" as const },
+    { href: "/admin/products/", label: "المنتجات", permission: "manage_catalog" as const },
+    { href: "/admin/live-editor/", label: "المحرر المباشر", permission: "manage_live_editor" as const },
     { href: "/admin/admins/", label: "إدارة المشرفات", permission: "manage_admins" as const },
     { href: "/admin/settings/", label: "إعدادات المتجر", permission: "financial_settings" as const },
   ].filter((link) => hasPermission(user, link.permission))
@@ -135,6 +173,19 @@ export default function AdminDashboardPage() {
             <span className="numeric" dir="ltr">{user.email}</span>
           </div>
         </header>
+
+        {/* إجراءات سريعة */}
+        <section className="mb-6 flex flex-wrap gap-2" aria-label="إجراءات سريعة">
+          {quickLinks.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className="rounded-brand border border-primary-200 bg-white px-4 py-2 text-sm font-medium text-primary-800 transition-colors hover:bg-primary-50"
+            >
+              {link.label}
+            </Link>
+          ))}
+        </section>
 
         {/* المؤشرات الرئيسية */}
         <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -204,19 +255,16 @@ export default function AdminDashboardPage() {
               <div className="mt-1 text-xl font-bold text-gray-700">{stats.cancelledOrders}</div>
             </div>
           )}
-        </section>
-
-        {/* روابط سريعة */}
-        <section className="mb-6 flex flex-wrap gap-2">
-          {quickLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="rounded-brand border border-primary-200 bg-white px-4 py-2 text-sm font-medium text-primary-800 transition-colors hover:bg-primary-50"
-            >
-              {link.label} ←
-            </Link>
-          ))}
+          <div className="card">
+            <div className="text-xs text-gray-500">برامج أونلاين نشطة</div>
+            <div className="mt-1 text-xl font-bold text-primary-950">{activePrograms}</div>
+          </div>
+          <div className="card">
+            <div className="text-xs text-gray-500">متابعات 4 أسابيع مستحقة</div>
+            <div className="mt-1 text-xl font-bold text-primary-950">
+              {followupsDue === null ? "—" : followupsDue}
+            </div>
+          </div>
         </section>
 
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.35fr_0.65fr]">
