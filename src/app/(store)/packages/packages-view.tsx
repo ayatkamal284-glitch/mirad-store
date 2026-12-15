@@ -7,6 +7,7 @@ import { SectionBanner } from "@/components/storefront/SectionBanner"
 import { useEffectiveCatalog } from "@/lib/catalog/store"
 import { DREYYOO_PROGRAM_START } from "@/lib/catalog/dreyyoo"
 import { useActiveBrand } from "@/lib/brand/use-brand"
+import { ProductVsPackage } from "@/components/storefront/ProductVsPackage"
 
 export function PackagesView() {
   const { packages } = useEffectiveCatalog()
@@ -106,6 +107,8 @@ export function PackagesView() {
             ))}
           </div>
         )}
+
+        <ProductVsPackage />
 
         {isDreyyoo ? (
           <section className="mt-14 rounded-brand bg-primary-900 p-8 text-center text-white sm:p-12">

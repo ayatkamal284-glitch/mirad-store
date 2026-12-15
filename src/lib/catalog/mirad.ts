@@ -53,6 +53,8 @@ export type MiradItem = {
   usage: string[]
   variants: MiradVariant[]
   image_url: string
+  /** حتى 10 صور للمنتج/الباكدج؛ الأولى هي الصورة الأساسية. */
+  image_urls?: string[]
   availability: ItemAvailability
   is_featured: boolean
   free_shipping: boolean
@@ -718,4 +720,13 @@ export function getItemStock(item: MiradItem): number {
 
 export function isItemAvailable(item: MiradItem): boolean {
   return item.availability === "available" && getItemStock(item) > 0
+}
+
+/** كل صور المنتج (حتى 10) مع التوافق مع العناصر القديمة ذات الصورة الواحدة. */
+export function getItemImages(item: MiradItem): string[] {
+  const list = Array.isArray(item.image_urls)
+    ? item.image_urls.filter((url): url is string => typeof url === "string" && Boolean(url.trim()))
+    : []
+  if (list.length > 0) return list.slice(0, 10)
+  return item.image_url ? [item.image_url] : []
 }

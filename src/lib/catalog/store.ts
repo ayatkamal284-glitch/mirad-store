@@ -47,6 +47,7 @@ export type EditableItemFields = Pick<
   | "usage"
   | "variants"
   | "image_url"
+  | "image_urls"
   | "availability"
   | "is_featured"
   | "free_shipping"
@@ -179,6 +180,7 @@ export function saveCatalogItem(item: MiradItem): MiradItem {
       usage: item.usage,
       variants: item.variants,
       image_url: item.image_url,
+      image_urls: item.image_urls,
       availability: item.availability,
       is_featured: item.is_featured,
       free_shipping: item.free_shipping,

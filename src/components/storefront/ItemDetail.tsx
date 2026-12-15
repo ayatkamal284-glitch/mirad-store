@@ -1,9 +1,9 @@
 "use client"
 
 import Link from "next/link"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import type { MiradItem, MiradReview, MiradVariant } from "@/lib/catalog/mirad"
-import { formatEGP, getDiscountPercent, getItemStock } from "@/lib/catalog/mirad"
+import { formatEGP, getDiscountPercent, getItemImages, getItemStock } from "@/lib/catalog/mirad"
 import { useRouter } from "next/navigation"
 import { useEffectiveCatalog } from "@/lib/catalog/store"
 import { BRANDS } from "@/lib/brand/brand"
@@ -71,6 +71,14 @@ export function ItemDetail({
   const outOfStock = itemOutOfStock || variantOutOfStock
 
   const [added, setAdded] = useState(false)
+  const images = getItemImages(item)
+  const [imageIndex, setImageIndex] = useState(0)
+
+  useEffect(() => {
+    setImageIndex(0)
+  }, [item.id])
+
+  const activeImage = images[Math.min(imageIndex, Math.max(0, images.length - 1))] ?? item.image_url
   const [notifyName, setNotifyName] = useState("")
   const [notifyPhone, setNotifyPhone] = useState("")
   const [notifyEmail, setNotifyEmail] = useState("")
@@ -149,11 +157,38 @@ export function ItemDetail({
         <div className="grid gap-8 lg:grid-cols-2">
           {/* الصورة */}
           <div className="relative overflow-hidden rounded-brand border border-black/5 bg-white shadow-sm">
-            <img
-              src={item.image_url}
-              alt={`${item.name} — ${brandName}`}
-              className="h-full max-h-[520px] w-full object-cover"
-            />
+            <div className="relative">
+              <img
+                src={activeImage}
+                alt={`${item.name} — ${brandName}`}
+                className="h-full max-h-[520px] w-full object-cover"
+              />
+              {images.length > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setImageIndex((current) => (current - 1 + images.length) % images.length)
+                    }
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/85 px-2.5 py-1 text-xl font-bold text-primary-950 shadow hover:bg-white"
+                    aria-label="الصورة السابقة"
+                  >
+                    ›
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setImageIndex((current) => (current + 1) % images.length)}
+                    className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/85 px-2.5 py-1 text-xl font-bold text-primary-950 shadow hover:bg-white"
+                    aria-label="الصورة التالية"
+                  >
+                    ‹
+                  </button>
+                  <span className="numeric absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-primary-950/80 px-2 py-0.5 text-[11px] font-bold text-white">
+                    {Math.min(imageIndex, images.length - 1) + 1} / {images.length}
+                  </span>
+                </>
+              ) : null}
+            </div>
             <span className="absolute right-4 top-4 rounded-full bg-primary-900/90 px-3 py-1 text-xs font-bold text-white">
               {item.section === "package"
                 ? `باكدج ${brandName}`
@@ -164,6 +199,25 @@ export function ItemDetail({
                 خصم {discount}%
               </span>
             )}
+            {images.length > 1 ? (
+              <div className="grid grid-cols-5 gap-2 border-t border-gray-100 p-3">
+                {images.map((image, thumbIndex) => (
+                  <button
+                    key={`${image}-${thumbIndex}`}
+                    type="button"
+                    onClick={() => setImageIndex(thumbIndex)}
+                    className={`overflow-hidden rounded border ${
+                      thumbIndex === Math.min(imageIndex, images.length - 1)
+                        ? "border-primary-600 ring-1 ring-primary-400"
+                        : "border-gray-200 hover:border-primary-300"
+                    }`}
+                    aria-label={`عرض الصورة ${thumbIndex + 1}`}
+                  >
+                    <img src={image} alt="" className="h-14 w-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
 
           {/* المعلومات */}

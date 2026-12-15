@@ -3,6 +3,7 @@ import { StoreFooter } from "@/components/storefront/StoreFooter"
 import { StoreDataSync } from "@/components/storefront/StoreDataSync"
 import { BrandGateway } from "@/components/storefront/BrandGateway"
 import { BrandDocumentSync } from "@/components/storefront/BrandDocumentSync"
+import { FloatingContactButtons } from "@/components/storefront/FloatingContactButtons"
 
 export default function StoreLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -21,6 +22,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
         {children}
       </div>
       <StoreFooter />
+      <FloatingContactButtons />
     </div>
   )
 }

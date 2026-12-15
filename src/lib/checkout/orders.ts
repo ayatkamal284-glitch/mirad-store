@@ -38,6 +38,7 @@ export type OrderLine = {
   id: number
   type: "product" | "package"
   brand_id?: BrandId
+  section?: string
   name: string
   variantId: string
   variantLabel: string
@@ -148,6 +149,7 @@ export function toOrderLines(items: CartItem[]): OrderLine[] {
     id: item.id,
     type: item.type,
     brand_id: item.brand_id,
+    section: item.section,
     name: item.name,
     variantId: item.variantId,
     variantLabel: item.variantLabel,

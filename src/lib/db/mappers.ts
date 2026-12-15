@@ -9,6 +9,7 @@ import type { CouponRule } from "@/lib/coupons/coupons"
 import type { CustomerProfile, OrderLine, OrderRecord, OrderStatus, PaymentStatus } from "@/lib/checkout/orders"
 
 const LOGO = "/images/mirad/logo-mirad.jpg"
+const DREYYOO_LOGO = "/images/dreyyoo/logo-dreyyoo.jpeg"
 
 export function parseJson<T>(raw: string | null | undefined, fallback: T): T {
   if (!raw) return fallback
@@ -122,7 +123,7 @@ export function rowToCatalogItem(row: CatalogRow): MiradItem {
     features: asStringArray(meta.features),
     usage: asStringArray(meta.usage),
     variants,
-    image_url: row.image_url ?? LOGO,
+    image_url: row.image_url ?? (row.brand_id === "dreyyoo" ? DREYYOO_LOGO : LOGO),
     availability,
     is_featured: flag(row.is_featured),
     free_shipping: flag(meta.free_shipping),
@@ -173,7 +174,7 @@ export function catalogItemToParams(item: MiradItem): unknown[] {
     stock,
     item.availability === "hidden" ? 0 : item.availability === "available" ? 1 : 0,
     item.is_featured ? 1 : 0,
-    item.image_url,
+    item.image_urls?.[0] ?? item.image_url,
     JSON.stringify(item.package_contents),
     JSON.stringify(metadata),
     0,

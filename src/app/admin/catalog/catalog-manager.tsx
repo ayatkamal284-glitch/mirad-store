@@ -12,6 +12,7 @@ import { useMemo, useState } from "react"
 import Link from "next/link"
 import { uploadImage } from "@/lib/api/client"
 import { isDreyyooSection } from "@/lib/catalog/dreyyoo"
+import { BRANDS, getActiveBrand } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
 import {
   AVAILABILITY_META,
@@ -427,17 +428,46 @@ function ItemEditor({
   const [form, setForm] = useState<MiradItem>(item)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
+  const [newImageUrl, setNewImageUrl] = useState("")
 
   const patch = (value: Partial<MiradItem>) => setForm((current) => ({ ...current, ...value }))
 
+  // حتى 10 صور: الأولى هي الصورة الأساسية المتوافقة مع image_url.
+  const formImages = (() => {
+    const list = Array.isArray(form.image_urls) ? form.image_urls.filter(Boolean) : []
+    if (list.length > 0) return list.slice(0, 10)
+    return form.image_url ? [form.image_url] : []
+  })()
+
+  const setFormImages = (next: string[]) => {
+    const clean = next.slice(0, 10)
+    patch({
+      image_urls: clean,
+      image_url: clean.find((url) => url.trim()) ?? BRANDS[getActiveBrand()].logoUrl,
+    })
+  }
+
+  const moveImage = (index: number, direction: -1 | 1) => {
+    const target = index + direction
+    if (target < 0 || target >= formImages.length) return
+    const next = [...formImages]
+    const [entry] = next.splice(index, 1)
+    next.splice(target, 0, entry)
+    setFormImages(next)
+  }
+
   const handleImageUpload = async (file: File | undefined) => {
     if (!file) return
+    if (formImages.length >= 10) {
+      setUploadError("الحد الأقصى 10 صور.")
+      return
+    }
     setUploading(true)
     setUploadError(null)
     const result = await uploadImage(file)
     setUploading(false)
     if (result.ok && result.url) {
-      patch({ image_url: result.url })
+      setFormImages([...formImages, result.url])
     } else {
       setUploadError(result.error ?? "تعذّر رفع الصورة.")
     }
@@ -573,42 +603,106 @@ function ItemEditor({
 
         <div className="md:col-span-2">
           <Field
-            label="رابط الصورة"
-            hint="يمكن استخدام صورة من /images/mirad/ أو رابط خارجي. اتركيه فارغاً لاستخدام الشعار الافتراضي، ويمكن تغييره لاحقاً بدون تعطيل المتجر."
+            label="صور المنتج (حتى 10 صور)"
+            hint="الصورة الأولى هي الأساسية في الكروت. رتّبي الصور بالأسهم لتحديد ترتيب التقليب، ويمكن رفع صورة أو لصق رابط."
           >
-            <input
-              value={form.image_url}
-              onChange={(event) => patch({ image_url: event.target.value })}
-              className="input-field"
-              dir="ltr"
-              placeholder="/images/mirad/sidr.jpg"
-            />
-          </Field>
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <img
-              src={form.image_url || "/images/mirad/logo-mirad.jpg"}
-              alt="معاينة الصورة"
-              className="h-20 w-20 rounded-brand border border-gray-200 object-cover"
-            />
-            <label className="cursor-pointer rounded-brand border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-medium text-primary-800 hover:bg-primary-100">
-              {uploading ? "جارٍ الرفع…" : "رفع صورة (حتى 5MB)"}
+            <div className="space-y-2">
+              {formImages.map((url, index) => (
+                <div
+                  key={`${url}-${index}`}
+                  className="flex flex-wrap items-center gap-2 rounded-brand border border-gray-100 p-2"
+                >
+                  <img
+                    src={url}
+                    alt=""
+                    className="h-12 w-12 rounded border border-gray-200 object-cover"
+                  />
+                  <input
+                    value={url}
+                    onChange={(event) => {
+                      const next = [...formImages]
+                      next[index] = event.target.value
+                      setFormImages(next)
+                    }}
+                    className="input-field min-w-40 flex-1 py-1"
+                    dir="ltr"
+                  />
+                  <span className="text-[10px] font-bold text-gray-400">
+                    {index === 0 ? "أساسية" : index + 1}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => moveImage(index, -1)}
+                    disabled={index === 0}
+                    className="rounded border border-gray-200 px-2 py-1 text-[11px] text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+                    aria-label="تحريك الصورة لأعلى"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveImage(index, 1)}
+                    disabled={index === formImages.length - 1}
+                    className="rounded border border-gray-200 px-2 py-1 text-[11px] text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+                    aria-label="تحريك الصورة لأسفل"
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormImages(formImages.filter((_, i) => i !== index))}
+                    className="rounded border border-red-200 bg-red-50 px-2 py-1 text-[11px] text-red-700 hover:bg-red-100"
+                  >
+                    حذف
+                  </button>
+                </div>
+              ))}
+              {formImages.length === 0 ? (
+                <p className="text-xs text-gray-500">لا توجد صور بعد.</p>
+              ) : null}
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
-                className="hidden"
-                disabled={uploading}
-                onChange={(event) => void handleImageUpload(event.target.files?.[0])}
+                value={newImageUrl}
+                onChange={(event) => setNewImageUrl(event.target.value)}
+                className="input-field max-w-xs py-1"
+                dir="ltr"
+                placeholder="https://… أو /images/…"
               />
-            </label>
-            <button
-              type="button"
-              onClick={() => patch({ image_url: "/images/mirad/logo-mirad.jpg" })}
-              className="rounded-brand border border-gray-200 px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-50"
-            >
-              استخدام الشعار الافتراضي
-            </button>
-          </div>
-          {uploadError ? <p className="mt-1 text-xs text-red-700">{uploadError}</p> : null}
+              <button
+                type="button"
+                onClick={() => {
+                  if (!newImageUrl.trim()) return
+                  setFormImages([...formImages, newImageUrl])
+                  setNewImageUrl("")
+                }}
+                disabled={formImages.length >= 10}
+                className="rounded-brand border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-medium text-primary-800 hover:bg-primary-100 disabled:opacity-50"
+              >
+                إضافة الصورة
+              </button>
+              <label className="cursor-pointer rounded-brand border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-medium text-primary-800 hover:bg-primary-100">
+                {uploading ? "جارٍ الرفع…" : "رفع صورة (حتى 5MB)"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                  className="hidden"
+                  disabled={uploading || formImages.length >= 10}
+                  onChange={(event) => void handleImageUpload(event.target.files?.[0])}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => setFormImages([BRANDS[getActiveBrand()].logoUrl])}
+                className="rounded-brand border border-gray-200 px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-50"
+              >
+                استخدام الشعار الافتراضي
+              </button>
+              <span className="text-[11px] font-bold text-gray-500">{formImages.length}/10</span>
+            </div>
+            {uploadError ? <p className="mt-1 text-xs text-red-700">{uploadError}</p> : null}
+          </Field>
         </div>
 
         <div className="md:col-span-2">

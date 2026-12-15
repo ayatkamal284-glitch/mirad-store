@@ -4,11 +4,13 @@ import {
   formatEGP,
   getDefaultVariant,
   getDiscountPercent,
+  getItemImages,
   getItemStock,
 } from "@/lib/catalog/mirad"
 import { getItemHref } from "@/lib/catalog/store"
 import { isDreyyooSection } from "@/lib/catalog/dreyyoo"
 import { QuickAddButton } from "./QuickAddButton"
+import { CardImageCarousel } from "./CardImageCarousel"
 
 const SECTION_LABELS: Record<string, string> = {
   hair: "العناية بالشعر",
@@ -34,21 +36,24 @@ export function ProductCard({ item }: { item: MiradItem }) {
 
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-brand border border-black/5 bg-white shadow-sm transition-shadow duration-300 hover:shadow-lg">
-      <Link href={href} className="relative block overflow-hidden bg-primary-50">
-        <img
-          src={item.image_url}
-          alt={`${item.name} — ${itemBrand}`}
-          className="h-52 w-full object-cover transition-transform duration-500 group-hover:scale-105"
-        />
-        <span className="absolute right-3 top-3 rounded-full bg-primary-900/90 px-3 py-1 text-[11px] font-bold text-white">
-          {SECTION_LABELS[item.section]}
-        </span>
-        {discount !== null && (
-          <span className="absolute left-3 top-3 rounded-full bg-accent-500 px-3 py-1 text-[11px] font-bold text-primary-950">
-            خصم {discount}%
-          </span>
-        )}
-      </Link>
+      <CardImageCarousel
+        href={href}
+        images={getItemImages(item)}
+        alt={`${item.name} — ${itemBrand}`}
+        heightClass="h-52"
+        badge={
+          <>
+            <span className="pointer-events-none absolute right-3 top-3 z-10 rounded-full bg-primary-900/90 px-3 py-1 text-[11px] font-bold text-white">
+              {SECTION_LABELS[item.section]}
+            </span>
+            {discount !== null && (
+              <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full bg-accent-500 px-3 py-1 text-[11px] font-bold text-primary-950">
+                خصم {discount}%
+              </span>
+            )}
+          </>
+        }
+      />
 
       <div className="flex flex-1 flex-col p-4">
         <h3 className="text-lg font-bold text-primary-950">
@@ -92,7 +97,6 @@ export function ProductCard({ item }: { item: MiradItem }) {
           >
             التفاصيل
           </Link>
-          {isDreyyooSection(item.section) ? <QuickAddButton item={item} /> : null}
           {!available && (
             <Link
               href={`${href}#notify`}
@@ -102,6 +106,8 @@ export function ProductCard({ item }: { item: MiradItem }) {
             </Link>
           )}
         </div>
+
+        <QuickAddButton item={item} />
       </div>
     </article>
   )

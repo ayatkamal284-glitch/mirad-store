@@ -34,6 +34,11 @@ import { printOrderInvoice, printShippingLabel } from "@/lib/admin/print"
 import { ADMIN_DATA_SYNCED_EVENT, refreshAdminData } from "@/lib/admin/admin-sync"
 import { BRANDS } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
+import {
+  ORDER_CHANNEL_META,
+  classifyOrder,
+  type OrderChannel,
+} from "@/lib/admin/order-classification"
 
 type Filter = "all" | OrderStatus
 
@@ -41,6 +46,7 @@ export default function AdminOrdersPage() {
   const [user, setUser] = useState<SessionUser | null>(null)
   const [orders, setOrders] = useState<OrderRecord[]>([])
   const [filter, setFilter] = useState<Filter>("all")
+  const [channel, setChannel] = useState<"all" | OrderChannel>("all")
   const [search, setSearch] = useState("")
   const [expanded, setExpanded] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -112,10 +118,22 @@ export default function AdminOrdersPage() {
     return map
   }, [brandOrders])
 
+  const channelCounts = useMemo(() => {
+    const map: Record<"all" | OrderChannel, number> = {
+      all: brandOrders.length,
+      online: 0,
+      shipping: 0,
+      mixed: 0,
+    }
+    for (const order of brandOrders) map[classifyOrder(order)] += 1
+    return map
+  }, [brandOrders])
+
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase()
     return [...brandOrders]
       .filter((order) => (filter === "all" ? true : order.status === filter))
+      .filter((order) => (channel === "all" ? true : classifyOrder(order) === channel))
       .filter((order) => {
         if (!term) return true
         return [
@@ -130,7 +148,7 @@ export default function AdminOrdersPage() {
           .some((value) => String(value).toLowerCase().includes(term))
       })
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
-  }, [brandOrders, filter, search])
+  }, [brandOrders, filter, channel, search])
 
   const filteredTotal = filtered
     .filter((order) => order.status !== "cancelled")
@@ -267,6 +285,35 @@ export default function AdminOrdersPage() {
             ) : null}
           </div>
 
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-gray-600">نوع الطلب:</span>
+            <button
+              type="button"
+              onClick={() => setChannel("all")}
+              className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                channel === "all"
+                  ? "border-primary-700 bg-primary-700 text-white"
+                  : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              الكل ({channelCounts.all})
+            </button>
+            {(Object.keys(ORDER_CHANNEL_META) as OrderChannel[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setChannel(key)}
+                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  channel === key
+                    ? "border-primary-700 bg-primary-700 text-white"
+                    : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                }`}
+              >
+                {ORDER_CHANNEL_META[key].label} ({channelCounts[key]})
+              </button>
+            ))}
+          </div>
+
           <div className="mt-3">
             <label htmlFor="order-search" className="mb-1 block text-xs font-medium text-gray-600">
               بحث برقم الطلب أو اسم العميلة أو الهاتف أو المحافظة
@@ -371,6 +418,8 @@ function FragmentRow({
     .filter(Boolean)
     .join(" — ")
   const itemsCount = order.items.reduce((sum, item) => sum + item.quantity, 0)
+  const channel = classifyOrder(order)
+  const channelMeta = ORDER_CHANNEL_META[channel]
 
   return (
     <>
@@ -387,6 +436,9 @@ function FragmentRow({
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
             <span className="rounded-full bg-gray-100 px-1.5 py-0.5 font-bold text-gray-600">
               {BRANDS[order.brand_id].nameAr}
+            </span>
+            <span className={`rounded-full border px-1.5 py-0.5 font-bold ${channelMeta.className}`}>
+              {channelMeta.label}
             </span>
             <span>{formatDateAr(order.created_at)}</span>
           </div>
@@ -483,6 +535,10 @@ function FragmentRow({
       {isOpen ? (
         <tr className="border-b border-primary-100 bg-primary-50/40">
           <td colSpan={7} className="px-4 py-4">
+            <p className={`mb-4 rounded-brand border px-3 py-2 text-xs leading-6 ${channelMeta.className}`}>
+              <strong className="font-bold">{channelMeta.label}: </strong>
+              {channelMeta.hint}
+            </p>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
               {/* الأصناف */}
               <section className="lg:col-span-2 rounded-brand border border-primary-100 bg-white p-3">

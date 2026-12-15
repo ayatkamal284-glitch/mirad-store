@@ -251,9 +251,31 @@ export function getCartSubtotal(state?: CartState): number {
   return cartState.items.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0)
 }
 
+/** هل السطر برنامج أونلاين (لا يحتاج شحناً)؟ */
+export function isOnlineProgramLine(line: Pick<CartItem, "section">): boolean {
+  return line.section === "online-programs"
+}
+
+/** العناصر المادية فقط (كل ما ليس برنامجاً أونلاين). */
+export function getPhysicalItems(state?: CartState): CartItem[] {
+  return (state ?? readCart()).items.filter((line) => !isOnlineProgramLine(line))
+}
+
+/** مجموع العناصر المادية — يُستخدم لحساب الشحن وحد الشحن المجاني. */
+export function getPhysicalSubtotal(state?: CartState): number {
+  return getPhysicalItems(state).reduce(
+    (sum, line) => sum + line.unitPrice * line.quantity,
+    0,
+  )
+}
+
+export function hasPhysicalItems(state?: CartState): boolean {
+  return getPhysicalItems(state).length > 0
+}
+
 export function hasFreeShippingItem(state?: CartState): boolean {
-  const cartState = state ?? readCart()
-  return cartState.items.some((line) => line.freeShipping)
+  // البرامج الأونلاين لا تُسبب شحناً مجانياً للطلبات المختلطة.
+  return getPhysicalItems(state).some((line) => line.freeShipping)
 }
 
 export function getCartSavings(state?: CartState): number {

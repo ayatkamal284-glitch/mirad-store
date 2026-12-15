@@ -1,10 +1,11 @@
 import Link from "next/link"
 import type { MiradItem } from "@/lib/catalog/mirad"
-import { formatEGP, getDefaultVariant, getItemStock } from "@/lib/catalog/mirad"
+import { formatEGP, getDefaultVariant, getItemImages, getItemStock } from "@/lib/catalog/mirad"
 import { getItemHref } from "@/lib/catalog/store"
 import { isDreyyooSection } from "@/lib/catalog/dreyyoo"
 import { QuickAddButton } from "./QuickAddButton"
 import { BookProgramButton } from "./BookProgramButton"
+import { CardImageCarousel } from "./CardImageCarousel"
 
 export function PackageCard({
   item,
@@ -26,26 +27,33 @@ export function PackageCard({
     item.section === "online-programs"
       ? `برنامج ${brandName}`
       : `باكدج ${brandName}`
+  const savings =
+    variant.compare_at_price && variant.compare_at_price > variant.price
+      ? variant.compare_at_price - variant.price
+      : 0
 
   if (hidden) return null
 
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-brand border border-accent-200 bg-white shadow-sm transition-shadow duration-300 hover:shadow-lg">
-      <Link href={href} className="relative block overflow-hidden bg-primary-50">
-        <img
-          src={item.image_url}
-          alt={`${item.name} — ${brandName}`}
-          className="h-56 w-full object-cover transition-transform duration-500 group-hover:scale-105"
-        />
-        <span className="absolute right-3 top-3 rounded-full bg-primary-950/90 px-3 py-1 text-[11px] font-bold text-accent-300">
-          {badge}
-        </span>
-        {item.free_shipping && (
-          <span className="absolute left-3 top-3 rounded-full bg-accent-500 px-3 py-1 text-[11px] font-bold text-primary-950">
-            شحن مجاني
-          </span>
-        )}
-      </Link>
+      <CardImageCarousel
+        href={href}
+        images={getItemImages(item)}
+        alt={`${item.name} — ${brandName}`}
+        heightClass="h-56"
+        badge={
+          <>
+            <span className="pointer-events-none absolute right-3 top-3 z-10 rounded-full bg-primary-950/90 px-3 py-1 text-[11px] font-bold text-accent-300">
+              {badge}
+            </span>
+            {item.free_shipping && (
+              <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full bg-accent-500 px-3 py-1 text-[11px] font-bold text-primary-950">
+                شحن مجاني
+              </span>
+            )}
+          </>
+        }
+      />
 
       <div className="flex flex-1 flex-col p-5">
         <h3 className="text-xl font-bold text-primary-950">
@@ -57,27 +65,44 @@ export function PackageCard({
 
         <div className="mt-3 flex flex-wrap items-baseline gap-2">
           <span className="text-2xl font-bold text-primary-800">{formatEGP(variant.price)}</span>
-          {variant.compare_at_price && variant.compare_at_price > variant.price ? (
-            <span className="text-sm text-gray-400 line-through">
-              {formatEGP(variant.compare_at_price)}
-            </span>
+          {savings > 0 ? (
+            <>
+              <span className="text-sm text-gray-400 line-through">
+                {formatEGP(variant.compare_at_price as number)}
+              </span>
+              <span className="rounded-full bg-accent-100 px-2 py-0.5 text-[11px] font-bold text-accent-800">
+                وفري {formatEGP(savings)}
+              </span>
+            </>
           ) : null}
           {!item.free_shipping && (
             <span className="text-xs text-gray-500">+ الشحن</span>
           )}
         </div>
 
-        <ul className="mt-3 space-y-1 text-xs text-gray-600">
-          {item.package_contents.slice(0, 4).map((content) => (
-            <li key={content} className="flex items-start gap-1">
-              <span className="text-accent-600" aria-hidden="true">✓</span>
-              <span>{content}</span>
-            </li>
-          ))}
-          {item.package_contents.length > 4 && (
-            <li className="text-primary-600">+ {item.package_contents.length - 4} عناصر أخرى</li>
-          )}
-        </ul>
+        {item.package_contents.length > 0 ? (
+          <div className="mt-3 rounded-brand bg-primary-50/60 p-2.5">
+            <p className="mb-1 text-[11px] font-bold text-primary-900">ما الذي يشمله الباكدج؟</p>
+            <ul className="space-y-1 text-xs text-gray-600">
+              {item.package_contents.slice(0, 8).map((content) => (
+                <li key={content} className="flex items-start gap-1">
+                  <span className="text-accent-600" aria-hidden="true">✓</span>
+                  <span>{content}</span>
+                </li>
+              ))}
+              {item.package_contents.length > 8 && (
+                <li className="text-primary-600">+ {item.package_contents.length - 8} عناصر أخرى</li>
+              )}
+            </ul>
+          </div>
+        ) : null}
+
+        {item.usage_card[0] ? (
+          <p className="mt-2 text-[11px] leading-6 text-gray-500">
+            <span className="font-bold text-gray-700">طريقة الاستخدام: </span>
+            {item.usage_card[0]}
+          </p>
+        ) : null}
 
         <div className="mt-3">
           {available ? (
@@ -94,13 +119,6 @@ export function PackageCard({
           >
             تفاصيل الباكدج
           </Link>
-          {showQuickAdd ? (
-            item.section === "online-programs" ? (
-              <BookProgramButton item={item} />
-            ) : (
-              <QuickAddButton item={item} />
-            )
-          ) : null}
           {!available && (
             <Link
               href={`${href}#notify`}
@@ -110,6 +128,14 @@ export function PackageCard({
             </Link>
           )}
         </div>
+
+        {showQuickAdd ? (
+          item.section === "online-programs" ? (
+            <BookProgramButton item={item} />
+          ) : (
+            <QuickAddButton item={item} />
+          )
+        ) : null}
       </div>
     </article>
   )

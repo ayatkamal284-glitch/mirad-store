@@ -6,6 +6,8 @@ import { SectionBanner } from "@/components/storefront/SectionBanner"
 import { BrandLogo } from "@/components/storefront/BrandLogo"
 import { BrandHeroCaption } from "@/components/storefront/BrandHeroCaption"
 import { BrandStoryMedia } from "@/components/storefront/BrandStoryMedia"
+import { StartHere } from "@/components/storefront/StartHere"
+import { ChooseByMood } from "@/components/storefront/ChooseByMood"
 import { LeafIcon } from "@/components/ui/Icons"
 import { miradItems, miradPackages, miradProducts } from "@/lib/catalog/mirad"
 
@@ -150,6 +152,8 @@ export default function HomePage() {
         </div>
       </section>
 
+      <StartHere />
+
       {/* لماذا مِيرَاد */}
       <section className="brand-mirad-only mx-auto max-w-7xl px-4 py-14">
         <div className="text-center">
@@ -215,6 +219,8 @@ export default function HomePage() {
           <Featured products={featuredProducts} packages={miradPackages} />
         </div>
       </section>
+
+      <ChooseByMood />
 
       {/* حكاية مِيرَاد */}
       <section className="mx-auto max-w-7xl px-4 py-16">

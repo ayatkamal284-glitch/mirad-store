@@ -34,6 +34,13 @@ export async function POST(request: Request) {
   }
   if (order.items.length === 0) return jsonError("لا يمكن حفظ طلب بدون بنود.")
   if (!order.customer_phone?.trim()) return jsonError("رقم هاتف العميلة مطلوب.")
+  const programOnly = order.items.every(
+    (line) =>
+      line.section === "online-programs" || /^DREYYOO-PROGRAM/i.test(line.sku ?? ""),
+  )
+  if (programOnly && Number(order.shipping_amount) !== 0) {
+    return jsonError("البرامج الأونلاين لا تتطلب شحن محافظات.")
+  }
   const expectedTotal =
     Number(order.subtotal) - Number(order.discount_amount) + Number(order.shipping_amount)
   if (

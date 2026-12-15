@@ -8,7 +8,9 @@ import {
   clearCart,
   getCartSavings,
   getCartSubtotal,
+  getPhysicalSubtotal,
   hasFreeShippingItem,
+  hasPhysicalItems,
   removeFromCart,
   updateCartQuantity,
   useCart,
@@ -61,6 +63,8 @@ export function CartView() {
   }, [province])
 
   const subtotal = useMemo(() => getCartSubtotal(cart), [cart])
+  const physicalSubtotal = useMemo(() => getPhysicalSubtotal(cart), [cart])
+  const hasPhysical = useMemo(() => hasPhysicalItems(cart), [cart])
   const savings = useMemo(() => getCartSavings(cart), [cart])
   const freeShippingItem = useMemo(() => hasFreeShippingItem(cart), [cart])
   const settings = useMemo(() => readShippingSettings(), [])
@@ -68,11 +72,11 @@ export function CartView() {
     () =>
       calculateShipping({
         province: province || null,
-        subtotal,
+        subtotal: physicalSubtotal,
         hasFreeShippingItem: freeShippingItem,
         settings,
       }),
-    [province, subtotal, freeShippingItem, settings],
+    [province, physicalSubtotal, freeShippingItem, settings],
   )
 
   const couponValidation = useMemo(() => {
@@ -270,21 +274,27 @@ export function CartView() {
             <h2 className="text-xl font-bold text-primary-950">ملخص الطلب</h2>
 
             {/* المحافظة */}
-            <label className="mt-4 block text-sm">
-              <span className="mb-1 block font-bold text-primary-900">محافظة الشحن</span>
-              <select
-                value={province}
-                onChange={(event) => setProvince(event.target.value)}
-                className="input-field"
-              >
-                <option value="">اختاري المحافظة</option>
-                {EGYPT_PROVINCES.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {hasPhysical ? (
+              <label className="mt-4 block text-sm">
+                <span className="mb-1 block font-bold text-primary-900">محافظة الشحن</span>
+                <select
+                  value={province}
+                  onChange={(event) => setProvince(event.target.value)}
+                  className="input-field"
+                >
+                  <option value="">اختاري المحافظة</option>
+                  {EGYPT_PROVINCES.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <p className="mt-4 rounded-brand bg-primary-50 px-3 py-2 text-xs font-bold text-primary-800">
+                برامج أونلاين — لا تحتاج شحناً أو محافظة.
+              </p>
+            )}
 
             {/* الكوبون */}
             <div className="mt-4">
@@ -350,7 +360,9 @@ export function CartView() {
               <div className="flex items-center justify-between">
                 <dt className="text-gray-600">الشحن</dt>
                 <dd className="font-bold text-primary-950">
-                  {shipping.pending ? (
+                  {!hasPhysical ? (
+                    <span className="text-primary-700">بدون شحن</span>
+                  ) : shipping.pending ? (
                     <span className="text-xs font-normal text-gray-500">يُحسب بعد اختيار المحافظة</span>
                   ) : shipping.isFree ? (
                     <span className="text-primary-700">مجاني</span>
@@ -373,7 +385,7 @@ export function CartView() {
                 !shipping.isFree &&
                 !freeShippingItem && (
                   <p className="text-xs text-gray-500">
-                    أضيفي {formatEGP(Math.max(0, settings.freeShippingThreshold - subtotal))} للحصول
+                    أضيفي {formatEGP(Math.max(0, settings.freeShippingThreshold - physicalSubtotal))} للحصول
                     على شحن مجاني.
                   </p>
                 )}

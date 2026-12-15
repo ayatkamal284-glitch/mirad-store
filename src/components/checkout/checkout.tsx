@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import {
   clearCart,
   getCartSubtotal,
+  getPhysicalSubtotal,
   hasFreeShippingItem,
   useCart,
 } from "@/lib/cart/cart"
@@ -32,8 +33,9 @@ import {
 } from "@/lib/checkout/orders"
 import { BRANDS } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
+import { readStoreContent, whatsAppUrlFrom } from "@/lib/store/settings"
+import { classifyOrder } from "@/lib/admin/order-classification"
 import { readPaymentSettings } from "@/lib/checkout/payment-config"
-import { StoreWhatsAppLink } from "@/components/storefront/StoreWhatsAppLink"
 
 const PROVINCE_STORAGE_KEY = "mirad_cart_province"
 const PENDING_KEY = "mirad_checkout_pending"
@@ -85,6 +87,7 @@ export default function CheckoutView() {
   const [syncFailed, setSyncFailed] = useState(false)
   const [retryingSync, setRetryingSync] = useState(false)
   const [placedCustomer, setPlacedCustomer] = useState<CustomerProfile | null>(null)
+  const [copied, setCopied] = useState(false)
   const [placedOrder, setPlacedOrder] = useState<OrderRecord | null>(null)
   const receiptInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -140,6 +143,7 @@ export default function CheckoutView() {
   }, [form, ready])
 
   const subtotal = useMemo(() => getCartSubtotal(cart), [cart])
+  const physicalSubtotal = useMemo(() => getPhysicalSubtotal(cart), [cart])
   const freeShippingItem = useMemo(() => hasFreeShippingItem(cart), [cart])
   const programOnly = useMemo(
     () =>
@@ -151,11 +155,11 @@ export default function CheckoutView() {
     () =>
       calculateShipping({
         province: form.province || null,
-        subtotal,
+        subtotal: physicalSubtotal,
         hasFreeShippingItem: freeShippingItem,
         settings: shippingSettings,
       }),
-    [form.province, subtotal, freeShippingItem, shippingSettings],
+    [form.province, physicalSubtotal, freeShippingItem, shippingSettings],
   )
 
   const couponValidation = useMemo(() => {
@@ -320,7 +324,41 @@ export default function CheckoutView() {
     setSyncFailed(!ok)
   }
 
+  const handleCopyOrderNumber = async () => {
+    if (!placedOrder) return
+    const value = placedOrder.order_number
+    let ok = false
+    try {
+      await navigator.clipboard.writeText(value)
+      ok = true
+    } catch {
+      // احتياط للمتصفحات القديمة أو غير الآمنة
+      try {
+        const area = document.createElement("textarea")
+        area.value = value
+        area.style.position = "fixed"
+        area.style.opacity = "0"
+        document.body.appendChild(area)
+        area.select()
+        ok = document.execCommand("copy")
+        document.body.removeChild(area)
+      } catch {
+        ok = false
+      }
+    }
+    setCopied(ok)
+    if (ok) window.setTimeout(() => setCopied(false), 2000)
+  }
+
   if (placedOrder) {
+    const placedChannel = classifyOrder(placedOrder)
+    const needsProgramFollowUp = placedChannel === "online" || placedChannel === "mixed"
+    const whatsappMessage = `مرحباً ${BRANDS[placedOrder.brand_id].nameAr}، بخصوص طلبي رقم ${placedOrder.order_number}.${
+      needsProgramFollowUp
+        ? " أرسل لكم تفاصيل البرنامج (Google Form / InBody) عند الحاجة."
+        : ""
+    }`
+    const whatsappHref = `${whatsAppUrlFrom(readStoreContent().whatsappNumber)}?text=${encodeURIComponent(whatsappMessage)}`
     return (
       <div className="mx-auto max-w-3xl px-4 py-12">
         <div className="rounded-brand border border-primary-200 bg-white p-8 shadow-sm">
@@ -358,6 +396,18 @@ export default function CheckoutView() {
           <div className="mt-6 rounded-brand bg-primary-50 p-4 text-center">
             <p className="text-sm text-primary-800">رقم الطلب</p>
             <p className="numeric mt-1 text-2xl font-bold text-primary-950">{placedOrder.order_number}</p>
+            <button
+              type="button"
+              onClick={() => void handleCopyOrderNumber()}
+              className="mt-2 rounded-brand border border-primary-300 bg-white px-3 py-1 text-xs font-bold text-primary-800 transition-colors hover:bg-primary-100"
+            >
+              {copied ? "تم النسخ" : "نسخ رقم الطلب"}
+            </button>
+            {needsProgramFollowUp ? (
+              <p className="mt-2 text-xs leading-6 text-primary-800">
+                برنامج أونلاين: أرسلي Google Form وصورة InBody عند التواصل.
+              </p>
+            ) : null}
           </div>
 
           <dl className="mt-6 space-y-2 border-t border-black/5 pt-4 text-sm">
@@ -414,9 +464,14 @@ export default function CheckoutView() {
             >
               متابعة التسوق
             </Link>
-            <StoreWhatsAppLink className="rounded-brand border border-primary-700 px-6 py-3 text-center text-sm font-bold text-primary-800 transition-colors hover:bg-primary-50">
-              تواصلي معنا على واتساب
-            </StoreWhatsAppLink>
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-brand border border-primary-700 px-6 py-3 text-center text-sm font-bold text-primary-800 transition-colors hover:bg-primary-50"
+            >
+              واتساب برسالة جاهزة
+            </a>
           </div>
           <p className="mt-3 text-center text-xs text-gray-500">
             احتفظي برقم الطلب للمتابعة. يمكنك أيضاً استرجاع بياناتك برقم الهاتف في طلبك القادم.
@@ -810,7 +865,12 @@ export default function CheckoutView() {
               {submitting ? "جارٍ تسجيل الطلب…" : "تأكيد الطلب"}
             </button>
             <p className="mt-2 text-center text-[11px] leading-5 text-gray-500">
-              يُسجَّل الطلب مباشرة في نظام {activeBrandName}، دون الحاجة لتأكيده على واتساب.
+              الدفع عبر المحافظ الإلكترونية أو عند الاستلام •{" "}
+              {programOnly
+                ? "البرامج الأونلاين بدون شحن محافظات"
+                : "شحن المحافظات يُحسب حسب المحافظة تلقائياً"}{" "}
+              • يُسجَّل الطلب مباشرة في نظام {activeBrandName} ويظهر في لوحة التحكم دون
+              الحاجة لتأكيده على واتساب.
             </p>
           </div>
 
