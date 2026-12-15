@@ -37,7 +37,7 @@ export function CardImageCarousel({
         <img
           src={safeImages[active]}
           alt={alt}
-          className={`${heightClass} w-full object-cover transition-transform duration-500 group-hover/media:scale-105`}
+          className={`${heightClass} w-full object-contain p-2 transition-transform duration-500 group-hover/media:scale-105`}
         />
       </Link>
 

@@ -9,9 +9,19 @@ import { useState } from "react"
 import type { MiradItem } from "@/lib/catalog/mirad"
 import { addToCart, createCartItem } from "@/lib/cart/cart"
 
-export function QuickAddButton({ item }: { item: MiradItem }) {
+export function QuickAddButton({
+  item,
+  variantId: controlledId,
+  onVariantChange,
+}: {
+  item: MiradItem
+  variantId?: string
+  onVariantChange?: (id: string) => void
+}) {
   const [added, setAdded] = useState(false)
-  const [variantId, setVariantId] = useState(item.variants[0]?.id ?? "")
+  const [internalId, setInternalId] = useState(item.variants[0]?.id ?? "")
+  const variantId = controlledId ?? internalId
+  const setVariantId = onVariantChange ?? setInternalId
   const variant = item.variants.find((entry) => entry.id === variantId) ?? item.variants[0]
   // فحص مخزون المتغيّر المختار تحديداً وليس إجمالي الصنف.
   const available = item.availability === "available" && (variant?.stock_quantity ?? 0) > 0
@@ -36,7 +46,7 @@ export function QuickAddButton({ item }: { item: MiradItem }) {
         >
           {item.variants.map((entry) => (
             <option key={entry.id} value={entry.id}>
-              {entry.label} — {entry.price} ج
+              {entry.label}
             </option>
           ))}
         </select>

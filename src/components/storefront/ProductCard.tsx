@@ -1,4 +1,7 @@
+"use client"
+
 import Link from "next/link"
+import { useState } from "react"
 import type { MiradItem } from "@/lib/catalog/mirad"
 import {
   formatEGP,
@@ -24,7 +27,9 @@ const SECTION_LABELS: Record<string, string> = {
 }
 
 export function ProductCard({ item }: { item: MiradItem }) {
-  const variant = getDefaultVariant(item)
+  const [variantId, setVariantId] = useState(item.variants[0]?.id ?? "")
+  const variant =
+    item.variants.find((entry) => entry.id === variantId) ?? getDefaultVariant(item)
   const discount = getDiscountPercent(variant.price, variant.compare_at_price)
   const stock = getItemStock(item)
   const available = item.availability === "available" && stock > 0
@@ -64,19 +69,10 @@ export function ProductCard({ item }: { item: MiradItem }) {
         <p className="mt-1 line-clamp-2 text-sm leading-6 text-gray-600">{item.tagline}</p>
 
         <div className="mt-3 flex flex-wrap items-baseline gap-2">
-          {item.variants.length > 1 && (
-            <span className="text-xs text-gray-500">يبدأ من</span>
-          )}
           <span className="text-2xl font-bold text-primary-800">{formatEGP(variant.price)}</span>
           {variant.compare_at_price && (
             <span className="text-sm text-gray-400 line-through">{formatEGP(variant.compare_at_price)}</span>
           )}
-        </div>
-
-        <div className="mt-2 flex flex-wrap gap-1 text-[11px] text-gray-500">
-          {item.variants.map((v) => (
-            <span key={v.id} className="rounded-full bg-primary-50 px-2 py-0.5">{v.label}</span>
-          ))}
         </div>
 
         <div className="mt-3 flex items-center gap-2">
@@ -107,7 +103,11 @@ export function ProductCard({ item }: { item: MiradItem }) {
           )}
         </div>
 
-        <QuickAddButton item={item} />
+        <QuickAddButton
+          item={item}
+          variantId={variantId}
+          onVariantChange={setVariantId}
+        />
       </div>
     </article>
   )
