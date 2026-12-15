@@ -26,6 +26,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/", label: "لوحة التحكم", permission: "view_dashboard", exact: true },
   { href: "/admin/orders/", label: "الطلبات", permission: "view_orders" },
   { href: "/admin/customers/", label: "العملاء", permission: "view_customers" },
+  { href: "/admin/followups/", label: "متابعة 4 أسابيع", permission: "view_customers" },
   { href: "/admin/products/", label: "المنتجات", permission: "manage_catalog" },
   { href: "/admin/packages/", label: "الباكدجات", permission: "manage_catalog" },
   { href: "/admin/coupons/", label: "الكوبونات", permission: "manage_coupons" },

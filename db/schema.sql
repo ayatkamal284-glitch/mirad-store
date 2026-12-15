@@ -317,4 +317,30 @@ ALTER TABLE reviews ADD COLUMN IF NOT EXISTS author_name TEXT;
 ALTER TABLE reviews ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'pending';
 ALTER TABLE reviews ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'submission';
 
+-- ============================================================
+-- سجل متابعة العميلات (4 أسابيع) — معزول لكل براند ومرتبط بالهاتف
+-- ============================================================
+CREATE TABLE IF NOT EXISTS customer_followups (
+  id SERIAL PRIMARY KEY,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  phone_normalized TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  customer_name TEXT NOT NULL,
+  program_type TEXT NOT NULL DEFAULT 'متابعة مستقلة',
+  program_name TEXT,
+  renewal_count INTEGER NOT NULL DEFAULT 1,
+  week1 SMALLINT NOT NULL DEFAULT 0 CHECK (week1 IN (0, 1)),
+  week2 SMALLINT NOT NULL DEFAULT 0 CHECK (week2 IN (0, 1)),
+  week3 SMALLINT NOT NULL DEFAULT 0 CHECK (week3 IN (0, 1)),
+  week4 SMALLINT NOT NULL DEFAULT 0 CHECK (week4 IN (0, 1)),
+  closing_sent SMALLINT NOT NULL DEFAULT 0 CHECK (closing_sent IN (0, 1)),
+  closing_sent_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_customer_followups_brand_phone
+  ON customer_followups (brand_id, phone_normalized);
+CREATE INDEX IF NOT EXISTS idx_customer_followups_brand
+  ON customer_followups (brand_id, updated_at DESC);
+
 COMMIT;

@@ -790,6 +790,7 @@ export function permissionForAdminPath(pathname: string): Permission | null {
   if (clean.startsWith("/admin/admins")) return "manage_admins"
   if (clean.startsWith("/admin/orders")) return "view_orders"
   if (clean.startsWith("/admin/customers")) return "view_customers"
+  if (clean.startsWith("/admin/followups")) return "view_customers"
   if (clean === "/admin") return "view_dashboard"
   return "view_dashboard"
 }
