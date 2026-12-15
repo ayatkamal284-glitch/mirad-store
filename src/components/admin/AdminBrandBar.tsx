@@ -9,6 +9,7 @@
 
 import { BRAND_IDS, BRANDS, clearActiveBrand, saveActiveBrand } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
+import { LayoutThemeSwitcher } from "@/components/storefront/LayoutThemeSwitcher"
 
 export function AdminBrandBar() {
   const { brand } = useActiveBrand()
@@ -53,6 +54,7 @@ export function AdminBrandBar() {
           >
             بوابة البراندات
           </button>
+          <LayoutThemeSwitcher />
         </div>
         <span className="hidden text-[11px] text-primary-300 lg:inline">
           كل قسم يعرض بيانات البراند المختار فقط ويُبطل كاشه وحده

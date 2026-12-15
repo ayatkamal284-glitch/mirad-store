@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react"
 import { BRAND_UPDATED_EVENT, brandScopedKey } from "@/lib/brand/brand"
 
-export type LayoutThemeId = "theme1" | "theme2" | "theme3"
+export type LayoutThemeId = "theme1" | "theme2" | "theme3" | "theme4" | "theme5"
 
 export const LAYOUT_THEMES: Array<{
   id: LayoutThemeId
@@ -24,6 +24,16 @@ export const LAYOUT_THEMES: Array<{
     label: "الشكل 3",
     description: "طابع ناعم ومريح بصرياً.",
   },
+  {
+    id: "theme4",
+    label: "الشكل 4",
+    description: "طابع دافئ بعناوين أوضح ومساحات أوسع.",
+  },
+  {
+    id: "theme5",
+    label: "الشكل 5",
+    description: "طابع أنيق مينيمال بحدود حادة وتباعد مضبوط.",
+  },
 ]
 
 export const LAYOUT_THEME_KEY = "mirad_layout_theme"
@@ -33,7 +43,8 @@ export function readLayoutTheme(): LayoutThemeId {
   if (typeof window === "undefined") return "theme1"
   try {
     const raw = window.localStorage.getItem(brandScopedKey(LAYOUT_THEME_KEY))
-    return raw === "theme2" || raw === "theme3" ? raw : "theme1"
+    const known: LayoutThemeId[] = ["theme2", "theme3", "theme4", "theme5"]
+    return known.includes(raw as LayoutThemeId) ? (raw as LayoutThemeId) : "theme1"
   } catch {
     return "theme1"
   }

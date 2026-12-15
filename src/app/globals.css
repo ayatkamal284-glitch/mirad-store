@@ -219,3 +219,81 @@ html[data-theme="theme3"] .storefront .py-16 {
 html[data-theme="theme3"] .storefront section {
   scroll-margin-top: 6rem;
 }
+html[data-theme="theme3"] .storefront h1 {
+  font-weight: 700;
+}
+html[data-theme="theme3"] .storefront article {
+  border-color: rgb(var(--color-primary-100));
+}
+
+/* ============================================================
+   شكل التخطيط 4 (theme4) — دافئ وعريض وواضح
+   ============================================================ */
+html[data-theme="theme4"] .storefront .rounded-brand {
+  border-radius: 14px;
+}
+html[data-theme="theme4"] .storefront .card {
+  border-radius: 14px;
+  border-color: rgb(var(--color-accent-200));
+  box-shadow: 0 6px 20px rgb(var(--color-primary-900) / 0.08);
+}
+html[data-theme="theme4"] .storefront h1 {
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+html[data-theme="theme4"] .storefront h2 {
+  letter-spacing: 0;
+}
+html[data-theme="theme4"] .storefront .btn-primary,
+html[data-theme="theme4"] .storefront .input-field {
+  border-radius: 12px;
+}
+html[data-theme="theme4"] .storefront .py-14 {
+  padding-top: 3.75rem;
+  padding-bottom: 3.75rem;
+}
+html[data-theme="theme4"] .storefront .py-16 {
+  padding-top: 4.25rem;
+  padding-bottom: 4.25rem;
+}
+html[data-theme="theme4"] .storefront section {
+  scroll-margin-top: 6rem;
+}
+
+/* ============================================================
+   شكل التخطيط 5 (theme5) — مينيمال أنيق بحدود حادة
+   ============================================================ */
+html[data-theme="theme5"] .storefront .rounded-brand {
+  border-radius: 6px;
+}
+html[data-theme="theme5"] .storefront .card {
+  border-radius: 6px;
+  border-color: rgb(0 0 0 / 0.1);
+  box-shadow: none;
+}
+html[data-theme="theme5"] .storefront .shadow-sm {
+  box-shadow: none;
+}
+html[data-theme="theme5"] .storefront .shadow-lg {
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+}
+html[data-theme="theme5"] .storefront h1,
+html[data-theme="theme5"] .storefront h2 {
+  letter-spacing: -0.03em;
+  font-weight: 700;
+}
+html[data-theme="theme5"] .storefront .btn-primary,
+html[data-theme="theme5"] .storefront .input-field {
+  border-radius: 6px;
+}
+html[data-theme="theme5"] .storefront .py-14 {
+  padding-top: 2.75rem;
+  padding-bottom: 2.75rem;
+}
+html[data-theme="theme5"] .storefront .py-16 {
+  padding-top: 3.25rem;
+  padding-bottom: 3.25rem;
+}
+html[data-theme="theme5"] .storefront section {
+  scroll-margin-top: 6rem;
+}
