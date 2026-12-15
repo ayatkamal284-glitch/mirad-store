@@ -289,12 +289,12 @@ export function ItemDetail({
               ) : (
                 <span className="rounded-full bg-primary-100 px-4 py-1.5 text-sm font-bold text-primary-800">متوفر</span>
               )}
-              {item.free_shipping && (
+              {!isProgram && item.free_shipping && (
                 <span className="rounded-full bg-accent-100 px-4 py-1.5 text-sm font-bold text-accent-800">
                   شحن مجاني
                 </span>
               )}
-              {selected && !variantOutOfStock && (
+              {!isProgram && selected && !variantOutOfStock && (
                 <span className="text-xs text-gray-500">المتوفر: {selected.stock_quantity} عبوة</span>
               )}
             </div>

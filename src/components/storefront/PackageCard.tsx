@@ -46,7 +46,7 @@ export function PackageCard({
             <span className="pointer-events-none absolute right-3 top-3 z-10 rounded-full bg-primary-950/90 px-3 py-1 text-[11px] font-bold text-accent-300">
               {badge}
             </span>
-            {item.free_shipping && (
+            {item.free_shipping && item.section !== "online-programs" && (
               <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full bg-accent-500 px-3 py-1 text-[11px] font-bold text-primary-950">
                 شحن مجاني
               </span>
