@@ -16,6 +16,7 @@ import {
   CUSTOMERS_UPDATED_EVENT,
   ORDERS_STORAGE_KEY,
   ORDERS_UPDATED_EVENT,
+  compactOrdersForStorage,
   type CustomerProfile,
   type OrderRecord,
 } from "@/lib/checkout/orders"
@@ -132,7 +133,12 @@ export function refreshAdminData(
           }
         }
         ordersCount = merged.length
-        writeArray(ORDERS_STORAGE_KEY, merged, ORDERS_UPDATED_EVENT)
+        // لا إيصالات Base64 في التخزين (قد تمنع الحفظ على الهاتف)، وبحد أقصى 500 طلب.
+        writeArray(
+          ORDERS_STORAGE_KEY,
+          compactOrdersForStorage(merged).slice(0, 500),
+          ORDERS_UPDATED_EVENT,
+        )
       }
 
       if (Array.isArray(payload.customers)) {

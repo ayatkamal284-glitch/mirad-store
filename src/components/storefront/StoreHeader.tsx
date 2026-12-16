@@ -125,19 +125,19 @@ export function StoreHeader() {
       <div className="bg-primary-900 text-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
           {/* الشعار */}
-          <Link href="/" className="flex items-center gap-3 shrink-0" aria-label={`${brandInfo.nameAr} — الصفحة الرئيسية`}>
+          <Link href="/" className="flex min-w-0 items-center gap-3" aria-label={`${brandInfo.nameAr} — الصفحة الرئيسية`}>
             <img
               src={brandInfo.logoUrl}
               alt={`شعار ${brandInfo.nameAr}`}
-              className={`h-11 w-11 rounded-full border-2 border-accent-400 ${
+              className={`h-11 w-11 shrink-0 rounded-full border-2 border-accent-400 ${
                 (brand ?? "mirad") === "dreyyoo"
                   ? "bg-white object-contain p-0.5"
                   : "object-cover"
               }`}
             />
-            <span className="leading-tight">
-              <span className="block text-xl font-bold tracking-wide">{brandInfo.nameAr}</span>
-              <span className="block text-[11px] text-primary-100">{tagline}</span>
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-xl font-bold tracking-wide">{brandInfo.nameAr}</span>
+              <span className="block truncate text-[11px] text-primary-100">{tagline}</span>
             </span>
           </Link>
 
@@ -159,11 +159,13 @@ export function StoreHeader() {
           </nav>
 
           {/* الإجراءات */}
-          <div className="flex items-center gap-2">
-            <BrandSwitcher compact />
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="hidden lg:block">
+              <BrandSwitcher compact />
+            </div>
             <Link
               href="/cart/"
-              className="relative inline-flex items-center gap-2 rounded-brand bg-accent-500 px-4 py-2 text-sm font-bold text-primary-950 transition-colors hover:bg-accent-400"
+              className="relative inline-flex shrink-0 items-center gap-2 rounded-brand bg-accent-500 px-4 py-2 text-sm font-bold text-primary-950 transition-colors hover:bg-accent-400"
               aria-label={`سلة المشتريات، ${cartCount} عنصر`}
             >
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -183,7 +185,7 @@ export function StoreHeader() {
             <button
               type="button"
               onClick={() => setMenuOpen((open) => !open)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-brand border border-primary-700 text-white lg:hidden"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-brand border border-primary-700 text-white lg:hidden"
               aria-expanded={menuOpen}
               aria-controls="mobile-nav"
               aria-label={menuOpen ? "إغلاق القائمة" : "فتح القائمة"}
@@ -219,6 +221,9 @@ export function StoreHeader() {
                   </Link>
                 </li>
               ))}
+              <li className="px-3 py-3">
+                <BrandSwitcher />
+              </li>
             </ul>
           </nav>
         )}

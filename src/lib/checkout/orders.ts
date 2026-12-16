@@ -250,6 +250,19 @@ export function readOrders(): OrderRecord[] {
     .filter((order): order is OrderRecord => order !== null)
 }
 
+/**
+ * يزيل إيصالات Base64 الضخمة قبل الحفظ المحلي.
+ * الإيصال يبقى في الذاكرة للجلسة الحالية ولدى الخادم بعد الرفع،
+ * وحفظه محلياً كان يملأ التخزين على الموبايل فيفشل حفظ الطلبات الجديدة.
+ */
+export function compactOrdersForStorage(orders: OrderRecord[]): OrderRecord[] {
+  return orders.map((order) =>
+    typeof order.receipt_data_url === "string" && order.receipt_data_url.startsWith("data:")
+      ? { ...order, receipt_data_url: null }
+      : order,
+  )
+}
+
 export function readCustomers(): CustomerProfile[] {
   if (typeof window === "undefined") return []
   const parsed = readJson<unknown>(CUSTOMERS_STORAGE_KEY, [])
@@ -283,7 +296,7 @@ export function updateOrderStatus(
     updated_at: new Date().toISOString(),
   }
   orders[index] = updated
-  writeJson(ORDERS_STORAGE_KEY, orders, ORDERS_UPDATED_EVENT)
+  writeJson(ORDERS_STORAGE_KEY, compactOrdersForStorage(orders), ORDERS_UPDATED_EVENT)
   void postJson("/api/orders/status", {
     brand_id: orders[index].brand_id,
     order_number: orderNumber,
@@ -311,7 +324,7 @@ export function updateOrderPaymentStatus(
     updated_at: new Date().toISOString(),
   }
   orders[index] = updated
-  writeJson(ORDERS_STORAGE_KEY, orders, ORDERS_UPDATED_EVENT)
+  writeJson(ORDERS_STORAGE_KEY, compactOrdersForStorage(orders), ORDERS_UPDATED_EVENT)
   void postJson("/api/orders/payment-status", {
     brand_id: orders[index].brand_id,
     order_number: orderNumber,
@@ -468,7 +481,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<{
   // ويُرفع للخادم منفصلاً؛ النسخة المعادة للواجهة تحتفظ به لإعادة المحاولة في نفس الجلسة.
   const existingOrders = readOrders()
   const persistedOrder = { ...order, receipt_data_url: null }
-  const nextOrders = [persistedOrder, ...existingOrders].slice(0, 100)
+  const nextOrders = compactOrdersForStorage([persistedOrder, ...existingOrders]).slice(0, 100)
   writeJson(ORDERS_STORAGE_KEY, nextOrders, ORDERS_UPDATED_EVENT)
 
   // 2) تحديث/إنشاء ملف العميلة

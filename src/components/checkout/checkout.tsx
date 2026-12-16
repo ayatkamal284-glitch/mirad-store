@@ -542,7 +542,7 @@ export default function CheckoutView() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
-      <form onSubmit={handleSubmit} className="grid gap-8 lg:grid-cols-3">
+      <form onSubmit={handleSubmit} data-checkout-form className="grid gap-8 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           {/* استرجاع البيانات */}
           <section className="rounded-brand border border-black/5 bg-white p-5 shadow-sm">

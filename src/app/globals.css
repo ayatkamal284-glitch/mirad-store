@@ -848,3 +848,8 @@ html .storefront article:nth-child(6) { animation-delay: 300ms; }
 .storefront h3 {
   overflow-wrap: break-word;
 }
+
+/* أزرار التواصل العائمة لا تحجب زر إرسال الطلب في صفحة الدفع. */
+.storefront:has([data-checkout-form]) .floating-contact {
+  display: none;
+}
