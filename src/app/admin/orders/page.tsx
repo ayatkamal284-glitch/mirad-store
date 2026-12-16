@@ -33,7 +33,7 @@ import {
 import { printOrderInvoice, printShippingLabel } from "@/lib/admin/print"
 import { ADMIN_DATA_SYNCED_EVENT, refreshAdminData } from "@/lib/admin/admin-sync"
 import { postJson } from "@/lib/api/client"
-import { BRANDS } from "@/lib/brand/brand"
+import { BRANDS, saveActiveBrand } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
 import {
   ORDER_CHANNEL_META,
@@ -57,6 +57,10 @@ export default function AdminOrdersPage() {
   const activeBrand = brand ?? "mirad"
   const brandOrders = useMemo(
     () => orders.filter((order) => order.brand_id === activeBrand),
+    [orders, activeBrand],
+  )
+  const otherBrandOrders = useMemo(
+    () => orders.filter((order) => order.brand_id !== activeBrand),
     [orders, activeBrand],
   )
 
@@ -221,6 +225,27 @@ export default function AdminOrdersPage() {
             </span>
           </div>
         </header>
+
+        {otherBrandOrders.length > 0 ? (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-brand border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            <span>
+              يوجد {otherBrandOrders.length} طلب لبراند آخر على هذا الجهاز، وليس ضمن
+              البراند النشط.
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {[...new Set(otherBrandOrders.map((order) => order.brand_id))].map((brandId) => (
+                <button
+                  key={brandId}
+                  type="button"
+                  onClick={() => saveActiveBrand(brandId)}
+                  className="rounded-full bg-amber-600 px-3 py-1 font-bold text-white hover:bg-amber-700"
+                >
+                  عرض طلبات {BRANDS[brandId].nameAr}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         {user.role === "moderator" ? (
           <div className="mb-5 rounded-brand border border-blue-200 bg-blue-50 px-4 py-3 text-xs leading-6 text-blue-900">
