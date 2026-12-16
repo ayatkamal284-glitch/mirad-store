@@ -45,9 +45,6 @@ export default function HomePage() {
     <main className="arabic">
       {/* الواجهة الرئيسية */}
       <section className="relative overflow-hidden bg-primary-950 text-white">
-        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-primary-700/40 blur-3xl" aria-hidden="true" />
-        <div className="pointer-events-none absolute -bottom-32 -right-16 h-80 w-80 rounded-full bg-accent-500/20 blur-3xl" aria-hidden="true" />
-
         <div className="relative mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:py-24 lg:grid-cols-2 lg:items-center">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-accent-400/40 bg-primary-900/60 px-4 py-1.5 text-xs font-bold text-accent-300">

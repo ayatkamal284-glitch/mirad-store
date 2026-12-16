@@ -726,8 +726,79 @@ html .storefront article:nth-child(6) { animation-delay: 300ms; }
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
   .storefront article:hover {
     transform: none !important;
+  }
+}
+
+/* ============================================================
+   توحيد مقاس التابلت والآيباد (641px–1023px) مع الموبايل
+   لا تخطيط خاص بالتابلت: إما موبايل أو سطح مكتب. مقيّد بـ .storefront.
+   ============================================================ */
+@media (min-width: 641px) and (max-width: 1023px) {
+  .storefront {
+    overflow-x: clip;
+  }
+  .storefront .sm\:grid-cols-2,
+  .storefront .sm\:grid-cols-3,
+  .storefront .md\:grid-cols-2,
+  .storefront .md\:grid-cols-3 {
+    grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
+  }
+  .storefront .sm\:flex-row,
+  .storefront .md\:flex-row {
+    flex-direction: column !important;
+  }
+  .storefront .sm\:col-span-2,
+  .storefront .sm\:col-span-3 {
+    grid-column: auto !important;
+  }
+  .storefront .sm\:inline {
+    display: none !important;
+  }
+  .storefront .sm\:text-right {
+    text-align: right !important;
+  }
+  .storefront .sm\:left-4 {
+    left: 0.75rem !important;
+  }
+}
+
+/* ============================================================
+   أجهزة ضعيفة وشاشات صغيرة: حركات وانتقالات أخف وظلال أبسط
+   ============================================================ */
+@media (max-width: 640px), (hover: none) {
+  html .storefront article {
+    animation-duration: 160ms !important;
+    animation-delay: 0ms !important;
+  }
+  .storefront article:hover {
+    transform: none !important;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.08) !important;
+  }
+  .storefront .hover\:shadow-lg:hover,
+  .storefront .hover\:shadow-md:hover {
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.08) !important;
+  }
+  .storefront article img {
+    transition-duration: 120ms !important;
+  }
+  .storefront .backdrop-blur-sm {
+    backdrop-filter: none !important;
+  }
+  html[data-theme="theme3"] .storefront .card,
+  html[data-theme="theme4"] .storefront .card,
+  html[data-theme="theme3"] .storefront .shadow-sm,
+  html[data-theme="theme4"] .storefront .shadow-sm {
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.06) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  /* تمرير فوري أخف على الأجهزة الضعيفة داخل المتجر فقط. */
+  html:has(.storefront) {
+    scroll-behavior: auto;
   }
 }

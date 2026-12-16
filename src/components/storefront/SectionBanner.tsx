@@ -71,6 +71,7 @@ export function SectionBanner({
               alt={slide.alt || slide.title || "بانر المتجر"}
               className="h-full w-full object-cover"
               loading={slideIndex === 0 ? "eager" : "lazy"}
+              decoding="async"
             />
           )
           return (

@@ -8,10 +8,10 @@ import { FloatingContactButtons } from "@/components/storefront/FloatingContactB
 
 // خطوط المتجر فقط: كل شكل له خط عربي مختلف، ولا تتأثر لوحة التحكم.
 const cairo = Cairo({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-cairo", display: "swap" })
-const plexArabic = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-plex-arabic", display: "swap" })
-const almarai = Almarai({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-almarai", display: "swap" })
-const readex = Readex_Pro({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-readex", display: "swap" })
-const kufi = Noto_Kufi_Arabic({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-kufi", display: "swap" })
+const plexArabic = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-plex-arabic", display: "swap", preload: false })
+const almarai = Almarai({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-almarai", display: "swap", preload: false })
+const readex = Readex_Pro({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-readex", display: "swap", preload: false })
+const kufi = Noto_Kufi_Arabic({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-kufi", display: "swap", preload: false })
 
 export default function StoreLayout({ children }: { children: React.ReactNode }) {
   return (
