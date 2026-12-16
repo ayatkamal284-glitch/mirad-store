@@ -17,6 +17,7 @@ import {
   ORDERS_STORAGE_KEY,
   ORDERS_UPDATED_EVENT,
   compactOrdersForStorage,
+  orderRowKey,
   type CustomerProfile,
   type OrderRecord,
 } from "@/lib/checkout/orders"
@@ -111,12 +112,10 @@ export function refreshAdminData(
 
       if (Array.isArray(payload.orders)) {
         const localOrders = readArray<OrderRecord>(ORDERS_STORAGE_KEY)
-        const orderKey = (order: OrderRecord) =>
-          `${order.brand_id === "dreyyoo" ? "dreyyoo" : "mirad"}:${order.order_number}`
-        const localByNumber = new Map(localOrders.map((order) => [orderKey(order), order]))
+        const localByNumber = new Map(localOrders.map((order) => [orderRowKey(order), order]))
         // لا نطمس تحديثاً محلياً أحدث من نسخة الخادم (مثل تغيير حالة لم تكتمل مزامنته).
         const merged = payload.orders.map((serverOrder) => {
-          const local = localByNumber.get(orderKey(serverOrder))
+          const local = localByNumber.get(orderRowKey(serverOrder))
           if (
             local &&
             local.updated_at &&
@@ -128,7 +127,7 @@ export function refreshAdminData(
           return serverOrder
         })
         for (const order of localOrders) {
-          if (!merged.some((entry) => orderKey(entry) === orderKey(order))) {
+          if (!merged.some((entry) => orderRowKey(entry) === orderRowKey(order))) {
             merged.push(order)
           }
         }

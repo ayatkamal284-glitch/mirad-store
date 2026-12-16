@@ -19,6 +19,16 @@ import type { CartItem } from "@/lib/cart/cart"
 import { getActiveBrand, isBrandId, type BrandId } from "@/lib/brand/brand"
 
 export const ORDERS_STORAGE_KEY = "mirad_orders"
+
+/**
+ * مفتاح موحّد لصف الطلب: البراند + رقم الطلب.
+ * أرقام الطلبات قد تتشابه بين البراندين، فالمفتاح المركّب يمنع أي تداخل
+ * في العرض أو الدمج أو التحديث داخل لوحة التحكم.
+ */
+export function orderRowKey(order: Pick<OrderRecord, "brand_id" | "order_number">): string {
+  const brand: BrandId = order.brand_id === "dreyyoo" ? "dreyyoo" : "mirad"
+  return `${brand}:${order.order_number}`
+}
 export const CUSTOMERS_STORAGE_KEY = "mirad_customers"
 export const ORDERS_UPDATED_EVENT = "mirad:orders-updated"
 export const CUSTOMERS_UPDATED_EVENT = "mirad:customers-updated"

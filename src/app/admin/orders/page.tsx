@@ -9,6 +9,7 @@ import {
 } from "@/lib/auth/auth"
 import {
   ORDERS_UPDATED_EVENT,
+  orderRowKey,
   readOrders,
   updateOrderPaymentStatus,
   updateOrderStatus,
@@ -442,7 +443,7 @@ export default function AdminOrdersPage() {
                 </thead>
                 <tbody>
                   {filtered.map((order) => {
-                    const rowKey = `${order.brand_id}:${order.order_number}`
+                    const rowKey = orderRowKey(order)
                     const isOpen = expanded === rowKey
                     return (
                       <FragmentRow
