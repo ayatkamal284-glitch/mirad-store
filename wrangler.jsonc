@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "mirad-store",
+  "name": "mirad-dreyyoo-store",
   "main": ".open-next/worker.js",
   "compatibility_date": "2025-03-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
@@ -11,7 +11,7 @@
   "observability": {
     "enabled": true
   },
-  // ربط D1 القديم يبقى فقط لسكربتات db:d1 - التطبيق يعمل على Neon Postgres.
+  // قاعدة الطلبات والبيانات وقت التشغيل: D1 (mirad-db) عبر الربط DB.
   "d1_databases": [
     {
       "binding": "DB",
