@@ -19,6 +19,9 @@ out/
 
 # wrangler
 .wrangler/
+.open-next/
+.dev.vars
+.dev.vars.*
 
 # reports and plans
 FINAL_VERIFICATION_REPORT.md
