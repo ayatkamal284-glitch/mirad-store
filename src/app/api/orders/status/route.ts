@@ -7,6 +7,7 @@ import { authorize } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
 import { dbMutate } from "@/lib/db/neon"
 import { invalidateStorefrontCache } from "@/lib/cache/redis"
+import { logAdminActivity } from "@/lib/admin/audit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -26,7 +27,7 @@ const clean = (value: unknown, max = 200): string | null =>
   typeof value === "string" ? value.trim().slice(0, max) : null
 
 export async function POST(request: Request) {
-  const { response } = await authorize("update_order_status", request)
+  const { admin, response } = await authorize("update_order_status", request)
   if (response) return response
   const body = await readJsonBody<Body>(request)
   const orderNumber = (body?.order_number ?? "").trim()
@@ -61,6 +62,12 @@ export async function POST(request: Request) {
     )
     if (!rows[0]) return jsonError("الطلب غير موجود.", 404)
     await invalidateStorefrontCache(brand)
+    await logAdminActivity({
+      brand,
+      actor: admin?.email,
+      action: "تحديث الطلب",
+      target: `${orderNumber} - ${status ?? "بيانات الشحن والتتبع"}`,
+    })
     return Response.json({ ok: true })
   } catch (error) {
     return apiError(error)

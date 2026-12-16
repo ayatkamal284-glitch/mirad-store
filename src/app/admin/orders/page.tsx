@@ -162,7 +162,15 @@ export default function AdminOrdersPage() {
   const handleStatusChange = (order: OrderRecord, status: OrderStatus) => {
     const updated = updateOrderStatus(order.order_number, status)
     if (updated) {
-      setMessage(`تم تحديث الطلب ${order.order_number} إلى «${orderStatusLabel(status)}».`)
+      // التسليم يعني اكتمال التحصيل: مزامنة حالة الدفع تلقائياً.
+      if (status === "delivered" && order.payment_status !== "paid") {
+        updateOrderPaymentStatus(order.order_number, "paid")
+      }
+      setMessage(
+        `تم تحديث الطلب ${order.order_number} إلى «${orderStatusLabel(status)}»${
+          status === "delivered" ? " مع تحويل حالة الدفع إلى «تم الدفع»." : "."
+        }`,
+      )
       setOrders(readOrders())
     } else {
       setMessage("تعذّر تحديث حالة الطلب.")
