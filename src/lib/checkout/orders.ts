@@ -143,10 +143,13 @@ export function generateOrderNumber(): string {
     String(now.getFullYear()).slice(2) +
     String(now.getMonth() + 1).padStart(2, "0") +
     String(now.getDate()).padStart(2, "0")
+  const time =
+    String(now.getHours()).padStart(2, "0") + String(now.getMinutes()).padStart(2, "0")
   const random = Math.floor(1000 + Math.random() * 9000)
   // بادئة خاصة بكل براند حتى يُميَّز رقم الطلب بهويته الأصلية.
+  // الوقت بالدقائق + 4 أرقام عشوائية يقلل احتمال التكرار بين الطلبات بشدة.
   const prefix = getActiveBrand() === "dreyyoo" ? "DRE" : "MRD"
-  return `${prefix}-${date}-${random}`
+  return `${prefix}-${date}-${time}-${random}`
 }
 
 export function toOrderLines(items: CartItem[]): OrderLine[] {

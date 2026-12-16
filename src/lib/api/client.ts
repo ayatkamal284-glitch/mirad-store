@@ -31,6 +31,8 @@ export async function requestJson<T>(
   try {
     const response = await fetch(apiUrl(path), {
       credentials: "same-origin",
+      // لا كاش لبيانات اللوحة: كل قراءة يجب أن تعكس قاعدة البيانات فوراً.
+      cache: "no-store",
       ...init,
       signal: init.signal ?? controller.signal,
       headers: {

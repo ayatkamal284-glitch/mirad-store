@@ -397,24 +397,36 @@ export default function CheckoutView() {
 
           {syncFailed ? (
             <div className="mt-5 rounded-brand border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-900">
-              <p className="font-bold">تعذّر إرسال الطلب إلى الخادم الآن.</p>
+              <p className="font-bold">لم يُحفظ الطلب في المتجر بعد.</p>
               <p className="mt-1">
                 {syncError ??
-                  "احتفظي برقم الطلب وحاولي مرة أخرى بعد لحظات، أو تواصلي معنا لتأكيده."}
+                  "احتفظي برقم الطلب وحاولي مرة أخرى بعد لحظات، أو أرسليه لنا عبر واتساب لتأكيده."}
               </p>
-              <button
-                type="button"
-                onClick={() => void handleRetrySync()}
-                disabled={retryingSync}
-                className="mt-3 rounded-brand bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
-              >
-                {retryingSync ? "جارٍ الإرسال..." : "إعادة إرسال الطلب"}
-              </button>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleRetrySync()}
+                  disabled={retryingSync}
+                  className="rounded-brand bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+                >
+                  {retryingSync ? "جارٍ الإرسال..." : "إعادة إرسال الطلب"}
+                </button>
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-brand bg-teal-600 px-4 py-2 text-xs font-bold text-white hover:bg-teal-700"
+                >
+                  إرسال الطلب عبر واتساب
+                </a>
+              </div>
             </div>
           ) : null}
 
           <div className="mt-6 rounded-brand bg-primary-50 p-4 text-center">
-            <p className="text-sm text-primary-800">رقم الطلب</p>
+            <p className="text-sm text-primary-800">
+              {syncFailed ? "رقم الطلب المؤقت على هذا الجهاز" : "رقم الطلب"}
+            </p>
             <p className="numeric mt-1 text-2xl font-bold text-primary-950">{placedOrder.order_number}</p>
             <button
               type="button"
@@ -468,7 +480,7 @@ export default function CheckoutView() {
                 <span className="numeric font-bold" dir="ltr">{paymentSettings.walletNumber}</span>{" "}
                 ({paymentSettings.walletName}) عبر {paymentSettings.walletChannels}.
               </p>
-              <p className="mt-1">تم ربط إيصال التحويل بطلبك، وسيتم تأكيد الدفع من فريق {BRANDS[placedOrder.brand_id].nameAr}.</p>
+              <p className="mt-1">يُرفع إيصال التحويل مع طلبك إن أمكن، وسيتم تأكيد الدفع من فريق {BRANDS[placedOrder.brand_id].nameAr}.</p>
             </div>
           ) : (
             <div className="mt-5 rounded-brand border border-accent-300 bg-accent-50 p-4 text-sm leading-7 text-gray-700">
@@ -494,7 +506,9 @@ export default function CheckoutView() {
             </a>
           </div>
           <p className="mt-3 text-center text-xs text-gray-500">
-            احتفظي برقم الطلب للمتابعة. يمكنك أيضاً استرجاع بياناتك برقم الهاتف في طلبك القادم.
+            {syncFailed
+              ? "لم يصل الطلب إلى المتجر بعد: أعيدي المحاولة أو أرسليه عبر واتساب ليُؤكد يدوياً."
+              : "احتفظي برقم الطلب للمتابعة. يمكنك أيضاً استرجاع بياناتك برقم الهاتف في طلبك القادم."}
           </p>
         </div>
       </div>
