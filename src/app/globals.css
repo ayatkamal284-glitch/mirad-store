@@ -396,3 +396,56 @@ html[data-theme="theme5"] .storefront .btn-primary {
 html[data-theme="theme5"] .storefront article {
   background-color: rgb(var(--color-primary-50) / 0.35);
 }
+
+/* ============================================================
+   اختلافات تخطيطية أعمق بين الأشكال الخمسة
+   ============================================================ */
+html[data-theme="theme2"] .storefront article {
+  padding: 0.9rem;
+}
+html[data-theme="theme2"] .storefront section {
+  padding-top: 2.5rem;
+  padding-bottom: 2.5rem;
+}
+
+html[data-theme="theme3"] .storefront article {
+  padding: 1.6rem;
+}
+html[data-theme="theme3"] .storefront h2 {
+  text-align: center;
+}
+
+html[data-theme="theme4"] .storefront article {
+  border-top: 3px solid rgb(var(--color-accent-500));
+}
+html[data-theme="theme4"] .storefront section {
+  padding-top: 4rem;
+  padding-bottom: 4rem;
+}
+
+html[data-theme="theme5"] .storefront article {
+  padding: 0.9rem;
+}
+html[data-theme="theme5"] .storefront section {
+  padding-top: 2.25rem;
+  padding-bottom: 2.25rem;
+}
+html[data-theme="theme5"] .storefront h2 {
+  letter-spacing: -0.03em;
+}
+
+@media (min-width: 1024px) {
+  /* theme2 أكثف: 4 أعمدة بدل 3 */
+  html[data-theme="theme2"] .storefront .lg\:grid-cols-3 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  /* theme3 أرحب: عمودان بدل 4 */
+  html[data-theme="theme3"] .storefront .lg\:grid-cols-4,
+  html[data-theme="theme3"] .storefront .xl\:grid-cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* theme4 أوسع: عمودان في الشبكات الثلاثية */
+  html[data-theme="theme4"] .storefront .lg\:grid-cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
