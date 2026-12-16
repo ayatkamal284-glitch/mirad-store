@@ -37,13 +37,14 @@ import {
 import { printOrderInvoice, printShippingLabel } from "@/lib/admin/print"
 import { ADMIN_DATA_SYNCED_EVENT, refreshAdminData, type AdminSyncResult } from "@/lib/admin/admin-sync"
 import { postJson } from "@/lib/api/client"
-import { BRANDS, saveActiveBrand } from "@/lib/brand/brand"
+import { BRANDS } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
 import {
   ORDER_CHANNEL_META,
   classifyOrder,
   type OrderChannel,
 } from "@/lib/admin/order-classification"
+import { reopenAdminGateway } from "@/lib/admin/gateway"
 
 type Filter = "all" | OrderStatus
 
@@ -268,10 +269,10 @@ export default function AdminOrdersPage() {
                 <button
                   key={brandId}
                   type="button"
-                  onClick={() => saveActiveBrand(brandId)}
+                  onClick={() => reopenAdminGateway()}
                   className="rounded-full bg-amber-600 px-3 py-1 font-bold text-white hover:bg-amber-700"
                 >
-                  عرض طلبات {BRANDS[brandId].nameAr}
+                  البوابة: التبديل إلى {BRANDS[brandId].nameAr}
                 </button>
               ))}
             </div>

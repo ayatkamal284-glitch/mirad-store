@@ -8,6 +8,7 @@ import {
   loginUser,
   setupAdminPassword,
 } from "@/lib/auth/auth"
+import { resetAdminGateway } from "@/lib/admin/gateway"
 
 type SetupInfo = {
   email: string
@@ -52,6 +53,8 @@ export default function AdminLoginPage() {
         return
       }
       if (result.success) {
+        // الدخول التالي يبدأ ببوابة اختيار البراند.
+        resetAdminGateway()
         router.replace("/admin/")
         return
       }
@@ -75,6 +78,7 @@ export default function AdminLoginPage() {
         fullName: setupInfo.full_name_ar,
       })
       if (result.success) {
+        resetAdminGateway()
         router.replace("/admin/")
         return
       }

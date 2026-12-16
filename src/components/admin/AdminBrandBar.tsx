@@ -2,14 +2,15 @@
 
 /**
  * شريط البراند النشط في لوحة التحكم:
- * مبدّل واضح بين مِيرَاد وDrEyYoO + العودة لبوابة الاختيار.
+ * يعرض البراند المختار من البوابة، وزر «البوابة» الوحيد للتبديل بين البراندين.
  * كل الأقسام (المنتجات، الباكدجات، البنرات، الطلبات، المحرر المباشر،
  * الإعدادات) تقرأ البراند النشط تلقائياً وتُبطل كاشه عند الحفظ.
  */
 
-import { BRAND_IDS, BRANDS, clearActiveBrand, saveActiveBrand } from "@/lib/brand/brand"
+import { BRANDS } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
 import { LayoutThemeSwitcher } from "@/components/storefront/LayoutThemeSwitcher"
+import { reopenAdminGateway } from "@/lib/admin/gateway"
 
 export function AdminBrandBar() {
   const { brand } = useActiveBrand()
@@ -31,28 +32,13 @@ export function AdminBrandBar() {
             <span className="font-bold text-white">{BRANDS[active].nameAr}</span>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="اختيار البراند">
-          {BRAND_IDS.map((id) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => saveActiveBrand(id)}
-              className={`rounded-full px-3 py-1.5 text-[11px] font-bold transition-colors ${
-                active === id
-                  ? "bg-accent-500 text-primary-950 shadow-sm"
-                  : "border border-primary-700 text-primary-100 hover:bg-primary-800 hover:text-white"
-              }`}
-              aria-pressed={active === id}
-            >
-              {BRANDS[id].nameAr}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onClick={() => clearActiveBrand()}
-            className="rounded-full border border-primary-700 px-3 py-1.5 text-[11px] font-medium text-primary-100 hover:bg-primary-800 hover:text-white"
+            onClick={() => reopenAdminGateway()}
+            className="rounded-full bg-accent-500 px-3 py-1.5 text-[11px] font-bold text-primary-950 shadow-sm transition-colors hover:bg-accent-400"
           >
-            بوابة البراندات
+            البوابة
           </button>
           <LayoutThemeSwitcher />
         </div>

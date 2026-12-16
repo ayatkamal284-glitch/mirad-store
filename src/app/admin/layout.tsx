@@ -13,6 +13,10 @@ import {
 } from "@/lib/auth/auth"
 import { AdminDataSync } from "@/components/admin/AdminDataSync"
 import { AdminBrandBar } from "@/components/admin/AdminBrandBar"
+import { AdminBrandGateway } from "@/components/admin/AdminBrandGateway"
+import { resetAdminGateway } from "@/lib/admin/gateway"
+import { BRANDS } from "@/lib/brand/brand"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 import { StoreDataSync } from "@/components/storefront/StoreDataSync"
 
 type NavItem = {
@@ -51,6 +55,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const isLoginPage = Boolean(pathname?.startsWith("/admin/login"))
   const [user, setUser] = useState<SessionUser | null>(null)
   const [ready, setReady] = useState(false)
+  const { brand } = useActiveBrand()
+  const activeBrand = brand ?? "mirad"
+  const brandInfo = BRANDS[activeBrand]
 
   useEffect(() => {
     const current = getCurrentUser()
@@ -75,6 +82,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const handleLogout = () => {
     logoutUser()
+    resetAdminGateway()
     setUser(null)
     router.replace("/admin/login/")
   }
@@ -111,14 +119,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <AdminDataSync />
       <header className="sticky top-0 z-40 border-b border-primary-800 bg-primary-900 text-white shadow-sm">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:py-4">
-          <Link href="/admin/" className="flex items-center gap-3" aria-label="لوحة تحكم مِيرَاد">
+          <Link href="/admin/" className="flex items-center gap-3" aria-label={`لوحة تحكم ${brandInfo.nameAr}`}>
             <img
-              src="/images/mirad/logo-mirad.jpg"
-              alt="شعار مِيرَاد"
-              className="h-10 w-10 rounded-full border-2 border-accent-400 object-cover"
+              src={brandInfo.logoUrl}
+              alt={`شعار ${brandInfo.nameAr}`}
+              className={`h-10 w-10 rounded-full border-2 border-accent-400 ${
+                activeBrand === "dreyyoo" ? "bg-white object-contain p-0.5" : "object-cover"
+              }`}
             />
             <span className="leading-tight">
-              <span className="block text-lg font-bold">لوحة تحكم مِيرَاد</span>
+              <span className="block text-lg font-bold">لوحة تحكم {brandInfo.nameAr}</span>
               <span className="block text-[11px] text-primary-100">إدارة المتجر والطلبات</span>
             </span>
           </Link>
@@ -169,6 +179,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </header>
 
       <AdminBrandBar />
+      <AdminBrandGateway />
 
       {allowed ? (
         children
