@@ -1,4 +1,4 @@
-import { Almarai, Cairo, IBM_Plex_Sans_Arabic, Noto_Kufi_Arabic, Readex_Pro } from "next/font/google"
+import { Almarai, Amiri, Cairo, IBM_Plex_Sans_Arabic, Noto_Kufi_Arabic } from "next/font/google"
 import { StoreHeader } from "@/components/storefront/StoreHeader"
 import { StoreFooter } from "@/components/storefront/StoreFooter"
 import { StoreDataSync } from "@/components/storefront/StoreDataSync"
@@ -10,7 +10,10 @@ import { FloatingContactButtons } from "@/components/storefront/FloatingContactB
 const cairo = Cairo({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-cairo", display: "swap" })
 const plexArabic = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-plex-arabic", display: "swap", preload: false })
 const almarai = Almarai({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-almarai", display: "swap", preload: false })
-const readex = Readex_Pro({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-readex", display: "swap", preload: false })
+// Readex Pro خط متغيّر الأوزان يفشل تحليله في next/font أثناء البناء على بيئة Cloudflare
+// (TypeError: Cannot read properties of null)، فاستُخدم Amiri العربي الثابت الأوزان
+// مع الإبقاء على نفس اسم متغيّر CSS (--font-readex) فلا يتغيّر أي كود آخر.
+const readex = Amiri({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-readex", display: "swap", preload: false })
 const kufi = Noto_Kufi_Arabic({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-kufi", display: "swap", preload: false })
 
 export default function StoreLayout({ children }: { children: React.ReactNode }) {
