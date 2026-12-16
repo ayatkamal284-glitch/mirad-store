@@ -147,7 +147,7 @@ html[data-theme="theme2"] .storefront .shadow-lg {
 }
 html[data-theme="theme2"] .storefront h1,
 html[data-theme="theme2"] .storefront h2 {
-  letter-spacing: -0.02em;
+  letter-spacing: normal;
   text-wrap: balance;
 }
 html[data-theme="theme2"] .storefront .btn-primary,
@@ -198,7 +198,7 @@ html[data-theme="theme3"] .storefront .shadow-lg {
 }
 html[data-theme="theme3"] .storefront h1,
 html[data-theme="theme3"] .storefront h2 {
-  letter-spacing: -0.015em;
+  letter-spacing: normal;
   text-wrap: balance;
 }
 html[data-theme="theme3"] .storefront .btn-primary,
@@ -239,7 +239,7 @@ html[data-theme="theme4"] .storefront .card {
 }
 html[data-theme="theme4"] .storefront h1 {
   font-weight: 800;
-  letter-spacing: -0.01em;
+  letter-spacing: normal;
 }
 html[data-theme="theme4"] .storefront h2 {
   letter-spacing: 0;
@@ -279,7 +279,7 @@ html[data-theme="theme5"] .storefront .shadow-lg {
 }
 html[data-theme="theme5"] .storefront h1,
 html[data-theme="theme5"] .storefront h2 {
-  letter-spacing: -0.03em;
+  letter-spacing: normal;
   font-weight: 700;
 }
 html[data-theme="theme5"] .storefront .btn-primary,
@@ -431,7 +431,7 @@ html[data-theme="theme5"] .storefront section {
   padding-bottom: 2.25rem;
 }
 html[data-theme="theme5"] .storefront h2 {
-  letter-spacing: -0.03em;
+  letter-spacing: normal;
 }
 
 @media (min-width: 1024px) {
@@ -801,4 +801,49 @@ html .storefront article:nth-child(6) { animation-delay: 300ms; }
   html:has(.storefront) {
     scroll-behavior: auto;
   }
+}
+
+/* ============================================================
+   وضوح الخط العربي داخل المتجر: لا تقارب حروف سالب ولا تداخل أسطر
+   (الخطوط العربية متصلة وتحتاج ارتفاع سطر أكبر من اللاتينية)
+   ============================================================ */
+.storefront h1,
+.storefront h2,
+.storefront h3,
+.storefront h4,
+.storefront .tracking-tight,
+.storefront .tracking-tighter {
+  letter-spacing: normal !important;
+}
+
+.storefront h1 {
+  line-height: 1.7 !important;
+  padding-block: 0.05em;
+}
+.storefront h2 {
+  line-height: 1.65 !important;
+  padding-block: 0.04em;
+}
+.storefront h3,
+.storefront h4 {
+  line-height: 1.55 !important;
+}
+
+/* النصوص الطويلة: ارتفاع سطر مريح يمنع تلاصق الأسطر والتشكيل. */
+.storefront p,
+.storefront li,
+.storefront label,
+.storefront dd {
+  line-height: 1.7;
+}
+.storefront td,
+.storefront th {
+  line-height: 1.5;
+}
+
+/* كلمات طويلة لا تكسر التخطيط على الموبايل. */
+.storefront h1,
+.storefront h2,
+.storefront h3 {
+  overflow-wrap: break-word;
 }

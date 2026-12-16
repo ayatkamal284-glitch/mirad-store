@@ -55,7 +55,7 @@ export default function HomePage() {
                 fallback="عناية طبيعية 100% — صنع بحب في مصر"
               />
             </p>
-            <h1 className="mt-6 text-balance text-4xl font-bold leading-[1.15] tracking-tight sm:text-5xl lg:text-6xl">
+            <h1 className="mt-6 text-balance text-4xl font-bold sm:text-5xl lg:text-6xl">
               <EditableText page="home" field="heroTitle" fallback="استمدي جمالك" />
               <EditableText
                 page="home"
