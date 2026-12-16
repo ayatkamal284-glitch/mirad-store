@@ -62,6 +62,26 @@ export const ORDER_STATUS_FLOW: OrderStatus[] = [
   "cancelled",
 ]
 
+/**
+ * الانتقالات المسموحة لدورة الطلب: تمنع القفزات غير المنطقية،
+ * وتكرار الحالة نفسها، وتغيير طلب مسلَّم أو ملغي بعد إغلاقه.
+ * (المسلَّم يمكن إرجاعه/إلغاؤه فقط لتسجيل المرتجع.)
+ */
+export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  pending: ["confirmed", "processing", "cancelled"],
+  confirmed: ["processing", "shipped", "cancelled"],
+  processing: ["shipped", "cancelled"],
+  shipped: ["delivered", "cancelled"],
+  delivered: ["cancelled"],
+  cancelled: [],
+}
+
+/** هل الانتقال من حالة إلى أخرى مسموح؟ (الحالة نفسها ليست انتقالاً) */
+export function canTransitionOrderStatus(from: OrderStatus, to: OrderStatus): boolean {
+  if (from === to) return false
+  return (ORDER_STATUS_TRANSITIONS[from] ?? []).includes(to)
+}
+
 export function orderStatusLabel(status: OrderStatus): string {
   return ORDER_STATUS_META[status]?.label ?? status
 }

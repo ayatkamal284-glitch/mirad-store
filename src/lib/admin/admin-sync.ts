@@ -44,7 +44,7 @@ export type AdminSyncResult = {
   error?: string
 }
 
-let inFlight: Promise<AdminSyncResult> | null = null
+let inFlight: { brand: "mirad" | "dreyyoo"; promise: Promise<AdminSyncResult> } | null = null
 let lastSyncAt = 0
 
 function readArray<T>(key: string): T[] {
@@ -70,18 +70,20 @@ function writeArray(key: string, value: unknown, event: string): void {
  * تحديث فوري لبيانات اللوحة. `force` يتجاوز الفترة الدنيا (زر التحديث اليدوي).
  * لا يرمي أخطاء أبداً: يعيد نتيجة واضحة للواجهة.
  */
-export function refreshAdminData(options: { force?: boolean } = {}): Promise<AdminSyncResult> {
+export function refreshAdminData(
+  options: { force?: boolean; brand?: "mirad" | "dreyyoo" } = {},
+): Promise<AdminSyncResult> {
   if (typeof window === "undefined") {
     return Promise.resolve({ ok: false, status: 0, error: "غير متاح خارج المتصفح." })
   }
-  if (inFlight) return inFlight
+  const brand = options.brand ?? readActiveBrand() ?? "mirad"
+  if (inFlight && inFlight.brand === brand) return inFlight.promise
   if (!options.force && Date.now() - lastSyncAt < ADMIN_SYNC_MIN_INTERVAL_MS) {
     return Promise.resolve({ ok: true, status: 0, skipped: true })
   }
 
   const task = (async (): Promise<AdminSyncResult> => {
     try {
-      const brand = readActiveBrand() ?? "mirad"
       const result = await getJson<BootstrapPayload>(`/api/admin/bootstrap?brand=${brand}`)
       if (result.status === 401) {
         try {
@@ -157,10 +159,13 @@ export function refreshAdminData(options: { force?: boolean } = {}): Promise<Adm
     }
   })()
 
-  inFlight = task.finally(() => {
-    inFlight = null
-  })
-  return inFlight
+  inFlight = {
+    brand,
+    promise: task.finally(() => {
+      inFlight = null
+    }),
+  }
+  return inFlight.promise
 }
 
 /** هل توجد جلسة إدارية محلية؟ (بوابة بدء المزامنة). */

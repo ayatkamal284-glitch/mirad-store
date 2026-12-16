@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     return jsonError("قاعدة البيانات غير مربوطة على هذا النشر بعد.", 503)
   }
 
-  const limited = await enforceRateLimit(request, "receipts", 10, 600)
+  const limited = await enforceRateLimit(request, "receipts", 20, 600)
   if (limited) return limited
 
   try {
@@ -110,7 +110,8 @@ export async function POST(request: Request) {
     const extension = extensionForType(contentType)
     const base = sanitizeFileName(fileName.replace(/\.[^.]+$/, "")) || "receipt"
     const blob = await uploadToBlob({
-      pathname: `receipts/${orderNumber}-${base}.${extension}`,
+      // البراند في المسار: أرقام الطلبات قد تتطابق بين البراندين فلا يُدهس إيصال الآخر.
+      pathname: `receipts/${brand}-${orderNumber}-${base}.${extension}`,
       body: buffer,
       contentType,
     })

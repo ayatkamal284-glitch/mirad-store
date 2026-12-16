@@ -22,14 +22,21 @@ export async function POST(request: Request) {
   if (!isDatabaseConfigured()) {
     return jsonError("قاعدة البيانات غير مربوطة على هذا النشر بعد.", 503)
   }
-  const limited = await enforceRateLimit(request, "orders", 10, 600)
-  if (limited) return limited
-
   const body = await readJsonBody<Body>(request)
   const order = body?.order
   if (!order || typeof order.order_number !== "string" || !Array.isArray(order.items)) {
     return jsonError("بيانات الطلب غير مكتملة.")
   }
+  // حد المعدل لكل عميلة (هاتف) لا لكل IP فقط: شبكات الموبايل والتابلت
+  // تشترك في عنوان IP واحد، فيجب ألا يحجب طلب عميلة طلبات الأخريات.
+  const limited = await enforceRateLimit(
+    request,
+    "orders",
+    10,
+    600,
+    (order.customer_phone ?? "").trim() || undefined,
+  )
+  if (limited) return limited
   if (order.brand_id !== "mirad" && order.brand_id !== "dreyyoo") {
     return jsonError("علامة تجارية غير معروفة.", 403)
   }

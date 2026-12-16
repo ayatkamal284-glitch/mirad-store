@@ -144,7 +144,9 @@ export function generateOrderNumber(): string {
     String(now.getMonth() + 1).padStart(2, "0") +
     String(now.getDate()).padStart(2, "0")
   const random = Math.floor(1000 + Math.random() * 9000)
-  return `MRD-${date}-${random}`
+  // بادئة خاصة بكل براند حتى يُميَّز رقم الطلب بهويته الأصلية.
+  const prefix = getActiveBrand() === "dreyyoo" ? "DRE" : "MRD"
+  return `${prefix}-${date}-${random}`
 }
 
 export function toOrderLines(items: CartItem[]): OrderLine[] {
@@ -458,9 +460,12 @@ export async function placeOrder(input: PlaceOrderInput): Promise<{
     updated_at: now,
   }
 
-  // 1) حفظ محلي فوري — يظهر مباشرة في لوحة التحكم المحلية
+  // 1) حفظ محلي فوري — يظهر مباشرة في لوحة التحكم المحلية.
+  // الإيصال Base64 لا يُحفظ محلياً (قد يتجاوز حد التخزين على الموبايل فيفشل الحفظ كله)،
+  // ويُرفع للخادم منفصلاً؛ النسخة المعادة للواجهة تحتفظ به لإعادة المحاولة في نفس الجلسة.
   const existingOrders = readOrders()
-  const nextOrders = [order, ...existingOrders].slice(0, 200)
+  const persistedOrder = { ...order, receipt_data_url: null }
+  const nextOrders = [persistedOrder, ...existingOrders].slice(0, 100)
   writeJson(ORDERS_STORAGE_KEY, nextOrders, ORDERS_UPDATED_EVENT)
 
   // 2) تحديث/إنشاء ملف العميلة
@@ -540,18 +545,27 @@ async function uploadReceipt(order: OrderRecord, dataUrl: string): Promise<boole
 export async function syncOrder(
   order: OrderRecord,
   customer?: CustomerProfile | null,
-): Promise<boolean> {
-  const ok = await postJson("/api/orders", {
+): Promise<{ ok: boolean; error: string | null }> {
+  const result = await postJsonResult<{ error?: string }>("/api/orders", {
     brand_id: order.brand_id,
     order: { ...order, receipt_data_url: null },
     customer: customer ?? undefined,
   })
-  if (!ok) return false
+  if (!result.ok) {
+    return {
+      ok: false,
+      error:
+        result.data?.error ??
+        (result.status === 0
+          ? "تعذّر الاتصال بالخادم. تحقّقي من الشبكة وحاولي مرة أخرى."
+          : "تعذّر حفظ الطلب في الخادم."),
+    }
+  }
   if (customer) {
     void postJson("/api/customers", { brand_id: customer.brand_id ?? order.brand_id, customer })
   }
   if (order.receipt_data_url) void uploadReceipt(order, order.receipt_data_url)
-  return true
+  return { ok: true, error: null }
 }
 
 /** تحويل ملف صورة إلى Data URL مع فحص النوع والحجم. */

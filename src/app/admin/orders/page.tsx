@@ -14,13 +14,16 @@ import {
   updateOrderStatus,
   type OrderRecord,
   type OrderStatus,
+  type PaymentStatus,
 } from "@/lib/checkout/orders"
 import {
   ORDER_STATUS_FLOW,
   ORDER_STATUS_META,
+  ORDER_STATUS_TRANSITIONS,
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_CLASSES,
   PAYMENT_STATUS_LABELS,
+  canTransitionOrderStatus,
   orderStatusClass,
   orderStatusLabel,
 } from "@/lib/admin/order-status"
@@ -31,7 +34,7 @@ import {
   formatEGPAr,
 } from "@/lib/admin/order-actions"
 import { printOrderInvoice, printShippingLabel } from "@/lib/admin/print"
-import { ADMIN_DATA_SYNCED_EVENT, refreshAdminData } from "@/lib/admin/admin-sync"
+import { ADMIN_DATA_SYNCED_EVENT, refreshAdminData, type AdminSyncResult } from "@/lib/admin/admin-sync"
 import { postJson } from "@/lib/api/client"
 import { BRANDS, saveActiveBrand } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
@@ -53,6 +56,7 @@ export default function AdminOrdersPage() {
   const [message, setMessage] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null)
+  const [brandScope, setBrandScope] = useState<"active" | "all">("active")
   const { brand } = useActiveBrand()
   const activeBrand = brand ?? "mirad"
   const brandOrders = useMemo(
@@ -63,6 +67,8 @@ export default function AdminOrdersPage() {
     () => orders.filter((order) => order.brand_id !== activeBrand),
     [orders, activeBrand],
   )
+  // «كل البراندات»: عرض مدموج للقراءة والمتابعة، وكل إجراء يبقى على براند الطلب نفسه.
+  const visibleOrders = brandScope === "all" ? orders : brandOrders
 
   useEffect(() => {
     const syncAuth = () => setUser(getCurrentUser())
@@ -89,18 +95,25 @@ export default function AdminOrdersPage() {
 
   const handleRefresh = async () => {
     setRefreshing(true)
-    const result = await refreshAdminData({ force: true })
+    const targets: Array<"mirad" | "dreyyoo"> =
+      brandScope === "all" ? ["mirad", "dreyyoo"] : [activeBrand]
+    let result: AdminSyncResult | null = null
+    for (const target of targets) {
+      result = await refreshAdminData({ force: true, brand: target })
+    }
     setRefreshing(false)
     setOrders(readOrders())
-    if (result.ok) {
+    if (result?.ok) {
       setLastSyncedAt(Date.now())
       setMessage(
-        result.orders === undefined
-          ? "تم تحديث الطلبات من قاعدة البيانات."
-          : `تم تحديث الطلبات من قاعدة البيانات (${result.orders} طلب).`,
+        brandScope === "all"
+          ? "تم تحديث طلبات البراندين من قاعدة البيانات."
+          : result.orders === undefined
+            ? "تم تحديث الطلبات من قاعدة البيانات."
+            : `تم تحديث الطلبات من قاعدة البيانات (${result.orders} طلب).`,
       )
     } else {
-      setMessage(result.error ?? "تعذّر تحديث الطلبات.")
+      setMessage(result?.error ?? "تعذّر تحديث الطلبات.")
     }
   }
 
@@ -109,7 +122,7 @@ export default function AdminOrdersPage() {
 
   const counts = useMemo(() => {
     const map: Record<Filter, number> = {
-      all: brandOrders.length,
+      all: visibleOrders.length,
       pending: 0,
       confirmed: 0,
       processing: 0,
@@ -117,26 +130,26 @@ export default function AdminOrdersPage() {
       delivered: 0,
       cancelled: 0,
     }
-    for (const order of brandOrders) {
+    for (const order of visibleOrders) {
       map[order.status] += 1
     }
     return map
-  }, [brandOrders])
+  }, [visibleOrders])
 
   const channelCounts = useMemo(() => {
     const map: Record<"all" | OrderChannel, number> = {
-      all: brandOrders.length,
+      all: visibleOrders.length,
       online: 0,
       shipping: 0,
       mixed: 0,
     }
-    for (const order of brandOrders) map[classifyOrder(order)] += 1
+    for (const order of visibleOrders) map[classifyOrder(order)] += 1
     return map
-  }, [brandOrders])
+  }, [visibleOrders])
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase()
-    return [...brandOrders]
+    return [...visibleOrders]
       .filter((order) => (filter === "all" ? true : order.status === filter))
       .filter((order) => (channel === "all" ? true : classifyOrder(order) === channel))
       .filter((order) => {
@@ -153,13 +166,23 @@ export default function AdminOrdersPage() {
           .some((value) => String(value).toLowerCase().includes(term))
       })
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
-  }, [brandOrders, filter, channel, search])
+  }, [visibleOrders, filter, channel, search])
 
   const filteredTotal = filtered
     .filter((order) => order.status !== "cancelled")
     .reduce((sum, order) => sum + order.total_amount, 0)
 
   const handleStatusChange = (order: OrderRecord, status: OrderStatus) => {
+    if (order.status === status) {
+      setMessage("الطلب في هذه الحالة بالفعل.")
+      return
+    }
+    if (!canTransitionOrderStatus(order.status, status)) {
+      setMessage(
+        `لا يمكن الانتقال من «${orderStatusLabel(order.status)}» إلى «${orderStatusLabel(status)}».`,
+      )
+      return
+    }
     const updated = updateOrderStatus(order.order_number, status, order.brand_id)
     if (updated) {
       // التسليم يعني اكتمال التحصيل: مزامنة حالة الدفع تلقائياً.
@@ -177,8 +200,7 @@ export default function AdminOrdersPage() {
     }
   }
 
-  const handlePaymentChange = (order: OrderRecord) => {
-    const next = order.payment_status === "paid" ? "pending" : "paid"
+  const handlePaymentChange = (order: OrderRecord, next: PaymentStatus) => {
     const updated = updateOrderPaymentStatus(order.order_number, next, order.brand_id)
     if (updated) {
       setMessage(
@@ -234,7 +256,7 @@ export default function AdminOrdersPage() {
           </div>
         </header>
 
-        {otherBrandOrders.length > 0 ? (
+        {brandScope === "active" && otherBrandOrders.length > 0 ? (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-brand border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
             <span>
               يوجد {otherBrandOrders.length} طلب لبراند آخر على هذا الجهاز، وليس ضمن
@@ -278,6 +300,31 @@ export default function AdminOrdersPage() {
 
         {/* الفلاتر */}
         <section className="card mb-5">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-gray-600">نطاق العرض:</span>
+            <button
+              type="button"
+              onClick={() => setBrandScope("active")}
+              className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                brandScope === "active"
+                  ? "border-primary-700 bg-primary-700 text-white"
+                  : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              البراند النشط ({BRANDS[activeBrand].nameAr})
+            </button>
+            <button
+              type="button"
+              onClick={() => setBrandScope("all")}
+              className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                brandScope === "all"
+                  ? "border-primary-700 bg-primary-700 text-white"
+                  : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              كل البراندات (مدموج)
+            </button>
+          </div>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -358,7 +405,7 @@ export default function AdminOrdersPage() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className="input-field"
-              placeholder="مثال: MRD-261213 أو 01012345678 أو القاهرة"
+              placeholder="مثال: MRD-261213 أو DRE-261213 أو 01012345678 أو القاهرة"
             />
           </div>
         </section>
@@ -395,19 +442,20 @@ export default function AdminOrdersPage() {
                 </thead>
                 <tbody>
                   {filtered.map((order) => {
-                    const isOpen = expanded === order.order_number
+                    const rowKey = `${order.brand_id}:${order.order_number}`
+                    const isOpen = expanded === rowKey
                     return (
                       <FragmentRow
-                        key={order.order_number}
+                        key={rowKey}
                         order={order}
                         isOpen={isOpen}
                         canUpdate={canUpdate}
                         canConfirmPayment={canConfirmPayment}
                         onToggle={() =>
-                          setExpanded(isOpen ? null : order.order_number)
+                          setExpanded(isOpen ? null : rowKey)
                         }
                         onStatusChange={(status) => handleStatusChange(order, status)}
-                        onPaymentChange={() => handlePaymentChange(order)}
+                        onPaymentChange={(next) => handlePaymentChange(order, next)}
                         onPrint={handlePrint}
                       />
                     )
@@ -515,7 +563,7 @@ function FragmentRow({
   canConfirmPayment: boolean
   onToggle: () => void
   onStatusChange: (status: OrderStatus) => void
-  onPaymentChange: () => void
+  onPaymentChange: (next: PaymentStatus) => void
   onPrint: (kind: "invoice" | "label", order: OrderRecord) => void
 }) {
   const address = [order.province, order.city, order.address_detail]
@@ -524,6 +572,25 @@ function FragmentRow({
   const itemsCount = order.items.reduce((sum, item) => sum + item.quantity, 0)
   const channel = classifyOrder(order)
   const channelMeta = ORDER_CHANNEL_META[channel]
+  const allowedStatuses = Array.from(
+    new Set<OrderStatus>([order.status, ...ORDER_STATUS_TRANSITIONS[order.status]]),
+  )
+  const nextPayment: PaymentStatus =
+    order.status === "delivered"
+      ? order.payment_status === "paid"
+        ? "refunded"
+        : "paid"
+      : order.payment_status === "paid"
+        ? "pending"
+        : "paid"
+  const nextPaymentLabel =
+    order.status === "delivered"
+      ? order.payment_status === "paid"
+        ? "تسجيل استرجاع"
+        : "تأكيد الدفع"
+      : order.payment_status === "paid"
+        ? "إرجاع الدفع لمعلّق"
+        : "تأكيد الدفع"
 
   return (
     <>
@@ -538,7 +605,11 @@ function FragmentRow({
             {order.order_number}
           </button>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
-            <span className="rounded-full bg-gray-100 px-1.5 py-0.5 font-bold text-gray-600">
+            <span className={`rounded-full px-1.5 py-0.5 font-bold ${
+              order.brand_id === "dreyyoo"
+                ? "bg-accent-100 text-accent-800"
+                : "bg-primary-100 text-primary-800"
+            }`}>
               {BRANDS[order.brand_id].nameAr}
             </span>
             <span className={`rounded-full border px-1.5 py-0.5 font-bold ${channelMeta.className}`}>
@@ -586,14 +657,12 @@ function FragmentRow({
               className="rounded-brand border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-800"
               aria-label={`حالة الطلب ${order.order_number}`}
             >
-              {ORDER_STATUS_FLOW.map((status) => (
+              {allowedStatuses.map((status) => (
                 <option key={status} value={status}>
                   {ORDER_STATUS_META[status].label}
+                  {status === order.status ? " (الحالية)" : ""}
                 </option>
               ))}
-              {order.status === "confirmed" ? (
-                <option value="confirmed">{ORDER_STATUS_META.confirmed.label}</option>
-              ) : null}
             </select>
           ) : (
             <span className={`inline-block rounded-full border px-2 py-1 text-[11px] ${orderStatusClass(order.status)}`}>
@@ -781,10 +850,10 @@ function FragmentRow({
                   {canConfirmPayment && order.payment_method === "wallet" ? (
                     <button
                       type="button"
-                      onClick={onPaymentChange}
+                      onClick={() => onPaymentChange(nextPayment)}
                       className="rounded-brand border border-primary-300 px-3 py-1.5 text-xs font-medium text-primary-800 hover:bg-primary-50"
                     >
-                      {order.payment_status === "paid" ? "إرجاع الدفع لمعلّق" : "تأكيد الدفع"}
+                      {nextPaymentLabel}
                     </button>
                   ) : null}
                 </div>

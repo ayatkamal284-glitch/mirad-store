@@ -326,10 +326,11 @@ export default function CheckoutView() {
   const handleRetrySync = async () => {
     if (!placedOrder || retryingSync) return
     setRetryingSync(true)
-    const ok = await syncOrder(placedOrder, placedCustomer)
+    setSyncError(null)
+    const result = await syncOrder(placedOrder, placedCustomer)
     setRetryingSync(false)
-    setSyncFailed(!ok)
-    setSyncError(ok ? null : "تعذّر إرسال الطلب. حاولي مرة أخرى.")
+    setSyncFailed(!result.ok)
+    setSyncError(result.ok ? null : result.error ?? "تعذّر إرسال الطلب. حاولي مرة أخرى.")
   }
 
   const handleCopyOrderNumber = async () => {
@@ -385,12 +386,12 @@ export default function CheckoutView() {
               ✓
             </span>
             <h1 className="mt-4 text-3xl font-bold text-primary-950">
-              {syncFailed ? "تم حفظ طلبك" : "تم تسجيل طلبك بنجاح"}
+              {syncFailed ? "طلبك محفوظ على هذا الجهاز فقط" : "تم تسجيل طلبك بنجاح"}
             </h1>
             <p className="mt-2 text-sm leading-7 text-gray-600">
               {syncFailed
-                ? "طلبك محفوظ على هذا الجهاز، وسنحتاج إعادة إرساله مرة أخرى ليصل إلى المتجر."
-                : `وصل طلبك إلى ${BRANDS[placedOrder.brand_id].nameAr} مباشرة، ولا تحتاجين لأي تأكيد على واتساب. سنبدأ تجهيزه ونتواصل معك عند الشحن.`}
+                ? "لم يصل طلبك إلى المتجر بعد. رقم الطلب محفوظ هنا، وأعيدي إرساله بالزر أدناه حتى تظهر في لوحة الطلبات."
+                : `وصل طلبك إلى ${BRANDS[placedOrder.brand_id].nameAr} مباشرة وحُفظ في المتجر، ولا تحتاجين لأي تأكيد على واتساب. سنبدأ تجهيزه ونتواصل معك عند الشحن.`}
             </p>
           </div>
 
