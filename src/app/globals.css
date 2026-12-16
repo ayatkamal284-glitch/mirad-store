@@ -449,3 +449,49 @@ html[data-theme="theme5"] .storefront h2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* تمايز إضافي واضح عند التبديل بين الأشكال */
+html[data-theme="theme2"] .storefront .py-16 {
+  padding-top: 2.5rem;
+  padding-bottom: 2.5rem;
+}
+html[data-theme="theme2"] .storefront h2 {
+  font-weight: 800;
+}
+
+html[data-theme="theme3"] .storefront .py-16 {
+  padding-top: 5rem;
+  padding-bottom: 5rem;
+}
+html[data-theme="theme3"] .storefront h2 {
+  font-weight: 600;
+}
+
+html[data-theme="theme4"] .storefront .py-16 {
+  padding-top: 4.5rem;
+  padding-bottom: 4.5rem;
+}
+html[data-theme="theme4"] .storefront h2 {
+  display: inline-block;
+  padding-bottom: 0.3rem;
+  border-bottom: 2px solid rgb(var(--color-accent-400));
+}
+
+html[data-theme="theme5"] .storefront .py-16 {
+  padding-top: 2.25rem;
+  padding-bottom: 2.25rem;
+}
+html[data-theme="theme5"] .storefront h2 {
+  font-weight: 600;
+}
+
+@media (min-width: 1024px) {
+  /* theme4: شبكات أوسع ببطاقات أكبر */
+  html[data-theme="theme4"] .storefront .xl\:grid-cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* theme5: شبكة أكثف */
+  html[data-theme="theme5"] .storefront .lg\:grid-cols-3 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
