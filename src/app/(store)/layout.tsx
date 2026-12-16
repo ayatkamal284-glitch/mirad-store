@@ -1,3 +1,4 @@
+import { Almarai, Cairo, IBM_Plex_Sans_Arabic, Noto_Kufi_Arabic, Readex_Pro } from "next/font/google"
 import { StoreHeader } from "@/components/storefront/StoreHeader"
 import { StoreFooter } from "@/components/storefront/StoreFooter"
 import { StoreDataSync } from "@/components/storefront/StoreDataSync"
@@ -5,9 +6,18 @@ import { BrandGateway } from "@/components/storefront/BrandGateway"
 import { BrandDocumentSync } from "@/components/storefront/BrandDocumentSync"
 import { FloatingContactButtons } from "@/components/storefront/FloatingContactButtons"
 
+// خطوط المتجر فقط: كل شكل له خط عربي مختلف، ولا تتأثر لوحة التحكم.
+const cairo = Cairo({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-cairo", display: "swap" })
+const plexArabic = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-plex-arabic", display: "swap" })
+const almarai = Almarai({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-almarai", display: "swap" })
+const readex = Readex_Pro({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-readex", display: "swap" })
+const kufi = Noto_Kufi_Arabic({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-kufi", display: "swap" })
+
 export default function StoreLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="storefront flex min-h-screen flex-col bg-surface">
+    <div
+      className={`storefront flex min-h-screen flex-col bg-surface ${cairo.variable} ${plexArabic.variable} ${almarai.variable} ${readex.variable} ${kufi.variable}`}
+    >
       <script
         dangerouslySetInnerHTML={{
           __html:

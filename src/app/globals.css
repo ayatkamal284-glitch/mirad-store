@@ -570,3 +570,164 @@ html[data-theme="theme5"] .storefront h2 {
 .storefront [data-section="cta"] {
   border-top: 3px solid rgb(var(--color-accent-400) / 0.8);
 }
+
+/* ============================================================
+   خطوط عربية لكل شكل داخل المتجر فقط
+   (الخطوط محمّلة في تخطيط المتجر عبر next/font، ولا تصل للوحة التحكم)
+   ============================================================ */
+html[data-theme="theme1"] .storefront,
+html[data-theme="theme1"] .storefront .arabic {
+  font-family: var(--font-cairo), var(--font-arabic);
+}
+
+html[data-theme="theme2"] .storefront,
+html[data-theme="theme2"] .storefront .arabic {
+  font-family: var(--font-plex-arabic), var(--font-arabic);
+}
+
+html[data-theme="theme3"] .storefront,
+html[data-theme="theme3"] .storefront .arabic {
+  font-family: var(--font-almarai), var(--font-arabic);
+}
+
+html[data-theme="theme4"] .storefront,
+html[data-theme="theme4"] .storefront .arabic {
+  font-family: var(--font-readex), var(--font-arabic);
+}
+
+html[data-theme="theme5"] .storefront,
+html[data-theme="theme5"] .storefront .arabic {
+  font-family: var(--font-kufi), var(--font-arabic);
+}
+
+/* ============================================================
+   حركات دخول وتفاعل لكل شكل داخل المتجر فقط
+   الحركات رأسية/شفافية فقط (بلا إزاحة أفقية) فلا تمرير أفقي،
+   ودعم prefers-reduced-motion في نهاية القسم.
+   ============================================================ */
+@keyframes sf-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes sf-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sf-pop {
+  from { opacity: 0; transform: scale(0.985); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes sf-reveal {
+  from { opacity: 0; transform: translateY(18px); filter: blur(3px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+@keyframes sf-snap {
+  from { opacity: 0; clip-path: inset(0 0 6% 0); }
+  to { opacity: 1; clip-path: inset(0); }
+}
+@keyframes sf-tighten {
+  from { opacity: 0; letter-spacing: 0.05em; }
+  to { opacity: 1; letter-spacing: 0; }
+}
+
+/* theme1: ناعم هادئ */
+html[data-theme="theme1"] .storefront article {
+  animation: sf-rise 650ms cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+  transition: transform 350ms ease, box-shadow 350ms ease, border-color 350ms ease;
+}
+html[data-theme="theme1"] .storefront article:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 32px rgb(var(--color-primary-900) / 0.1);
+}
+html[data-theme="theme1"] .storefront h2 {
+  animation: sf-fade 700ms ease backwards;
+}
+html[data-theme="theme1"] .storefront article img {
+  transition-duration: 700ms;
+}
+
+/* theme2: سريع عملي */
+html[data-theme="theme2"] .storefront article {
+  animation: sf-fade 240ms ease-out backwards;
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out, border-color 120ms ease-out;
+}
+html[data-theme="theme2"] .storefront article:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgb(var(--color-primary-900) / 0.12);
+}
+html[data-theme="theme2"] .storefront h2 {
+  animation: sf-fade 200ms linear backwards;
+}
+html[data-theme="theme2"] .storefront article img {
+  transition-duration: 200ms;
+}
+
+/* theme3: انسيابي دافئ */
+html[data-theme="theme3"] .storefront article {
+  animation: sf-pop 800ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  transition: transform 450ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 450ms ease, border-color 450ms ease;
+}
+html[data-theme="theme3"] .storefront article:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 36px rgb(var(--color-primary-900) / 0.1);
+}
+html[data-theme="theme3"] .storefront h2 {
+  animation: sf-pop 700ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+html[data-theme="theme3"] .storefront article img {
+  transition-duration: 800ms;
+}
+
+/* theme4: كشف فاخر بلمعة حدود */
+html[data-theme="theme4"] .storefront article {
+  animation: sf-reveal 900ms cubic-bezier(0.19, 1, 0.22, 1) backwards;
+  transition: transform 500ms ease, box-shadow 500ms ease, border-color 500ms ease;
+}
+html[data-theme="theme4"] .storefront article:hover {
+  transform: translateY(-2px);
+  border-color: rgb(var(--color-accent-400));
+  box-shadow: 0 0 0 1px rgb(var(--color-accent-300) / 0.7), 0 18px 40px rgb(var(--color-accent-900) / 0.12);
+}
+html[data-theme="theme4"] .storefront h2 {
+  animation: sf-tighten 900ms ease backwards;
+}
+html[data-theme="theme4"] .storefront article img {
+  transition-duration: 900ms;
+}
+
+/* theme5: مينيمال حاد */
+html[data-theme="theme5"] .storefront article {
+  animation: sf-snap 180ms steps(3, end) backwards;
+  transition: border-color 150ms linear, background-color 150ms linear;
+}
+html[data-theme="theme5"] .storefront article:hover {
+  border-color: rgb(var(--color-primary-900));
+}
+html[data-theme="theme5"] .storefront h2 {
+  animation: sf-fade 200ms linear backwards;
+}
+html[data-theme="theme5"] .storefront article img {
+  transition-duration: 150ms;
+}
+
+/* تتابع خفيف لظهور بطاقات الشبكات (كل شكل بإيقاعه) */
+html .storefront article:nth-child(2) { animation-delay: 60ms; }
+html .storefront article:nth-child(3) { animation-delay: 120ms; }
+html .storefront article:nth-child(4) { animation-delay: 180ms; }
+html .storefront article:nth-child(5) { animation-delay: 240ms; }
+html .storefront article:nth-child(6) { animation-delay: 300ms; }
+
+/* احترام تفضيل تقليل الحركة */
+@media (prefers-reduced-motion: reduce) {
+  .storefront *,
+  .storefront *::before,
+  .storefront *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .storefront article:hover {
+    transform: none !important;
+  }
+}
