@@ -84,10 +84,21 @@ export function StoreFooter() {
         <div>
           <h2 className="mb-4 text-sm font-bold text-accent-300">{footerSectionsTitle}</h2>
           <ul className="space-y-2 text-sm">
-            <li><Link className="hover:text-white" href="/products/#hair">العناية بالشعر</Link></li>
-            <li><Link className="hover:text-white" href="/products/#skin">العناية بالبشرة</Link></li>
-            <li><Link className="hover:text-white" href="/products/#body">العناية بالجسم</Link></li>
-            <li><Link className="hover:text-white" href="/packages/">الباكدجات</Link></li>
+            {(brand ?? "mirad") === "dreyyoo" ? (
+              <>
+                <li><Link className="hover:text-white" href="/products/#herbal-blends">المشروبات العشبية</Link></li>
+                <li><Link className="hover:text-white" href="/products/#single-herbs">أعشاب مفردة</Link></li>
+                <li><Link className="hover:text-white" href="/products/#care-snacks">روتينك الخارجي</Link></li>
+                <li><Link className="hover:text-white" href="/packages/#online-programs">البرامج الأونلاين</Link></li>
+              </>
+            ) : (
+              <>
+                <li><Link className="hover:text-white" href="/products/#hair">العناية بالشعر</Link></li>
+                <li><Link className="hover:text-white" href="/products/#skin">العناية بالبشرة</Link></li>
+                <li><Link className="hover:text-white" href="/products/#body">العناية بالجسم</Link></li>
+                <li><Link className="hover:text-white" href="/packages/">الباكدجات</Link></li>
+              </>
+            )}
           </ul>
         </div>
 
