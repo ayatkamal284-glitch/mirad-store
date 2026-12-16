@@ -14,7 +14,7 @@
  * لا يُشترط وجود API لتسجيل الطلب؛ الواجهة الثابتة تعمل بالكامل محلياً.
  */
 
-import { apiUrl, postJson } from "@/lib/api/client"
+import { apiUrl, postJson, postJsonResult } from "@/lib/api/client"
 import type { CartItem } from "@/lib/cart/cart"
 import { getActiveBrand, isBrandId, type BrandId } from "@/lib/brand/brand"
 
@@ -396,6 +396,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<{
   order: OrderRecord
   customer: CustomerProfile
   synced: boolean
+  syncError: string | null
 }> {
   const now = new Date().toISOString()
   const orderNumber = generateOrderNumber()
@@ -437,11 +438,18 @@ export async function placeOrder(input: PlaceOrderInput): Promise<{
 
   // 3) مزامنة الطلب مع الـ API — ننتظر الطلب فقط (بمهلة) حتى لا تعلّق صفحة النجاح.
   //    الإيصال لا يُرسل داخل الطلب لأنه Base64 كبير؛ يُرفع منفصلاً ويُربط في الخادم.
-  const synced = await postJson("/api/orders", {
+  const syncResult = await postJsonResult<{ error?: string }>("/api/orders", {
     brand_id: order.brand_id,
     order: { ...order, receipt_data_url: null },
     customer,
   })
+  const synced = syncResult.ok
+  const syncError = synced
+    ? null
+    : syncResult.data?.error ??
+      (syncResult.status === 0
+        ? "تعذّر الاتصال بالخادم. تحقّقي من الشبكة وحاولي مرة أخرى."
+        : "تعذّر حفظ الطلب في الخادم.")
 
   if (synced) {
     // مزامنة ملف العميلة والإيصال في الخلفية.
@@ -449,7 +457,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<{
     if (input.receipt_data_url) void uploadReceipt(order, input.receipt_data_url)
   }
 
-  return { order, customer, synced }
+  return { order, customer, synced, syncError }
 }
 
 /** يحوّل Data URL إلى Blob لإرساله multipart (أصغر من Base64 بنحو الثلث). */

@@ -88,6 +88,7 @@ export default function CheckoutView() {
   const activeBrandName = BRANDS[brand ?? "mirad"].nameAr
   const confirmCta = usePageField("cart", "confirmCta")
   const [syncFailed, setSyncFailed] = useState(false)
+  const [syncError, setSyncError] = useState<string | null>(null)
   const [retryingSync, setRetryingSync] = useState(false)
   const [placedCustomer, setPlacedCustomer] = useState<CustomerProfile | null>(null)
   const [copied, setCopied] = useState(false)
@@ -280,7 +281,7 @@ export default function CheckoutView() {
     setSubmitting(true)
     setSyncFailed(false)
     try {
-      const { order, customer, synced } = await placeOrder({
+      const { order, customer, synced, syncError: orderSyncError } = await placeOrder({
         customer_name_ar: form.name.trim(),
         customer_phone: form.phone.trim(),
         customer_email: form.email.trim(),
@@ -310,6 +311,7 @@ export default function CheckoutView() {
       setPlacedOrder(order)
       setPlacedCustomer(customer)
       setSyncFailed(!synced)
+      setSyncError(orderSyncError)
       window.scrollTo({ top: 0, behavior: "smooth" })
     } catch (err) {
       setError(err instanceof Error ? err.message : "حدث خطأ أثناء تسجيل الطلب، حاولي مرة أخرى.")
@@ -325,6 +327,7 @@ export default function CheckoutView() {
     const ok = await syncOrder(placedOrder, placedCustomer)
     setRetryingSync(false)
     setSyncFailed(!ok)
+    setSyncError(ok ? null : "تعذّر إرسال الطلب. حاولي مرة أخرى.")
   }
 
   const handleCopyOrderNumber = async () => {
@@ -393,7 +396,8 @@ export default function CheckoutView() {
             <div className="mt-5 rounded-brand border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-900">
               <p className="font-bold">تعذّر إرسال الطلب إلى الخادم الآن.</p>
               <p className="mt-1">
-                احتفظي برقم الطلب وحاولي مرة أخرى بعد لحظات، أو تواصلي معنا لتأكيده.
+                {syncError ??
+                  "احتفظي برقم الطلب وحاولي مرة أخرى بعد لحظات، أو تواصلي معنا لتأكيده."}
               </p>
               <button
                 type="button"
