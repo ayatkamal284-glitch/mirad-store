@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { EditableText } from "@/components/storefront/EditableText"
 import { SectionBanner } from "@/components/storefront/SectionBanner"
+import { BrandName } from "@/components/storefront/BrandName"
 import { FeatherIcon, HeartIcon, LeafIcon } from "@/components/ui/Icons"
 
 export const metadata = {
@@ -56,7 +57,7 @@ export default function AboutPage() {
       {/* الواجهة */}
       <section data-section="story-hero" className="bg-primary-950 py-16 text-white">
         <div className="mx-auto max-w-7xl px-4">
-          <p className="text-sm font-bold text-accent-300">حكاية مِيرَاد</p>
+          <p className="text-sm font-bold text-accent-300">حكاية <BrandName /></p>
           <EditableText
             page="about"
             field="heroTitle"
@@ -107,7 +108,7 @@ export default function AboutPage() {
             <p>
               لم تكن البداية كبيرة. كانت عبوات صغيرة، وتجارب من الأهل والصديقات،
               وملاحظات تُكتب وتُعدّل حتى وصلنا إلى تشكيلة نفتخر بأن نقدّمها باسم
-              مِيرَاد.
+              <BrandName />.
             </p>
           </div>
         </section>
@@ -153,7 +154,7 @@ export default function AboutPage() {
 
         {/* ماذا نقدم */}
         <section data-section="story-offer" className="mt-12">
-          <h2 className="text-3xl font-bold text-primary-950">ماذا تجدين في مِيرَاد؟</h2>
+          <h2 className="text-3xl font-bold text-primary-950">ماذا تجدين في <BrandName />؟</h2>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             {SECTIONS.map((section) => (
               <Link
@@ -171,7 +172,7 @@ export default function AboutPage() {
 
         {/* الوعد */}
         <section data-section="story-promise" className="mt-12 rounded-brand bg-primary-900 p-8 text-white sm:p-10">
-          <h2 className="text-2xl font-bold">وعد مِيرَاد</h2>
+          <h2 className="text-2xl font-bold">وعد <BrandName /></h2>
           <ul className="mt-4 space-y-3 leading-8 text-primary-100">
             <li>— أن نكتب المكوّنات وطريقة الاستخدام بوضوح، دون وعود مبالغ فيها.</li>
             <li>— أن نختار مكوّنات طبيعية ونحافظ على جودتها من الدفعة للدفعة.</li>

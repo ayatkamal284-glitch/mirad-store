@@ -341,6 +341,7 @@ export type OrderItemRow = {
   quantity: number
   line_total: number
   free_shipping: number | boolean
+  section: string | null
 }
 
 const ORDER_STATUSES: OrderStatus[] = ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"]
@@ -359,6 +360,7 @@ export function rowToOrderRecord(row: OrderRow, items: OrderItemRow[]): OrderRec
     variantId: item.variant_id ?? "",
     variantLabel: item.variant_label ?? "",
     sku: item.sku ?? "",
+    section: item.section ? (item.section as MiradSection) : undefined,
     unitPrice: Number(item.unit_price) || 0,
     compareAtPrice: null,
     quantity: Number(item.quantity) || 1,

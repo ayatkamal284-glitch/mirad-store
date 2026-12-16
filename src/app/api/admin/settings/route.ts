@@ -11,6 +11,7 @@ import { DEFAULT_STORE_CONTENT, getStoreContentDefaults, type StoreContentSettin
 import { DEFAULT_PAYMENT_SETTINGS, type PaymentSettings } from "@/lib/checkout/payment-config"
 import { DEFAULT_SHIPPING_SETTINGS, type ShippingSettings } from "@/lib/shipping/egypt"
 import { invalidateStorefrontCache } from "@/lib/cache/redis"
+import { logAdminActivity } from "@/lib/admin/audit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -69,7 +70,7 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const { response } = await authorize("financial_settings", request)
+  const { admin, response } = await authorize("financial_settings", request)
   if (response) return response
   const body = await readJsonBody<Body>(request)
   if (!body || typeof body !== "object") {
@@ -102,6 +103,17 @@ export async function PUT(request: Request) {
     }
 
     await invalidateStorefrontCache(brand)
+    const changed = [
+      contentPatch ? "نصوص المتجر" : null,
+      body.payment ? "الدفع" : null,
+      body.shipping ? "الشحن" : null,
+    ].filter(Boolean)
+    await logAdminActivity({
+      brand,
+      actor: admin?.email,
+      action: "حفظ إعدادات المتجر",
+      target: changed.join("، ") || "بدون تغييرات",
+    })
     return Response.json({
       ok: true,
       brand,

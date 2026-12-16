@@ -160,11 +160,11 @@ export default function AdminOrdersPage() {
     .reduce((sum, order) => sum + order.total_amount, 0)
 
   const handleStatusChange = (order: OrderRecord, status: OrderStatus) => {
-    const updated = updateOrderStatus(order.order_number, status)
+    const updated = updateOrderStatus(order.order_number, status, order.brand_id)
     if (updated) {
       // التسليم يعني اكتمال التحصيل: مزامنة حالة الدفع تلقائياً.
       if (status === "delivered" && order.payment_status !== "paid") {
-        updateOrderPaymentStatus(order.order_number, "paid")
+        updateOrderPaymentStatus(order.order_number, "paid", order.brand_id)
       }
       setMessage(
         `تم تحديث الطلب ${order.order_number} إلى «${orderStatusLabel(status)}»${
@@ -179,7 +179,7 @@ export default function AdminOrdersPage() {
 
   const handlePaymentChange = (order: OrderRecord) => {
     const next = order.payment_status === "paid" ? "pending" : "paid"
-    const updated = updateOrderPaymentStatus(order.order_number, next)
+    const updated = updateOrderPaymentStatus(order.order_number, next, order.brand_id)
     if (updated) {
       setMessage(
         `تم تحديث حالة الدفع للطلب ${order.order_number} إلى «${PAYMENT_STATUS_LABELS[next]}».`,

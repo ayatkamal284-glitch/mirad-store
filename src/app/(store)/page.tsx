@@ -287,9 +287,17 @@ export default function HomePage() {
               href="https://wa.me/201107125799"
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-brand bg-primary-800 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-primary-700"
+              className="brand-mirad-only rounded-brand bg-primary-800 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-primary-700"
             >
               واتساب مِيرَاد
+            </a>
+            <a
+              href="https://wa.me/201107125868"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="brand-dreyyoo-only rounded-brand bg-primary-800 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-primary-700"
+            >
+              واتساب DrEyYoO
             </a>
             <Link
               href="/contact/"

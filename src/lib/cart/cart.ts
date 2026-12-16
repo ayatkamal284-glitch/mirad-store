@@ -5,9 +5,10 @@
  * تُحفظ في localStorage وتُطلق حدث `mirad:cart-updated` ليحدّث الهيدر العدّاد.
  */
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import type { MiradItem, MiradSection, MiradVariant } from "@/lib/catalog/mirad"
 import { BRANDS, getActiveBrand, isBrandId, type BrandId } from "@/lib/brand/brand"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 
 export const CART_STORAGE_KEY = "mirad_cart"
 export const CART_UPDATED_EVENT = "mirad:cart-updated"
@@ -237,8 +238,14 @@ export function removeFromCart(key: string): CartState {
   return next
 }
 
-export function clearCart(): void {
-  writeCart(EMPTY_CART)
+/** بنود السلة الخاصة ببراند واحد فقط (التخزين مشترك لكن كل براند يرى سلته). */
+export function filterCartByBrand(state: CartState, brand: BrandId): CartState {
+  return { items: state.items.filter((line) => line.brand_id === brand) }
+}
+
+/** يفرّغ سلة البراند النشط فقط ويُبقي سلة البراند الآخر في التخزين. */
+export function clearCart(brand: BrandId = getActiveBrand()): void {
+  writeCart({ items: readCart().items.filter((line) => line.brand_id !== brand) })
 }
 
 export function getCartCount(state?: CartState): number {
@@ -291,11 +298,12 @@ export function getCartSavings(state?: CartState): number {
  * يجب استخدامه داخل مكوّن عميل فقط.
  */
 export function useCart(): { cart: CartState; ready: boolean } {
-  const [cart, setCart] = useState<CartState>(EMPTY_CART)
+  const { brand } = useActiveBrand()
+  const [allCart, setAllCart] = useState<CartState>(EMPTY_CART)
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    const sync = () => setCart(readCart())
+    const sync = () => setAllCart(readCart())
     sync()
     setReady(true)
 
@@ -309,6 +317,12 @@ export function useCart(): { cart: CartState; ready: boolean } {
       window.removeEventListener(CART_UPDATED_EVENT, sync)
     }
   }, [])
+
+  // كل براند يرى سلته فقط، وسلة البراند الآخر تبقى محفوظة في التخزين.
+  const cart = useMemo(
+    () => filterCartByBrand(allCart, brand ?? "mirad"),
+    [allCart, brand],
+  )
 
   return { cart, ready }
 }

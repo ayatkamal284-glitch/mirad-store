@@ -262,10 +262,14 @@ export function readCustomers(): CustomerProfile[] {
 export function updateOrderStatus(
   orderNumber: string,
   status: OrderStatus,
+  brand?: string,
 ): OrderRecord | null {
   if (typeof window === "undefined") return null
   const orders = readOrders()
-  const index = orders.findIndex((order) => order.order_number === orderNumber)
+  // رقم الطلب قد يتكرر بين البراندين، فيُحدَّد الصف بالبراند أيضاً.
+  const index = orders.findIndex(
+    (order) => order.order_number === orderNumber && (!brand || order.brand_id === brand),
+  )
   if (index < 0) return null
 
   const updated: OrderRecord = {
@@ -287,10 +291,13 @@ export function updateOrderStatus(
 export function updateOrderPaymentStatus(
   orderNumber: string,
   paymentStatus: PaymentStatus,
+  brand?: string,
 ): OrderRecord | null {
   if (typeof window === "undefined") return null
   const orders = readOrders()
-  const index = orders.findIndex((order) => order.order_number === orderNumber)
+  const index = orders.findIndex(
+    (order) => order.order_number === orderNumber && (!brand || order.brand_id === brand),
+  )
   if (index < 0) return null
 
   const updated: OrderRecord = {
@@ -309,11 +316,18 @@ export function updateOrderPaymentStatus(
 }
 
 /** كل طلبات عميلة واحدة بحسب رقم الهاتف (الأحدث أولاً). */
-export function getOrdersForCustomer(phone: string): OrderRecord[] {
+export function getOrdersForCustomer(
+  phone: string,
+  brand: BrandId = getActiveBrand(),
+): OrderRecord[] {
   const target = normalizePhone(phone)
   if (!target) return []
   return readOrders()
-    .filter((order) => normalizePhone(order.customer_phone) === target)
+    .filter(
+      (order) =>
+        normalizePhone(order.customer_phone) === target &&
+        (order.brand_id === "dreyyoo" ? "dreyyoo" : "mirad") === brand,
+    )
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
 }
 
@@ -322,16 +336,32 @@ export function normalizePhone(phone: string): string {
   return digits || phone.trim()
 }
 
-export function getCustomerByPhone(phone: string): CustomerProfile | null {
+export function getCustomerByPhone(
+  phone: string,
+  brand: BrandId = getActiveBrand(),
+): CustomerProfile | null {
   const target = normalizePhone(phone)
   if (!target) return null
-  return readCustomers().find((customer) => normalizePhone(customer.phone) === target) ?? null
+  // لا تُسترجع بيانات عميلة براند آخر حتى مع تطابق الرقم.
+  return (
+    readCustomers().find(
+      (customer) =>
+        normalizePhone(customer.phone) === target &&
+        (customer.brand_id === "dreyyoo" ? "dreyyoo" : "mirad") === brand,
+    ) ?? null
+  )
 }
 
 function upsertCustomer(input: PlaceOrderInput, orderNumber: string, total: number): CustomerProfile {
   const customers = readCustomers()
   const phoneKey = normalizePhone(input.customer_phone)
-  const index = customers.findIndex((customer) => normalizePhone(customer.phone) === phoneKey)
+  const activeBrand = getActiveBrand()
+  // المطابقة بالهاتف والبراند معاً: لا يُحدَّث ملف عميلة البراند الآخر.
+  const index = customers.findIndex(
+    (customer) =>
+      normalizePhone(customer.phone) === phoneKey &&
+      (customer.brand_id === "dreyyoo" ? "dreyyoo" : "mirad") === activeBrand,
+  )
   const now = new Date().toISOString()
 
   if (index >= 0) {

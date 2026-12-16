@@ -33,6 +33,12 @@ export async function POST(request: Request) {
   if (order.brand_id !== "mirad" && order.brand_id !== "dreyyoo") {
     return jsonError("علامة تجارية غير معروفة.", 403)
   }
+  // العزل: لا تُجمع بنود من براندين مختلفين في طلب واحد.
+  for (const line of order.items) {
+    if (line.brand_id && line.brand_id !== order.brand_id) {
+      return jsonError("لا يمكن جمع منتجات من براندين مختلفين في طلب واحد.", 403)
+    }
+  }
   if (order.items.length === 0) return jsonError("لا يمكن حفظ طلب بدون بنود.")
   if (order.items.length > 100) return jsonError("عدد بنود الطلب كبير جداً.")
   if (!order.customer_phone?.trim()) return jsonError("رقم هاتف العميلة مطلوب.")

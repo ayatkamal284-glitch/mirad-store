@@ -15,6 +15,7 @@ import { catalogItemToParams, rowToCatalogItem, type CatalogRow } from "@/lib/db
 import { miradItems, type MiradItem } from "@/lib/catalog/mirad"
 import { dreyyooItems } from "@/lib/catalog/dreyyoo"
 import { invalidateStorefrontCache } from "@/lib/cache/redis"
+import { logAdminActivity } from "@/lib/admin/audit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -57,12 +58,19 @@ const UPDATE = `UPDATE catalog_items SET
  WHERE brand_id = $17 AND id = $18
  RETURNING *`
 
-/** يستجيب بعد إبطال كاش المتجر حتى تظهر التعديلات فوراً. */
+/** يستجيب بعد إبطال كاش المتجر وتسجيل العملية حتى تظهر التعديلات فوراً وتُسجّل بدقة. */
 async function respond(
   payload: Record<string, unknown>,
   brand: StoreBrand,
+  audit: { actor?: string | null; action: string; target: string },
 ): Promise<Response> {
   await invalidateStorefrontCache(brand)
+  await logAdminActivity({
+    brand,
+    actor: audit.actor,
+    action: audit.action,
+    target: audit.target,
+  })
   return Response.json(payload)
 }
 
@@ -83,7 +91,7 @@ async function resolveTargetId(
 }
 
 export async function POST(request: Request) {
-  const { response } = await authorize("manage_catalog", request)
+  const { admin, response } = await authorize("manage_catalog", request)
   if (response) return response
   const body = await readJsonBody<Body>(request)
   if (!body?.action) return jsonError("العملية مطلوبة.")
@@ -100,7 +108,11 @@ export async function POST(request: Request) {
       const rows = targetId
         ? await dbMutate<CatalogRow>(UPDATE, [...params, brand, targetId])
         : await dbMutate<CatalogRow>(INSERT, [...params, brand])
-      return respond({ ok: true, brand, item: rows[0] ? rowToCatalogItem(rows[0]) : null }, brand)
+      return respond(
+        { ok: true, brand, item: rows[0] ? rowToCatalogItem(rows[0]) : null },
+        brand,
+        { actor: admin?.email, action: "حفظ صنف", target: item.name },
+      )
     }
 
     const targetId = Number(body.id)
@@ -115,11 +127,15 @@ export async function POST(request: Request) {
       const rowId = await resolveTargetId(targetId, base?.name ?? "", brand)
       if (rowId) {
         await dbMutate(
-          `UPDATE catalog_items SET is_deleted = 1, updated_at = now() WHERE id = $1`,
-          [rowId],
+          `UPDATE catalog_items SET is_deleted = 1, updated_at = now() WHERE id = $1 AND brand_id = $2`,
+          [rowId, brand],
         )
       }
-      return respond({ ok: true, brand }, brand)
+      return respond({ ok: true, brand }, brand, {
+        actor: admin?.email,
+        action: "حذف صنف",
+        target: base?.name ?? String(targetId),
+      })
     }
 
     if (body.action === "reset") {
@@ -129,7 +145,11 @@ export async function POST(request: Request) {
       const rows = rowId
         ? await dbMutate<CatalogRow>(UPDATE, [...params, brand, rowId])
         : await dbMutate<CatalogRow>(INSERT, [...params, brand])
-      return respond({ ok: true, brand, item: rows[0] ? rowToCatalogItem(rows[0]) : null }, brand)
+      return respond(
+        { ok: true, brand, item: rows[0] ? rowToCatalogItem(rows[0]) : null },
+        brand,
+        { actor: admin?.email, action: "استعادة صنف أساسي", target: base.name },
+      )
     }
 
     return jsonError("عملية غير معروفة.")

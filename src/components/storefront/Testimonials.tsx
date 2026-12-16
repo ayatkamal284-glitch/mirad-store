@@ -15,16 +15,19 @@ export function Testimonials() {
     (review) => review.status === "approved" && review.isFeatured,
   )
 
-  // أثناء التصدير الثابت (قبل التحميل) نعرض الآراء الأساسية المميزة
+  // أثناء التحميل نعرض الآراء الأساسية لمِيرَاد فقط، ولا شيء لغيرها.
   const list = ready
     ? featured
-    : staticFeatured.map((review) => ({
-        id: `seed-${review.id}`,
-        itemId: review.itemId,
-        name: review.name,
-        rating: review.rating,
-        comment: review.comment,
-      }))
+    : brand === "mirad"
+      ? staticFeatured.map((review) => ({
+          id: `seed-${review.id}`,
+          itemId: review.itemId,
+          itemName: getMiradItem(review.itemId)?.name ?? "",
+          name: review.name,
+          rating: review.rating,
+          comment: review.comment,
+        }))
+      : []
 
   return (
     <section className="mx-auto max-w-7xl px-4" aria-labelledby="testimonials-title">
@@ -42,7 +45,8 @@ export function Testimonials() {
       ) : (
         <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
           {list.map((review) => {
-            const item = getMiradItem(review.itemId)
+            const itemName =
+              review.itemName || (brand === "mirad" ? getMiradItem(review.itemId)?.name ?? "" : "")
             return (
               <figure
                 key={review.id}
@@ -54,8 +58,8 @@ export function Testimonials() {
                 </blockquote>
                 <figcaption className="mt-4 border-t border-black/5 pt-3">
                   <span className="block text-sm font-bold text-primary-900">{review.name}</span>
-                  {item && (
-                    <span className="block text-xs text-gray-500">عن {item.name}</span>
+                  {itemName && (
+                    <span className="block text-xs text-gray-500">عن {itemName}</span>
                   )}
                 </figcaption>
               </figure>

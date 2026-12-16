@@ -6,6 +6,7 @@ import { authorize } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
 import { dbMutate } from "@/lib/db/neon"
 import { invalidateStorefrontCache } from "@/lib/cache/redis"
+import { logAdminActivity } from "@/lib/admin/audit"
 import type { CouponRule } from "@/lib/coupons/coupons"
 
 export const runtime = "nodejs"
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic"
 type Body = { action?: "save" | "delete"; coupon?: CouponRule; code?: string; brand?: string }
 
 export async function POST(request: Request) {
-  const { response } = await authorize("manage_coupons", request)
+  const { admin, response } = await authorize("manage_coupons", request)
   if (response) return response
   const body = await readJsonBody<Body>(request)
   const brand = body?.brand === "dreyyoo" ? "dreyyoo" : "mirad"
@@ -25,6 +26,12 @@ export async function POST(request: Request) {
       if (!code) return jsonError("كود الكوبون مطلوب.")
       await dbMutate(`DELETE FROM coupons WHERE brand_id = $2 AND code = $1`, [code, brand])
       await invalidateStorefrontCache(brand)
+      await logAdminActivity({
+        brand,
+        actor: admin?.email,
+        action: "حذف كوبون",
+        target: code,
+      })
       return Response.json({ ok: true })
     }
 
@@ -59,6 +66,12 @@ export async function POST(request: Request) {
       ],
     )
     await invalidateStorefrontCache(brand)
+    await logAdminActivity({
+      brand,
+      actor: admin?.email,
+      action: "حفظ كوبون",
+      target: `${code} - ${coupon.type === "fixed" ? "قيمة ثابتة" : "نسبة"} ${value}`,
+    })
     return Response.json({ ok: true })
   } catch (error) {
     return apiError(error)

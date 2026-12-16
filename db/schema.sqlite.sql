@@ -222,6 +222,7 @@ CREATE TABLE IF NOT EXISTS order_items (
   quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
   line_total REAL NOT NULL DEFAULT 0,
   free_shipping INTEGER NOT NULL DEFAULT 0 CHECK (free_shipping IN (0, 1)),
+  section TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

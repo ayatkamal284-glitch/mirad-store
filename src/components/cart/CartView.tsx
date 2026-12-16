@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { CartIcon } from "@/components/ui/Icons"
 import { BRANDS } from "@/lib/brand/brand"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 import { usePageField } from "@/lib/store/page-content"
 import {
   clearCart,
@@ -33,6 +34,8 @@ const PROVINCE_STORAGE_KEY = "mirad_cart_province"
 
 export function CartView() {
   const { cart, ready } = useCart()
+  const { brand } = useActiveBrand()
+  const activeBrandName = BRANDS[brand ?? "mirad"].nameAr
   const [province, setProvince] = useState<string>("")
   const emptyTitle = usePageField("cart", "emptyTitle")
   const emptyBody = usePageField("cart", "emptyBody")
@@ -376,7 +379,7 @@ export function CartView() {
               </div>
               {shipping.isFree && shipping.freeReason === "package" && (
                 <p className="rounded-brand bg-accent-50 px-3 py-2 text-xs font-bold text-accent-800">
-                  لديك باكدج بشحن مجاني — الشحن على مِيرَاد.
+                  لديك باكدج بشحن مجاني — الشحن على {activeBrandName}.
                 </p>
               )}
               {shipping.isFree && shipping.freeReason === "threshold" && (

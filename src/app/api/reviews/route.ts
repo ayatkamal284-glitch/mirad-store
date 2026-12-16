@@ -8,6 +8,7 @@ import { authorize } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
 import { dbMutate, dbQuery, isDatabaseConfigured } from "@/lib/db/neon"
 import { invalidateStorefrontCache } from "@/lib/cache/redis"
+import { logAdminActivity } from "@/lib/admin/audit"
 import { enforceRateLimit } from "@/lib/cache/rate-limit"
 import { rowToStoreReview, type ReviewRow } from "@/lib/db/mappers"
 import type { StoreReview } from "@/lib/reviews/store"
@@ -79,10 +80,22 @@ export async function POST(request: Request) {
       return Response.json({ ok: true, review: rows[0] ? rowToStoreReview(rows[0]) : null })
     }
 
-    const { response } = await authorize("manage_reviews", request)
+    const { admin, response } = await authorize("manage_reviews", request)
     if (response) return response
     const reviewId = await resolveReviewId(body?.id, body?.review)
     if (!reviewId) return jsonError("التقييم غير موجود.", 404)
+    // التقييم يخص برانداً واحداً: نقرأه لنُبطل كاشه فقط ونسجّل العملية باسمه.
+    const reviewBrandRows = await dbQuery<{ brand_id: string }>(
+      `SELECT brand_id FROM reviews WHERE id = $1 LIMIT 1`,
+      [reviewId],
+    )
+    const reviewBrand = reviewBrandRows[0]?.brand_id === "dreyyoo" ? "dreyyoo" : "mirad"
+    const actionLabels: Record<string, string> = {
+      approve: "اعتماد تقييم",
+      reject: "رفض تقييم",
+      delete: "حذف تقييم",
+      feature: "تمييز تقييم",
+    }
 
     if (action === "approve") {
       await dbMutate(
@@ -105,7 +118,13 @@ export async function POST(request: Request) {
     } else {
       return jsonError("عملية غير معروفة.")
     }
-    await invalidateStorefrontCache()
+    await invalidateStorefrontCache(reviewBrand)
+    await logAdminActivity({
+      brand: reviewBrand,
+      actor: admin?.email,
+      action: actionLabels[action] ?? action,
+      target: `تقييم #${reviewId}${action === "feature" ? (body?.featured ? " - تمييز" : " - إلغاء تمييز") : ""}`,
+    })
     return Response.json({ ok: true })
   } catch (error) {
     return apiError(error)

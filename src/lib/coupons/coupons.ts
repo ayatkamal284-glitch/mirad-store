@@ -63,7 +63,7 @@ export const DEFAULT_COUPONS: CouponRule[] = [
 function readUsage(): Record<string, number> {
   if (typeof window === "undefined") return {}
   try {
-    const raw = window.localStorage.getItem(COUPON_USAGE_KEY)
+    const raw = window.localStorage.getItem(brandScopedKey(COUPON_USAGE_KEY))
     const parsed = raw ? JSON.parse(raw) : {}
     return parsed && typeof parsed === "object" ? (parsed as Record<string, number>) : {}
   } catch {
@@ -74,7 +74,7 @@ function readUsage(): Record<string, number> {
 function writeUsage(usage: Record<string, number>): void {
   if (typeof window === "undefined") return
   try {
-    window.localStorage.setItem(COUPON_USAGE_KEY, JSON.stringify(usage))
+    window.localStorage.setItem(brandScopedKey(COUPON_USAGE_KEY), JSON.stringify(usage))
   } catch {
     // تجاهل تعذر التخزين
   }
@@ -377,10 +377,11 @@ export function incrementCouponUsage(code: string): void {
 export function setAppliedCoupon(code: string | null): void {
   if (typeof window === "undefined") return
   try {
+    const key = brandScopedKey(APPLIED_COUPON_KEY)
     if (!code) {
-      window.localStorage.removeItem(APPLIED_COUPON_KEY)
+      window.localStorage.removeItem(key)
     } else {
-      window.localStorage.setItem(APPLIED_COUPON_KEY, code.trim().toUpperCase())
+      window.localStorage.setItem(key, code.trim().toUpperCase())
     }
   } catch {
     // تجاهل
@@ -390,7 +391,7 @@ export function setAppliedCoupon(code: string | null): void {
 export function readAppliedCoupon(): string | null {
   if (typeof window === "undefined") return null
   try {
-    return window.localStorage.getItem(APPLIED_COUPON_KEY)
+    return window.localStorage.getItem(brandScopedKey(APPLIED_COUPON_KEY))
   } catch {
     return null
   }

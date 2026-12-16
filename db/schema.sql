@@ -239,6 +239,7 @@ CREATE TABLE IF NOT EXISTS order_items (
   quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
   line_total DOUBLE PRECISION NOT NULL DEFAULT 0,
   free_shipping SMALLINT NOT NULL DEFAULT 0 CHECK (free_shipping IN (0, 1)),
+  section TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -316,6 +317,7 @@ ALTER TABLE catalog_items ADD COLUMN IF NOT EXISTS is_deleted SMALLINT NOT NULL 
 ALTER TABLE reviews ADD COLUMN IF NOT EXISTS author_name TEXT;
 ALTER TABLE reviews ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'pending';
 ALTER TABLE reviews ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'submission';
+ALTER TABLE order_items ADD COLUMN IF NOT EXISTS section TEXT;
 
 -- ============================================================
 -- سجل متابعة العميلات (4 أسابيع) — معزول لكل براند ومرتبط بالهاتف

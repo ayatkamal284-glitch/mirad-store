@@ -7,6 +7,7 @@ import { authorize } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
 import { dbMutate } from "@/lib/db/neon"
 import { invalidateStorefrontCache } from "@/lib/cache/redis"
+import { logAdminActivity } from "@/lib/admin/audit"
 import type { BannerConfig, BannerSlot } from "@/lib/store/banners"
 
 export const runtime = "nodejs"
@@ -18,7 +19,7 @@ const SLOTS: BannerSlot[] = ["home", "products", "packages", "about", "contact",
 const MAX_SLIDES = 10
 
 export async function PUT(request: Request) {
-  const { response } = await authorize("manage_live_editor", request)
+  const { admin, response } = await authorize("manage_live_editor", request)
   if (response) return response
   const body = await readJsonBody<Body>(request)
   const slot = body?.slot
@@ -59,6 +60,12 @@ export async function PUT(request: Request) {
       )
     }
     await invalidateStorefrontCache(brand)
+    await logAdminActivity({
+      brand,
+      actor: admin?.email,
+      action: "تحديث بانر قسم",
+      target: `${slot} - ${slides.length} صورة`,
+    })
     return Response.json({ ok: true, brand, count: slides.length, durationSeconds: seconds })
   } catch (error) {
     return apiError(error)

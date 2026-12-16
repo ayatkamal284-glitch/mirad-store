@@ -599,6 +599,8 @@ const BRAND_FIELD_DEFAULTS: Partial<Record<BrandId, Record<string, string>>> = {
     "home.storyImageUrl": "/images/dreyyoo/logo-dreyyoo.jpeg",
     "home.storyImageAlt": "DrEyYoO — مشروبات عشبية وعناية صحية",
     "home.storyCta": "اقرئي حكاية DrEyYoO",
+    "home.contactBody":
+      "فريق DrEyYoO موجود لمساعدتك في اختيار التركيبة أو البرنامج المناسب ليومك. تواصلي معنا على واتساب وسنرد عليك بأسرع وقت.",
     "about.heroTitle": "حكاية DrEyYoO",
     "about.heroDescription":
       "«DrEyYoO» علامة تهتم بالمشروبات العشبية والعناية الصحية: مكوّنات طبيعية، وصفات واضحة، وتفاصيل تحترمك.",

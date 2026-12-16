@@ -610,24 +610,24 @@ html[data-theme="theme5"] .storefront .arabic {
   to { transform: translateY(0); }
 }
 @keyframes sf-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from { transform: translateY(8px); }
+  to { transform: translateY(0); }
 }
 @keyframes sf-pop {
   from { transform: scale(0.985); }
   to { transform: scale(1); }
 }
 @keyframes sf-reveal {
-  from { transform: translateY(18px); filter: blur(3px); }
-  to { transform: translateY(0); filter: blur(0); }
+  from { transform: translateY(18px); }
+  to { transform: translateY(0); }
 }
 @keyframes sf-snap {
-  from { clip-path: inset(0 0 6% 0); }
-  to { clip-path: inset(0); }
+  from { transform: translateY(10px); }
+  to { transform: translateY(0); }
 }
 @keyframes sf-tighten {
-  from { opacity: 0; letter-spacing: 0.05em; }
-  to { opacity: 1; letter-spacing: 0; }
+  from { letter-spacing: 0.05em; }
+  to { letter-spacing: 0; }
 }
 
 /* theme1: ناعم هادئ */

@@ -15,7 +15,7 @@ export default function CheckoutPage() {
           <h1 className="mt-2 text-4xl font-bold">إتمام الطلب</h1>
           <p className="mt-3 max-w-2xl leading-8 text-primary-100">
             يمكنك إتمام الطلب كزائرة دون إنشاء حساب. اختاري المحافظة ليُحسب الشحن تلقائياً،
-            ثم طريقة الدفع المناسبة. طلبك يُسجَّل مباشرة في نظام مِيرَاد.
+            ثم طريقة الدفع المناسبة. طلبك يُسجَّل مباشرة في نظام المتجر.
           </p>
         </div>
       </section>

@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { PolicyCustomNote } from "@/components/storefront/PolicyCustomNote"
 import { StoreWhatsAppLink } from "@/components/storefront/StoreWhatsAppLink"
+import { BrandName } from "@/components/storefront/BrandName"
 import { EditableText } from "@/components/storefront/EditableText"
 import { SectionBanner } from "@/components/storefront/SectionBanner"
 
@@ -25,7 +26,7 @@ const FAQ = [
   },
   {
     q: "كيف أعرف أن المنتج أصلي؟",
-    a: "جميع منتجات مِيرَاد يتم تجهيزها واختيار مكوّناتها بعناية، وتصلك في تغليف مِيرَاد مع بيانات المنتج. إذا كان لديك أي شك في عبوة وصلتك، راسلينا فوراً مع صورة لها.",
+    a: "جميع منتجاتنا يتم تجهيزها واختيار مكوّناتها بعناية، وتصلك في تغليف المتجر مع بيانات المنتج. إذا كان لديك أي شك في عبوة وصلتك، راسلينا فوراً مع صورة لها.",
   },
   {
     q: "هل المنتجات مناسبة للحوامل أو الأطفال؟",
@@ -173,7 +174,7 @@ export default function PoliciesPage() {
           <p className="mt-2 text-primary-100">راسلينا على واتساب وسنساعدك مباشرة.</p>
           <div className="mt-5 flex flex-col justify-center gap-3 sm:flex-row">
             <StoreWhatsAppLink className="rounded-brand bg-accent-500 px-6 py-3 text-sm font-bold text-primary-950 transition-colors hover:bg-accent-400">
-              واتساب مِيرَاد
+              واتساب <BrandName />
             </StoreWhatsAppLink>
             <Link
               href="/contact/"

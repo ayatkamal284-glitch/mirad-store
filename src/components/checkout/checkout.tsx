@@ -31,7 +31,7 @@ import {
   type OrderRecord,
   type PaymentMethod,
 } from "@/lib/checkout/orders"
-import { BRANDS } from "@/lib/brand/brand"
+import { BRANDS, brandScopedKey } from "@/lib/brand/brand"
 import { useActiveBrand } from "@/lib/brand/use-brand"
 import { readStoreContent, whatsAppUrlFrom } from "@/lib/store/settings"
 import { getPageField, usePageField } from "@/lib/store/page-content"
@@ -84,8 +84,10 @@ export default function CheckoutView() {
   const [error, setError] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
-  const { brand } = useActiveBrand()
+  const { brand, ready: brandReady } = useActiveBrand()
   const activeBrandName = BRANDS[brand ?? "mirad"].nameAr
+  // بيانات الدفع المعلّقة معزولة لكل براند حتى لا تنتقل بين المتجرين.
+  const pendingKey = brandScopedKey(PENDING_KEY, brand ?? "mirad")
   const confirmCta = usePageField("cart", "confirmCta")
   const [syncFailed, setSyncFailed] = useState(false)
   const [syncError, setSyncError] = useState<string | null>(null)
@@ -109,13 +111,13 @@ export default function CheckoutView() {
   }, [paymentMethod, paymentSettings])
 
   useEffect(() => {
-    if (!ready) return
+    if (!ready || !brandReady) return
     try {
       const savedProvince = window.localStorage.getItem(PROVINCE_STORAGE_KEY)
       const savedCoupon = readAppliedCoupon()
 
       let savedForm: Partial<CheckoutForm> = {}
-      const pending = window.localStorage.getItem(PENDING_KEY)
+      const pending = window.localStorage.getItem(pendingKey)
       if (pending) savedForm = JSON.parse(pending) as Partial<CheckoutForm>
 
       setForm((previous) => ({
@@ -135,16 +137,16 @@ export default function CheckoutView() {
       // تجاهل
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready])
+  }, [ready, brandReady, pendingKey])
 
   useEffect(() => {
-    if (!ready) return
+    if (!ready || !brandReady) return
     try {
-      window.localStorage.setItem(PENDING_KEY, JSON.stringify(form))
+      window.localStorage.setItem(pendingKey, JSON.stringify(form))
     } catch {
       // تجاهل
     }
-  }, [form, ready])
+  }, [form, ready, brandReady, pendingKey])
 
   const subtotal = useMemo(() => getCartSubtotal(cart), [cart])
   const physicalSubtotal = useMemo(() => getPhysicalSubtotal(cart), [cart])
@@ -304,7 +306,7 @@ export default function CheckoutView() {
       clearCart()
       setAppliedCoupon(null)
       try {
-        window.localStorage.removeItem(PENDING_KEY)
+        window.localStorage.removeItem(pendingKey)
       } catch {
         // تجاهل
       }

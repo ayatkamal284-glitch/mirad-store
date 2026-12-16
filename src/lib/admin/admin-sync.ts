@@ -108,10 +108,12 @@ export function refreshAdminData(options: { force?: boolean } = {}): Promise<Adm
 
       if (Array.isArray(payload.orders)) {
         const localOrders = readArray<OrderRecord>(ORDERS_STORAGE_KEY)
-        const localByNumber = new Map(localOrders.map((order) => [order.order_number, order]))
+        const orderKey = (order: OrderRecord) =>
+          `${order.brand_id === "dreyyoo" ? "dreyyoo" : "mirad"}:${order.order_number}`
+        const localByNumber = new Map(localOrders.map((order) => [orderKey(order), order]))
         // لا نطمس تحديثاً محلياً أحدث من نسخة الخادم (مثل تغيير حالة لم تكتمل مزامنته).
         const merged = payload.orders.map((serverOrder) => {
-          const local = localByNumber.get(serverOrder.order_number)
+          const local = localByNumber.get(orderKey(serverOrder))
           if (
             local &&
             local.updated_at &&
@@ -123,7 +125,7 @@ export function refreshAdminData(options: { force?: boolean } = {}): Promise<Adm
           return serverOrder
         })
         for (const order of localOrders) {
-          if (!merged.some((entry) => entry.order_number === order.order_number)) {
+          if (!merged.some((entry) => orderKey(entry) === orderKey(order))) {
             merged.push(order)
           }
         }
@@ -133,8 +135,10 @@ export function refreshAdminData(options: { force?: boolean } = {}): Promise<Adm
 
       if (Array.isArray(payload.customers)) {
         const merged = [...payload.customers]
+        const customerKey = (customer: CustomerProfile) =>
+          `${customer.brand_id === "dreyyoo" ? "dreyyoo" : "mirad"}:${customer.phone}`
         for (const customer of readArray<CustomerProfile>(CUSTOMERS_STORAGE_KEY)) {
-          if (!merged.some((entry) => entry.phone === customer.phone)) {
+          if (!merged.some((entry) => customerKey(entry) === customerKey(customer))) {
             merged.push(customer)
           }
         }

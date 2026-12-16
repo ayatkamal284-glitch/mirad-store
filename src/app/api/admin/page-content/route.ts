@@ -92,6 +92,12 @@ export async function PUT(request: Request) {
         [brand, page],
       )
       await invalidateStorefrontCache(brand)
+      await logAdminActivity({
+        brand,
+        actor: admin?.email,
+        action: "استعادة صفحة كاملة",
+        target: page,
+      })
       return Response.json({ ok: true, brand })
     }
 
@@ -105,6 +111,12 @@ export async function PUT(request: Request) {
       await upsertField(brand, page, field, value)
     }
     await invalidateStorefrontCache(brand)
+    await logAdminActivity({
+      brand,
+      actor: admin?.email,
+      action: "حفظ نصوص صفحة",
+      target: `${page} - ${Object.keys(values).length} حقل`,
+    })
     return Response.json({ ok: true, brand })
   } catch (error) {
     return apiError(error)

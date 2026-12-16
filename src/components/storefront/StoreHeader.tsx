@@ -21,7 +21,7 @@ const NAV_LINKS = [
   { href: "/contact/", label: "تواصل معنا", field: "navContact" },
 ] as const
 
-function readCartCount(): number {
+function readCartCount(brand: "mirad" | "dreyyoo"): number {
   if (typeof window === "undefined") return 0
   try {
     const raw = window.localStorage.getItem("mirad_cart")
@@ -29,11 +29,15 @@ function readCartCount(): number {
     const parsed = JSON.parse(raw)
     if (Array.isArray(parsed?.items)) {
       return parsed.items.reduce(
-        (sum: number, item: { quantity?: number }) => sum + (item.quantity ?? 1),
+        (sum: number, item: { quantity?: number; brand_id?: string }) =>
+          (item.brand_id === "dreyyoo" ? "dreyyoo" : "mirad") === brand
+            ? sum + (item.quantity ?? 1)
+            : sum,
         0,
       )
     }
-    // دعم شكل السلة البسيط { id: quantity }
+    // دعم شكل السلة البسيط { id: quantity } — بلا براند، فهو لمِيرَاد فقط.
+    if (brand !== "mirad") return 0
     if (parsed && typeof parsed === "object") {
       return Object.values(parsed).reduce(
         (sum: number, qty) => sum + (typeof qty === "number" ? qty : 0),
@@ -88,16 +92,19 @@ export function StoreHeader() {
   }, [])
 
   useEffect(() => {
-    setCartCount(readCartCount())
+    const activeBrand = brand ?? "mirad"
+    setCartCount(readCartCount(activeBrand))
 
-    const update = () => setCartCount(readCartCount())
+    const update = () => setCartCount(readCartCount(activeBrand))
     window.addEventListener("storage", update)
     window.addEventListener("mirad:cart-updated", update)
+    window.addEventListener(BRAND_UPDATED_EVENT, update)
     return () => {
       window.removeEventListener("storage", update)
       window.removeEventListener("mirad:cart-updated", update)
+      window.removeEventListener(BRAND_UPDATED_EVENT, update)
     }
-  }, [])
+  }, [brand])
 
   useEffect(() => {
     setMenuOpen(false)

@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { postJson } from "@/lib/api/client"
-import { brandScopedKey } from "@/lib/brand/brand"
+import { brandScopedKey, getActiveBrand } from "@/lib/brand/brand"
 import { getMiradItem, miradReviews, type MiradReview } from "@/lib/catalog/mirad"
 
 export const REVIEWS_STORAGE_KEY = "mirad_reviews"
@@ -42,6 +42,8 @@ function normalizeRating(value: unknown): 1 | 2 | 3 | 4 | 5 {
 }
 
 function seedReviews(): StoreReview[] {
+  // آراء البذر الأساسية لمِيرَاد فقط؛ DrEyYoO يبدأ فارغاً وتأتي آراؤه من قاعدة البيانات.
+  if (getActiveBrand() !== "mirad") return []
   return miradReviews.map((review) => ({
     id: `seed-${review.id}`,
     itemId: review.itemId,
@@ -58,6 +60,8 @@ function seedReviews(): StoreReview[] {
 
 function readLegacyPending(): StoreReview[] {
   if (!isBrowser()) return []
+  // المفتاح القديم مشترك بلا براند، لذا يُنسب لمِيرَاد فقط.
+  if (getActiveBrand() !== "mirad") return []
   try {
     const raw = window.localStorage.getItem(LEGACY_PENDING_KEY)
     if (!raw) return []

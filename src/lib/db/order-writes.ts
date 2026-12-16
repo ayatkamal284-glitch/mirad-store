@@ -114,10 +114,10 @@ export async function saveOrderRow(order: OrderRecord): Promise<number> {
     await dbMutate(
       `INSERT INTO order_items
         (order_id, brand_id, catalog_item_id, item_type, name_ar, variant_id,
-         variant_label, sku, unit_price, quantity, line_total, free_shipping)
+         variant_label, sku, unit_price, quantity, line_total, free_shipping, section)
        VALUES ($1, $11,
          (SELECT id FROM catalog_items WHERE brand_id = $11 AND sku = $6 LIMIT 1),
-         $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+         $2, $3, $4, $5, $6, $7, $8, $9, $10, $12)`,
       [
         orderId,
         line.type,
@@ -130,6 +130,7 @@ export async function saveOrderRow(order: OrderRecord): Promise<number> {
         line.lineTotal,
         line.freeShipping ? 1 : 0,
         lineBrand,
+        line.section ?? null,
       ],
     )
   }

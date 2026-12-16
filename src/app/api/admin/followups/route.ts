@@ -8,6 +8,7 @@ import { authorize } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
 import { dbMutate, dbQuery } from "@/lib/db/neon"
 import { invalidateStorefrontCache } from "@/lib/cache/redis"
+import { logAdminActivity } from "@/lib/admin/audit"
 import type { FollowupRow } from "@/lib/admin/followups"
 
 export const runtime = "nodejs"
@@ -58,7 +59,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const { response } = await authorize("update_order_status", request)
+  const { admin, response } = await authorize("update_order_status", request)
   if (response) return response
   const body = await readJsonBody<Body>(request)
   const brand = resolveBrand(body?.brand)
@@ -124,6 +125,12 @@ export async function POST(request: Request) {
       ],
     )
     await invalidateStorefrontCache(brand)
+    await logAdminActivity({
+      brand,
+      actor: admin?.email,
+      action: "حفظ سجل متابعة",
+      target: `${name} - ${normalized} - تجديد ${renewal}`,
+    })
     return Response.json({ ok: true, brand, followup: rows[0] ?? null })
   } catch (error) {
     return apiError(error)

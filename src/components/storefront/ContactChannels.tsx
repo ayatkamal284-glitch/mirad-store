@@ -14,9 +14,9 @@ import {
   type StoreContentSettings,
 } from "@/lib/store/settings"
 
-function instagramHandle(url: string): string {
+function instagramHandle(url: string, fallback: string): string {
   const clean = url.split("?")[0].replace(/\/+$/, "")
-  const handle = clean.split("/").filter(Boolean).pop() ?? "mirad___eg"
+  const handle = clean.split("/").filter(Boolean).pop() ?? fallback
   return handle.startsWith("@") ? handle : `@${handle}`
 }
 
@@ -49,7 +49,7 @@ export function ContactChannels() {
     {
       name: "إنستغرام",
       description: `تابعي جديد ${brandName}، آراء العميلات، ونصائح العناية الطبيعية.`,
-      value: instagramHandle(content.instagramUrl),
+      value: instagramHandle(content.instagramUrl, brand === "dreyyoo" ? "dr_eyyoo_eg" : "mirad___eg"),
       href: safeHref(content.instagramUrl),
       action: "زيارة حساب إنستغرام",
       icon: "◎",

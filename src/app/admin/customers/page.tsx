@@ -26,8 +26,11 @@ import {
   toWhatsAppNumber,
 } from "@/lib/admin/order-actions"
 import { buildCustomerSummaries } from "@/lib/admin/stats"
+import { useActiveBrand } from "@/lib/brand/use-brand"
 
 export default function AdminCustomersPage() {
+  const { brand } = useActiveBrand()
+  const activeBrand = brand ?? "mirad"
   const [user, setUser] = useState<SessionUser | null>(null)
   const [customers, setCustomers] = useState<CustomerProfile[]>([])
   const [orders, setOrders] = useState<OrderRecord[]>([])
@@ -39,8 +42,18 @@ export default function AdminCustomersPage() {
     setUser(getCurrentUser())
 
     const sync = () => {
-      setCustomers(readCustomers())
-      setOrders(readOrders())
+      // صفحة البراند النشط فقط: لا تُعرض عميلات أو طلبات البراند الآخر.
+      setCustomers(
+        readCustomers().filter(
+          (customer) =>
+            (customer.brand_id === "dreyyoo" ? "dreyyoo" : "mirad") === activeBrand,
+        ),
+      )
+      setOrders(
+        readOrders().filter(
+          (order) => (order.brand_id === "dreyyoo" ? "dreyyoo" : "mirad") === activeBrand,
+        ),
+      )
     }
     sync()
 
@@ -54,7 +67,7 @@ export default function AdminCustomersPage() {
       window.removeEventListener("storage", sync)
       window.removeEventListener("mirad:auth-updated", syncAuth)
     }
-  }, [])
+  }, [activeBrand])
 
   const summaries = useMemo(
     () => buildCustomerSummaries(customers, orders),
