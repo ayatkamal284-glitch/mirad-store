@@ -45,7 +45,7 @@ export function ProductsView() {
   return (
     <main className="arabic pb-16">
       {/* رأس الصفحة */}
-      <section className="bg-primary-950 py-14 text-white">
+      <section data-section="catalog-hero" className="bg-primary-950 py-14 text-white">
         <div className="mx-auto max-w-7xl px-4">
           <p className="text-sm font-bold text-accent-300">
             {isDreyyoo ? "كتالوج DrEyYoO" : "كتالوج مِيرَاد"}
@@ -123,7 +123,13 @@ export function ProductsView() {
           const items = visible.filter((item) => item.section === section.id)
           const showPreparation = isDreyyoo && section.showPreparation
           return (
-            <section key={section.id} id={section.id} className="scroll-mt-32 pt-14">
+            <section
+              key={section.id}
+              id={section.id}
+              data-section="catalog-group"
+              data-group={section.id}
+              className="scroll-mt-32 pt-14"
+            >
               <div className="mb-6 max-w-2xl">
                 <h2 className="text-3xl font-bold text-primary-950">{section.title}</h2>
                 <p className="mt-2 leading-7 text-gray-600">{section.intro}</p>
@@ -153,7 +159,7 @@ export function ProductsView() {
         })}
 
         {isDreyyoo ? (
-          <section className="mt-16 rounded-brand bg-primary-900 p-8 text-center text-white sm:p-12">
+          <section data-section="cta" className="mt-16 rounded-brand bg-primary-900 p-8 text-center text-white sm:p-12">
             <h2 className="text-3xl font-bold">برامج وباكدجات DrEyYoO</h2>
             <p className="mx-auto mt-3 max-w-2xl leading-8 text-primary-100">
               برامج متابعة أونلاين وباكدجات تركيبات جاهزة، مع كروت استخدام ونصائح تناسب
@@ -168,7 +174,7 @@ export function ProductsView() {
           </section>
         ) : (
           /* دعوة للباكدجات */
-          <section className="mt-16 rounded-brand bg-primary-900 p-8 text-center text-white sm:p-12">
+          <section data-section="cta" className="mt-16 rounded-brand bg-primary-900 p-8 text-center text-white sm:p-12">
             <EditableText
               page="products"
               field="packagesCtaTitle"

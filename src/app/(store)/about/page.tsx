@@ -54,7 +54,7 @@ export default function AboutPage() {
   return (
     <main className="arabic pb-16">
       {/* الواجهة */}
-      <section className="bg-primary-950 py-16 text-white">
+      <section data-section="story-hero" className="bg-primary-950 py-16 text-white">
         <div className="mx-auto max-w-7xl px-4">
           <p className="text-sm font-bold text-accent-300">حكاية مِيرَاد</p>
           <EditableText
@@ -81,7 +81,7 @@ export default function AboutPage() {
 
       <div className="mx-auto max-w-4xl px-4">
         {/* البداية */}
-        <section className="pt-14">
+        <section data-section="story" className="pt-14">
           <EditableText
             page="about"
             field="storyTitle"
@@ -113,7 +113,7 @@ export default function AboutPage() {
         </section>
 
         {/* المعنى */}
-        <section className="brand-mirad-only mt-12 rounded-brand border border-accent-300 bg-accent-50 p-8">
+        <section data-section="story-accent" className="brand-mirad-only mt-12 rounded-brand border border-accent-300 bg-accent-50 p-8">
           <h2 className="text-2xl font-bold text-primary-950">لماذا اسم «مِيرَاد»؟</h2>
           <p className="mt-4 leading-8 text-gray-700">
             كلمة «مِيرَاد» مرتبطة بالعطاء والضيافة. اخترناها لأننا نرى العناية
@@ -124,7 +124,7 @@ export default function AboutPage() {
         </section>
 
         {/* الفلسفة */}
-        <section className="mt-12">
+        <section data-section="story-values" className="mt-12">
           <EditableText
             page="about"
             field="philosophyTitle"
@@ -152,7 +152,7 @@ export default function AboutPage() {
         </section>
 
         {/* ماذا نقدم */}
-        <section className="mt-12">
+        <section data-section="story-offer" className="mt-12">
           <h2 className="text-3xl font-bold text-primary-950">ماذا تجدين في مِيرَاد؟</h2>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             {SECTIONS.map((section) => (
@@ -170,7 +170,7 @@ export default function AboutPage() {
         </section>
 
         {/* الوعد */}
-        <section className="mt-12 rounded-brand bg-primary-900 p-8 text-white sm:p-10">
+        <section data-section="story-promise" className="mt-12 rounded-brand bg-primary-900 p-8 text-white sm:p-10">
           <h2 className="text-2xl font-bold">وعد مِيرَاد</h2>
           <ul className="mt-4 space-y-3 leading-8 text-primary-100">
             <li>— أن نكتب المكوّنات وطريقة الاستخدام بوضوح، دون وعود مبالغ فيها.</li>
@@ -181,7 +181,7 @@ export default function AboutPage() {
         </section>
 
         {/* دعوة */}
-        <section className="mt-12 text-center">
+        <section data-section="story-cta" className="mt-12 text-center">
           <h2 className="text-3xl font-bold text-primary-950">جاهزة تبدأين روتينك؟</h2>
           <p className="mx-auto mt-3 max-w-2xl leading-8 text-gray-700">
             ابدئي بمنتج واحد أو باكدج كامل — المهم أن تكون البداية بسيطة ومستمرة.

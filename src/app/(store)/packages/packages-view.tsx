@@ -27,7 +27,7 @@ export function PackagesView() {
 
   return (
     <main className="arabic pb-16">
-      <section className="bg-primary-950 py-14 text-white">
+      <section data-section="packages-hero" className="bg-primary-950 py-14 text-white">
         <div className="mx-auto max-w-7xl px-4">
           <p className="text-sm font-bold text-accent-300">مجموعات جاهزة</p>
           <EditableText
@@ -60,7 +60,7 @@ export function PackagesView() {
 
         {isDreyyoo ? (
           <div className="space-y-14 pt-14">
-            <section id="packages" className="scroll-mt-32">
+            <section id="packages" data-section="packages" className="scroll-mt-32">
               <h2 className="mb-2 text-2xl font-bold text-primary-950">
                 باكدجات موفرة - جربيهم كلهم
               </h2>
@@ -76,7 +76,7 @@ export function PackagesView() {
               )}
             </section>
 
-            <section id="online-programs" className="scroll-mt-32">
+            <section id="online-programs" data-section="programs" className="scroll-mt-32">
               <h2 className="mb-2 text-2xl font-bold text-primary-950">
                 برامج DrEyYoO - 4 أسابيع أونلاين
               </h2>
@@ -101,7 +101,7 @@ export function PackagesView() {
             لا توجد باكدجات متاحة حالياً.
           </p>
         ) : (
-          <div className="grid grid-cols-1 gap-6 pt-14 sm:grid-cols-2 lg:grid-cols-4">
+          <div data-section="packages" className="grid grid-cols-1 gap-6 pt-14 sm:grid-cols-2 lg:grid-cols-4">
             {visible.map((item) => (
               <PackageCard key={item.id} item={item} />
             ))}
@@ -111,7 +111,7 @@ export function PackagesView() {
         <ProductVsPackage />
 
         {isDreyyoo ? (
-          <section className="mt-14 rounded-brand bg-primary-900 p-8 text-center text-white sm:p-12">
+          <section data-section="cta" className="mt-14 rounded-brand bg-primary-900 p-8 text-center text-white sm:p-12">
             <h2 className="text-3xl font-bold">محتاجة مساعدة تختاري تركيبتك؟</h2>
             <p className="mx-auto mt-3 max-w-2xl leading-8 text-primary-100">
               تصفّحي المشروبات العشبية والتركيبات المتاحة، أو تواصلي معنا على واتساب
@@ -126,7 +126,7 @@ export function PackagesView() {
           </section>
         ) : (
           <>
-            <section className="mt-14 grid gap-6 rounded-brand border border-black/5 bg-white p-6 shadow-sm sm:p-8 lg:grid-cols-3">
+            <section data-section="packages-info" className="mt-14 grid gap-6 rounded-brand border border-black/5 bg-white p-6 shadow-sm sm:p-8 lg:grid-cols-3">
               <div>
                 <h2 className="text-xl font-bold text-primary-950">ماذا يميز الباكدج؟</h2>
                 <p className="mt-2 text-sm leading-7 text-gray-600">
@@ -149,7 +149,7 @@ export function PackagesView() {
               </div>
             </section>
 
-            <section className="mt-10 rounded-brand bg-primary-900 p-8 text-center text-white sm:p-12">
+            <section data-section="cta" className="mt-10 rounded-brand bg-primary-900 p-8 text-center text-white sm:p-12">
               <EditableText
                 page="packages"
                 field="productsCtaTitle"

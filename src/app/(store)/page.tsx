@@ -214,7 +214,7 @@ export default function HomePage() {
       </section>
 
       {/* المنتجات والباكدجات */}
-      <section className="bg-white py-14">
+      <section data-section="products" className="bg-white py-14">
         <div className="mx-auto max-w-7xl px-4">
           <Featured products={featuredProducts} packages={miradPackages} />
         </div>
@@ -223,7 +223,7 @@ export default function HomePage() {
       <ChooseByMood />
 
       {/* حكاية مِيرَاد */}
-      <section className="mx-auto max-w-7xl px-4 py-16">
+      <section data-section="story" className="mx-auto max-w-7xl px-4 py-16">
         <div className="grid items-center gap-8 overflow-hidden rounded-brand bg-primary-900 text-white lg:grid-cols-2">
           <div className="p-8 sm:p-10">
             <EditableText

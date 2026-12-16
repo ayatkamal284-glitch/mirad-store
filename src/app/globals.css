@@ -495,3 +495,78 @@ html[data-theme="theme5"] .storefront h2 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* ============================================================
+   لمسات لونية لكل قسم داخل المتجر
+   كلها داخل .storefront وتتبع هوية البراند النشط عبر متغيرات CSS،
+   فلا تختلط هوية مِيرَاد وDrEyYoO ولا تتأثر لوحة التحكم.
+   ============================================================ */
+
+/* رؤوس الصفحات: شريط ذهبي يفصل الرأس الداكن عن المحتوى */
+.storefront [data-section="catalog-hero"],
+.storefront [data-section="packages-hero"],
+.storefront [data-section="story-hero"] {
+  border-bottom: 4px solid rgb(var(--color-accent-500) / 0.75);
+}
+
+/* ---------- المنتجات: طابع أخضر هادئ ---------- */
+.storefront [data-section="products"] {
+  background: linear-gradient(180deg, rgb(var(--color-primary-50)), #fff 70%);
+}
+.storefront [data-section="products"] h2 {
+  color: rgb(var(--color-primary-800));
+}
+.storefront [data-section="catalog-group"] h2,
+.storefront [data-section="packages"] h2 {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 3px solid rgb(var(--color-accent-400));
+  color: rgb(var(--color-primary-800));
+}
+.storefront [data-section="catalog-group"] article {
+  border-color: rgb(var(--color-primary-100));
+}
+
+/* ---------- الباكدجات: طابع ذهبي دافئ ---------- */
+.storefront [data-section="packages"] article {
+  background: linear-gradient(180deg, rgb(var(--color-accent-50) / 0.7), #fff);
+  border-color: rgb(var(--color-accent-200));
+}
+.storefront [data-section="packages-info"] {
+  background: linear-gradient(135deg, rgb(var(--color-primary-50)), rgb(var(--color-accent-50)));
+}
+
+/* ---------- البرامج الأونلاين: طابع أخضر جاد بعلامة جانبية ---------- */
+.storefront [data-section="programs"] {
+  border-inline-start: 4px solid rgb(var(--color-accent-400));
+  padding-inline-start: 1rem;
+}
+.storefront [data-section="programs"] h2 {
+  color: rgb(var(--color-primary-800));
+}
+.storefront [data-section="programs"] article {
+  background: linear-gradient(180deg, rgb(var(--color-primary-50) / 0.8), #fff);
+  border-color: rgb(var(--color-primary-200));
+}
+
+/* ---------- الحكاية والأقسام التعريفية: طابع دافئ هادئ ---------- */
+.storefront [data-section="story"] {
+  border-top: 3px solid rgb(var(--color-accent-200));
+}
+.storefront [data-section="story-values"] {
+  background: linear-gradient(180deg, rgb(var(--color-accent-50) / 0.55), transparent 55%);
+}
+.storefront [data-section="story-accent"] {
+  background: linear-gradient(135deg, rgb(var(--color-accent-50)), rgb(var(--color-primary-50)));
+  border-color: rgb(var(--color-accent-300));
+}
+.storefront [data-section="story-offer"] article {
+  border-color: rgb(var(--color-primary-100));
+}
+.storefront [data-section="story-promise"] {
+  border-inline-start: 4px solid rgb(var(--color-accent-400));
+}
+
+/* ---------- الدعوات الداكنة: شريط ذهبي علوي ---------- */
+.storefront [data-section="cta"] {
+  border-top: 3px solid rgb(var(--color-accent-400) / 0.8);
+}
