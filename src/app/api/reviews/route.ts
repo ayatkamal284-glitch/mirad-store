@@ -6,7 +6,7 @@
  */
 import { authorize } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
-import { dbMutate, dbQuery, isDatabaseConfigured } from "@/lib/db/neon"
+import { dbMutate, dbQuery, isDatabaseConfigured } from "@/lib/db/runtime"
 import { invalidateStorefrontCache } from "@/lib/cache/redis"
 import { logAdminActivity } from "@/lib/admin/audit"
 import { enforceRateLimit } from "@/lib/cache/rate-limit"

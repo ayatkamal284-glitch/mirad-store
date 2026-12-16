@@ -6,7 +6,7 @@
  * الحد الأقصى 5MB (صور أو PDF).
  */
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
-import { dbMutate, isDatabaseConfigured } from "@/lib/db/neon"
+import { dbMutate, isDatabaseConfigured } from "@/lib/db/runtime"
 import {
   ALLOWED_RECEIPT_TYPES,
   MAX_UPLOAD_BYTES,

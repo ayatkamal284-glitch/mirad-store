@@ -2,7 +2,7 @@
  * GET /api/health
  * فحص سريع لجاهزية النشر دون كشف أي أسرار.
  */
-import { isDatabaseConfigured } from "@/lib/db/neon"
+import { isDatabaseConfigured } from "@/lib/db/runtime"
 import { isBlobConfigured } from "@/lib/storage/blob"
 import { isRedisConfigured } from "@/lib/cache/redis"
 

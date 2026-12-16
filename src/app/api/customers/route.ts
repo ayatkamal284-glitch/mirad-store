@@ -5,7 +5,7 @@
  */
 import { authorize } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
-import { dbQuery, isDatabaseConfigured } from "@/lib/db/neon"
+import { dbQuery, isDatabaseConfigured } from "@/lib/db/runtime"
 import { upsertCustomerRow } from "@/lib/db/order-writes"
 import { rowToCustomerProfile, type CustomerRow } from "@/lib/db/mappers"
 import { enforceRateLimit } from "@/lib/cache/rate-limit"

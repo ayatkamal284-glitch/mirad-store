@@ -1,5 +1,13 @@
 /** @type {import('next').NextConfig} */
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare"
+
 const isDev = process.env.NODE_ENV !== "production"
+
+// في التطوير فقط: يجعل ربط D1 المحلي (wrangler) متاحاً لـ next dev.
+// لا يعمل أثناء البناء أو التشغيل العادي فلا يؤثر على أحدهما.
+if (isDev) {
+  void initOpenNextCloudflareForDev()
+}
 
 // CSP مدروسة: تسمح بما يحتاجه Next.js والصور والأنماط المضمّنة،
 // وتمنع الحقن الخارجي والإطارات والكائنات الخطرة.

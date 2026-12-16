@@ -2,7 +2,7 @@
  * سجل التعديلات الإداري — معزول لكل براند.
  * التسجيل لا يُفشل العملية الأصلية أبداً.
  */
-import { dbMutate, dbQuery } from "@/lib/db/neon"
+import { dbMutate, dbQuery } from "@/lib/db/runtime"
 
 export type AuditEntry = {
   id: number

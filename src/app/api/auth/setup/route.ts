@@ -17,7 +17,7 @@ import {
   toSessionUser,
 } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
-import { dbMutate, dbQuery, isDatabaseConfigured } from "@/lib/db/neon"
+import { dbMutate, dbQuery, isDatabaseConfigured } from "@/lib/db/runtime"
 import { enforceRateLimit } from "@/lib/cache/rate-limit"
 
 export const runtime = "nodejs"

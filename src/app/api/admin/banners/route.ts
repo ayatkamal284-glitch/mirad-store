@@ -5,7 +5,7 @@
  */
 import { authorize } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
-import { dbMutate } from "@/lib/db/neon"
+import { dbMutate } from "@/lib/db/runtime"
 import { invalidateStorefrontCache } from "@/lib/cache/redis"
 import { logAdminActivity } from "@/lib/admin/audit"
 import type { BannerConfig, BannerSlot } from "@/lib/store/banners"

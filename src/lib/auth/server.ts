@@ -16,7 +16,7 @@ import {
   type Permission,
   type SessionUser,
 } from "@/lib/auth/auth"
-import { isDatabaseConfigured, dbQuery, dbMutate } from "@/lib/db/neon"
+import { isDatabaseConfigured, dbQuery, dbMutate } from "@/lib/db/runtime"
 
 const pbkdf2Async = promisify(pbkdf2)
 
@@ -47,11 +47,9 @@ type AdminRow = {
 function sessionSecret(): string {
   const explicit = process.env.SESSION_SECRET?.trim()
   if (explicit) return explicit
-  // لا سر افتراضي معروف في الإنتاج: نشتق سراً فريداً من متغير خادم لا يظهر للعميل.
-  const dbUrl =
-    process.env.DATABASE_URL ?? process.env.POSTGRES_URL ?? process.env.DATABASE_URL_UNPOOLED
-  if (dbUrl) {
-    return createHash("sha256").update(`mirad-admin-session:${dbUrl}`).digest("hex")
+  if (process.env.NODE_ENV === "production") {
+    // لا سر افتراضي معروف في الإنتاج: يجب ضبط SESSION_SECRET على الخادم.
+    throw new Error("SESSION_SECRET غير مضبوط على الخادم.")
   }
   return "mirad-dev-session-secret"
 }

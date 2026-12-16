@@ -8,13 +8,21 @@
  *   (localStorage) كما في المراحل 1–6.
  */
 import { NextResponse, type NextRequest } from "next/server"
+import { getCloudflareContext } from "@opennextjs/cloudflare"
 
 const SESSION_COOKIE = "mirad_admin_session"
 
+/** هل ربط D1 متاح في بيئة Worker الحالية؟ (في تطوير Node يعود false بهدوء) */
+function hasDatabaseBinding(): boolean {
+  try {
+    return Boolean((getCloudflareContext().env as { DB?: unknown }).DB)
+  } catch {
+    return false
+  }
+}
+
 export function middleware(request: NextRequest) {
-  const configured = Boolean(
-    process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.DATABASE_URL_UNPOOLED,
-  )
+  const configured = hasDatabaseBinding()
   if (!configured) return NextResponse.next()
 
   const { pathname } = request.nextUrl

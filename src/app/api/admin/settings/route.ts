@@ -6,7 +6,7 @@
  */
 import { authorize } from "@/lib/auth/server"
 import { apiError, readJsonBody } from "@/lib/api/server"
-import { dbMutate, dbQuery } from "@/lib/db/neon"
+import { dbMutate, dbQuery } from "@/lib/db/runtime"
 import { DEFAULT_STORE_CONTENT, getStoreContentDefaults, type StoreContentSettings } from "@/lib/store/settings"
 import { DEFAULT_PAYMENT_SETTINGS, type PaymentSettings } from "@/lib/checkout/payment-config"
 import { DEFAULT_SHIPPING_SETTINGS, type ShippingSettings } from "@/lib/shipping/egypt"

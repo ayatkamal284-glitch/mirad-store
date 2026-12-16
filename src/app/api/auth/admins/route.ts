@@ -5,7 +5,7 @@
  */
 import { authorize, isAdminRole, normalizeEmail, PRIMARY_ADMIN_EMAIL } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
-import { dbMutate, dbQuery } from "@/lib/db/neon"
+import { dbMutate, dbQuery } from "@/lib/db/runtime"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"

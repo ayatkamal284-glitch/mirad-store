@@ -47,6 +47,20 @@ CREATE TABLE IF NOT EXISTS users (
   UNIQUE (brand_id, email)
 );
 
+-- Table: admin_sessions (جلسات لوحة التحكم على الخادم)
+-- يُخزَّن تجزئة SHA-256 للتوكن فقط، وليس التوكن نفسه.
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('super_admin', 'moderator', 'admin')),
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_admin_sessions_user_id ON admin_sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_admin_sessions_expires_at ON admin_sessions(expires_at);
+
 -- Table: site_content
 CREATE TABLE IF NOT EXISTS site_content (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -72,6 +86,10 @@ CREATE TABLE IF NOT EXISTS banners (
   is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
   sort_order INTEGER NOT NULL DEFAULT 0,
   carousel_duration INTEGER NOT NULL DEFAULT 5000, -- مدة التقليب بالمللي ثانية
+  slot TEXT NOT NULL DEFAULT 'home',
+  subtitle_ar TEXT,
+  alt_ar TEXT,
+  auto_play INTEGER NOT NULL DEFAULT 1 CHECK (auto_play IN (0, 1)),
   brand_id TEXT NOT NULL DEFAULT 'mirad',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -97,6 +115,7 @@ CREATE TABLE IF NOT EXISTS catalog_items (
   package_items_json TEXT,                  -- عناصر الباكدجة (JSON)
   metadata_json TEXT,                       -- المكونات وطريقة الاستخدام وغيرها (JSON)
   sort_order INTEGER NOT NULL DEFAULT 0,
+  is_deleted INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (brand_id, sku)
@@ -120,6 +139,7 @@ CREATE TABLE IF NOT EXISTS reviews (
   brand_id TEXT NOT NULL DEFAULT 'mirad',
   catalog_item_id INTEGER NOT NULL REFERENCES catalog_items(id) ON DELETE CASCADE,
   user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  author_name TEXT,
   rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
   title_ar TEXT,
   title_en TEXT,
@@ -127,6 +147,8 @@ CREATE TABLE IF NOT EXISTS reviews (
   comment_en TEXT,
   is_approved INTEGER NOT NULL DEFAULT 0 CHECK (is_approved IN (0, 1)),
   is_featured INTEGER NOT NULL DEFAULT 0 CHECK (is_featured IN (0, 1)),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  source TEXT NOT NULL DEFAULT 'submission' CHECK (source IN ('seed', 'submission')),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -168,6 +190,7 @@ CREATE TABLE IF NOT EXISTS shipping_rates (
 -- Table: orders
 CREATE TABLE IF NOT EXISTS orders (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_number TEXT,
   user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
   brand_id TEXT NOT NULL DEFAULT 'mirad',
 
@@ -200,6 +223,9 @@ CREATE TABLE IF NOT EXISTS orders (
   coupon_code TEXT,
   payment_reference TEXT,
   receipt_url TEXT,
+  shipping_company TEXT,
+  tracking_number TEXT,
+  delivery_notes TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   completed_at TEXT
@@ -226,6 +252,80 @@ CREATE TABLE IF NOT EXISTS order_items (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Table: customers (ملفات العميلات الموحّدة)
+CREATE TABLE IF NOT EXISTS customers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  phone TEXT NOT NULL,
+  name TEXT NOT NULL,
+  email TEXT,
+  province TEXT,
+  city TEXT,
+  address_detail TEXT,
+  orders_count INTEGER NOT NULL DEFAULT 0,
+  total_spent REAL NOT NULL DEFAULT 0,
+  first_order_at TEXT,
+  last_order_at TEXT,
+  order_numbers TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (brand_id, phone)
+);
+
+-- Table: page_content (نصوص الصفحات القابلة للتحرير)
+CREATE TABLE IF NOT EXISTS page_content (
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  page_key TEXT NOT NULL,
+  field_key TEXT NOT NULL,
+  value_ar TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (brand_id, page_key, field_key)
+);
+
+-- Table: store_settings (إعدادات المتجر كوثائق JSON نصية)
+CREATE TABLE IF NOT EXISTS store_settings (
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  key_name TEXT NOT NULL,
+  value_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (brand_id, key_name)
+);
+
+-- Table: customer_followups (سجل متابعة 4 أسابيع)
+CREATE TABLE IF NOT EXISTS customer_followups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  phone_normalized TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  customer_name TEXT NOT NULL,
+  program_type TEXT NOT NULL DEFAULT 'متابعة مستقلة',
+  program_name TEXT,
+  renewal_count INTEGER NOT NULL DEFAULT 1,
+  week1 INTEGER NOT NULL DEFAULT 0 CHECK (week1 IN (0, 1)),
+  week2 INTEGER NOT NULL DEFAULT 0 CHECK (week2 IN (0, 1)),
+  week3 INTEGER NOT NULL DEFAULT 0 CHECK (week3 IN (0, 1)),
+  week4 INTEGER NOT NULL DEFAULT 0 CHECK (week4 IN (0, 1)),
+  closing_sent INTEGER NOT NULL DEFAULT 0 CHECK (closing_sent IN (0, 1)),
+  closing_sent_at TEXT,
+  form_received INTEGER NOT NULL DEFAULT 0 CHECK (form_received IN (0, 1)),
+  inbody_received INTEGER NOT NULL DEFAULT 0 CHECK (inbody_received IN (0, 1)),
+  weekly_notes TEXT NOT NULL DEFAULT '{}',
+  history TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (brand_id, phone_normalized)
+);
+
+-- Table: admin_audit_log (سجل التعديلات الإداري المعزول لكل براند)
+CREATE TABLE IF NOT EXISTS admin_audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  brand_id TEXT NOT NULL DEFAULT 'mirad',
+  actor_email TEXT,
+  action TEXT NOT NULL,
+  target TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- ============================================================
 -- Indexes for brand-scoped queries
 -- ============================================================
@@ -244,6 +344,18 @@ CREATE INDEX IF NOT EXISTS idx_orders_brand_id ON orders(brand_id);
 CREATE INDEX IF NOT EXISTS idx_orders_brand_status ON orders(brand_id, status);
 CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id);
 CREATE INDEX IF NOT EXISTS idx_order_items_brand_id ON order_items(brand_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_brands_brand_id ON brands(brand_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_brand_number ON orders(brand_id, order_number);
+CREATE INDEX IF NOT EXISTS idx_orders_brand_status ON orders(brand_id, status);
+CREATE INDEX IF NOT EXISTS idx_banners_brand_slot ON banners(brand_id, slot, sort_order);
+CREATE INDEX IF NOT EXISTS idx_reviews_status ON reviews(brand_id, status);
+CREATE INDEX IF NOT EXISTS idx_customers_brand_id ON customers(brand_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_customer_followups_brand_phone
+  ON customer_followups(brand_id, phone_normalized);
+CREATE INDEX IF NOT EXISTS idx_customer_followups_brand
+  ON customer_followups(brand_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_admin_audit_brand
+  ON admin_audit_log(brand_id, created_at DESC);
 
 -- ============================================================
 -- Default Mirad reference rows (idempotent)

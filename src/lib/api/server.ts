@@ -2,7 +2,7 @@
  * أدوات مشتركة لمسارات الـ API.
  */
 import { NextResponse } from "next/server"
-import { DatabaseNotConfiguredError } from "@/lib/db/neon"
+import { DatabaseNotConfiguredError } from "@/lib/db/runtime"
 
 export function jsonOk<T>(data: T, status = 200): NextResponse {
   return NextResponse.json(data, { status })

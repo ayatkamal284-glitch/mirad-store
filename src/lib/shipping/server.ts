@@ -2,7 +2,7 @@
  * حساب الشحن على الخادم — للتحقق من قيمة العميل عند إنشاء الطلب.
  * يقرأ إعدادات البراند من Neon: store_settings (shipping_settings) + shipping_rates.
  */
-import { dbQuery } from "@/lib/db/neon"
+import { dbQuery } from "@/lib/db/runtime"
 import {
   DEFAULT_SHIPPING_SETTINGS,
   EGYPT_SHIPPING_RATES,

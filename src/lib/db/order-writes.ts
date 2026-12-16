@@ -2,7 +2,7 @@
  * كتابة الطلبات والعميلات في Neon — تُستخدم من مسارات /api/orders و/api/customers.
  * كل الصفوف تحمل brand_id الصريح (mirad أو dreyyoo) لعزل البراندين.
  */
-import { dbMutate, dbTransaction } from "@/lib/db/neon"
+import { dbMutate, dbQuery, dbTransaction } from "@/lib/db/runtime"
 import type { CustomerProfile, OrderRecord } from "@/lib/checkout/orders"
 
 function brandOf(value: string | null | undefined): "mirad" | "dreyyoo" {
@@ -13,29 +13,41 @@ export async function upsertCustomerRow(customer: CustomerProfile): Promise<void
   const phone = customer.phone?.trim()
   if (!phone) return
   const brand = brandOf(customer.brand_id)
+  const digits = phone.replace(/[^0-9]/g, "").slice(-10)
+
+  // الإحصاءات تُحسب في JS: SQLite في D1 لا يدعم regexp_replace ولا الفلاتر على التجميع.
+  const brandOrders = await dbQuery<{
+    order_number: string | null
+    total_amount: number | string | null
+    created_at: string | null
+    customer_phone: string | null
+  }>(
+    `SELECT order_number, total_amount, created_at, customer_phone
+     FROM orders WHERE brand_id = $1`,
+    [brand],
+  )
+  const mine = brandOrders.filter(
+    (order) =>
+      (order.customer_phone ?? "").replace(/[^0-9]/g, "").slice(-10) === digits,
+  )
+  const ordersCount = mine.length
+  const totalSpent = mine.reduce((sum, order) => sum + Number(order.total_amount || 0), 0)
+  const dates = mine
+    .map((order) => order.created_at)
+    .filter((value): value is string => Boolean(value))
+    .sort()
+  const firstOrderAt = dates[0] ?? null
+  const lastOrderAt = dates[dates.length - 1] ?? null
+  const orderNumbers = [...mine]
+    .sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")))
+    .map((order) => order.order_number)
+    .filter((value): value is string => Boolean(value))
+
   await dbMutate(
     `INSERT INTO customers
       (brand_id, phone, name, email, province, city, address_detail,
        orders_count, total_spent, first_order_at, last_order_at, order_numbers, updated_at)
-     SELECT $7, $1, $2, $3, $4, $5, $6,
-       stats.orders_count, stats.total_spent, stats.first_order_at, stats.last_order_at,
-       stats.order_numbers, now()
-     FROM (
-       SELECT
-         count(*)::int AS orders_count,
-         COALESCE(sum(total_amount), 0) AS total_spent,
-         min(created_at) AS first_order_at,
-         max(created_at) AS last_order_at,
-         COALESCE(
-           jsonb_agg(order_number ORDER BY created_at DESC)
-             FILTER (WHERE order_number IS NOT NULL),
-           '[]'::jsonb
-         ) AS order_numbers
-       FROM orders
-       WHERE brand_id = $7
-         AND right(regexp_replace(COALESCE(customer_phone, ''), '[^0-9]', '', 'g'), 10)
-           = right(regexp_replace($1, '[^0-9]', '', 'g'), 10)
-     ) stats
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
      ON CONFLICT (brand_id, phone) DO UPDATE SET
        name = EXCLUDED.name,
        email = COALESCE(NULLIF(EXCLUDED.email, ''), customers.email),
@@ -47,15 +59,20 @@ export async function upsertCustomerRow(customer: CustomerProfile): Promise<void
        first_order_at = EXCLUDED.first_order_at,
        last_order_at = EXCLUDED.last_order_at,
        order_numbers = EXCLUDED.order_numbers,
-       updated_at = now()`,
+       updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`,
     [
+      brand,
       phone,
       customer.name || "عميلة المتجر",
       customer.email || "",
       customer.province || "",
       customer.city || "",
       customer.address_detail || "",
-      brand,
+      ordersCount,
+      totalSpent,
+      firstOrderAt,
+      lastOrderAt,
+      JSON.stringify(orderNumbers),
     ],
   )
 }

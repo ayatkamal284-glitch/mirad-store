@@ -16,7 +16,7 @@ import {
 } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
 import { enforceRateLimit } from "@/lib/cache/rate-limit"
-import { dbMutate, dbQuery, isDatabaseConfigured } from "@/lib/db/neon"
+import { dbMutate, dbQuery, isDatabaseConfigured } from "@/lib/db/runtime"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"

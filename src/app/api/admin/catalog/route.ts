@@ -10,7 +10,7 @@
  */
 import { authorize } from "@/lib/auth/server"
 import { apiError, jsonError, readJsonBody } from "@/lib/api/server"
-import { dbMutate, dbQuery } from "@/lib/db/neon"
+import { dbMutate, dbQuery } from "@/lib/db/runtime"
 import { catalogItemToParams, rowToCatalogItem, type CatalogRow } from "@/lib/db/mappers"
 import { miradItems, type MiradItem } from "@/lib/catalog/mirad"
 import { dreyyooItems } from "@/lib/catalog/dreyyoo"

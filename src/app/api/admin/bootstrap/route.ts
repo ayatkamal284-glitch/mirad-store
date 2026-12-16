@@ -5,7 +5,7 @@
  */
 import { authorize } from "@/lib/auth/server"
 import { apiError } from "@/lib/api/server"
-import { dbQuery } from "@/lib/db/neon"
+import { dbQuery } from "@/lib/db/runtime"
 import {
   rowToCustomerProfile,
   rowToOrderRecord,

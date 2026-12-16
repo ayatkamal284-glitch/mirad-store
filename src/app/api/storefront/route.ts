@@ -14,7 +14,7 @@ import { miradItems } from "@/lib/catalog/mirad"
 import { dreyyooItems } from "@/lib/catalog/dreyyoo"
 import type { CatalogOverride } from "@/lib/catalog/store"
 import { apiError } from "@/lib/api/server"
-import { dbQuery, isDatabaseConfigured } from "@/lib/db/neon"
+import { dbQuery, isDatabaseConfigured } from "@/lib/db/runtime"
 import {
   STOREFRONT_CACHE_TTL_SECONDS,
   cacheGet,
