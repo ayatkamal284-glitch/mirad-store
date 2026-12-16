@@ -372,7 +372,7 @@ export default function CheckoutView() {
         "رقم_الأسبوع": "1",
       },
     )
-    const whatsappMessage = `${renderedTemplate}${
+    const whatsappMessage = `${syncFailed ? "طلب لم يصل للنظام بعد — " : ""}${renderedTemplate}${
       needsProgramFollowUp
         ? " أرسل لكم تفاصيل البرنامج (Google Form / InBody) عند الحاجة."
         : ""
@@ -382,8 +382,13 @@ export default function CheckoutView() {
       <div className="mx-auto max-w-3xl px-4 py-12">
         <div className="rounded-brand border border-primary-200 bg-white p-8 shadow-sm">
           <div className="text-center">
-            <span className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-primary-100 text-3xl" aria-hidden="true">
-              ✓
+            <span
+              className={`inline-flex h-16 w-16 items-center justify-center rounded-full text-3xl ${
+                syncFailed ? "bg-amber-100 text-amber-800" : "bg-primary-100 text-primary-900"
+              }`}
+              aria-hidden="true"
+            >
+              {syncFailed ? "!" : "✓"}
             </span>
             <h1 className="mt-4 text-3xl font-bold text-primary-950">
               {syncFailed ? "طلبك محفوظ على هذا الجهاز فقط" : "تم تسجيل طلبك بنجاح"}
@@ -904,7 +909,7 @@ export default function CheckoutView() {
               </p>
               <p>
                 <strong className="block font-bold">التأكيد</strong>
-                فوري في نظام {activeBrandName} دون واتساب.
+                يُحفظ الطلب فوراً في نظام {activeBrandName} ويظهر رقمه بعد تأكيد الحفظ.
               </p>
             </div>
             <button

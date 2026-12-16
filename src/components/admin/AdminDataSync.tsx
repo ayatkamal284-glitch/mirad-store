@@ -15,7 +15,7 @@ import {
   hasAdminSession,
   refreshAdminData,
 } from "@/lib/admin/admin-sync"
-import { BRAND_UPDATED_EVENT } from "@/lib/brand/brand"
+import { BRAND_UPDATED_EVENT, readActiveBrand } from "@/lib/brand/brand"
 
 const POLL_INTERVAL_MS = 60_000
 
@@ -23,12 +23,21 @@ export function AdminDataSync() {
   useEffect(() => {
     if (!hasAdminSession()) return
 
-    void refreshAdminData({ force: true })
+    // مزامنة البراندين معاً: البراند النشط يظهر فوراً، والآخر يغذي العرض المدموج
+    // وتنبيه «طلبات براند آخر» دون الحاجة لتحديث يدوي (كل براند بمفتاح معدل مستقل).
+    const refreshBoth = (force = false) => {
+      const active = readActiveBrand() ?? "mirad"
+      const other = active === "mirad" ? "dreyyoo" : "mirad"
+      void refreshAdminData(force ? { force: true } : {})
+      void refreshAdminData(force ? { force: true, brand: other } : { brand: other })
+    }
+
+    refreshBoth(true)
 
     const refreshIfVisible = () => {
-      if (document.visibilityState === "visible") void refreshAdminData()
+      if (document.visibilityState === "visible") refreshBoth()
     }
-    const forceRefresh = () => void refreshAdminData({ force: true })
+    const forceRefresh = () => refreshBoth(true)
 
     const timer = window.setInterval(refreshIfVisible, POLL_INTERVAL_MS)
     window.addEventListener("focus", refreshIfVisible)

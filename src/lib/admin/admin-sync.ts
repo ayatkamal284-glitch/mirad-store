@@ -47,7 +47,7 @@ export type AdminSyncResult = {
 }
 
 let inFlight: { brand: "mirad" | "dreyyoo"; promise: Promise<AdminSyncResult> } | null = null
-let lastSyncAt = 0
+const lastSyncAt = new Map<string, number>()
 
 function readArray<T>(key: string): T[] {
   try {
@@ -80,7 +80,7 @@ export function refreshAdminData(
   }
   const brand = options.brand ?? readActiveBrand() ?? "mirad"
   if (inFlight && inFlight.brand === brand) return inFlight.promise
-  if (!options.force && Date.now() - lastSyncAt < ADMIN_SYNC_MIN_INTERVAL_MS) {
+  if (!options.force && Date.now() - (lastSyncAt.get(brand) ?? 0) < ADMIN_SYNC_MIN_INTERVAL_MS) {
     return Promise.resolve({ ok: true, status: 0, skipped: true })
   }
 
@@ -156,7 +156,7 @@ export function refreshAdminData(
         writeArray(brandScopedKey(REVIEWS_STORAGE_KEY, brand), payload.reviews, REVIEWS_UPDATED_EVENT)
       }
 
-      lastSyncAt = Date.now()
+      lastSyncAt.set(brand, Date.now())
       window.dispatchEvent(new Event(ADMIN_DATA_SYNCED_EVENT))
       return { ok: true, status: 200, orders: ordersCount }
     } catch {
