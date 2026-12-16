@@ -333,3 +333,66 @@ html[data-theme="theme5"] .storefront section {
     width: 2.75rem;
   }
 }
+
+/* ============================================================
+   تدرج ألوان واختلاف عرض لكل شكل (theme1–theme5)
+   كلها داخل .storefront وتستخدم متغيرات هوية البراند النشط.
+   ============================================================ */
+
+/* theme2: أسطح بيضاء مسطحة وكثافة أعلى */
+html[data-theme="theme2"] .storefront,
+html[data-theme="theme2"] .storefront .bg-surface {
+  background-color: #ffffff;
+}
+html[data-theme="theme2"] .storefront .gap-5 {
+  gap: 0.9rem;
+}
+
+/* theme3: خلفية عشبية ناعمة وتباعد مريح */
+html[data-theme="theme3"] .storefront {
+  background-color: rgb(var(--color-primary-50));
+}
+html[data-theme="theme3"] .storefront .bg-surface {
+  background-color: rgb(var(--color-primary-50) / 0.5);
+}
+html[data-theme="theme3"] .storefront .gap-5 {
+  gap: 1.5rem;
+}
+html[data-theme="theme3"] .storefront .btn-primary {
+  background-color: rgb(var(--color-primary-700));
+}
+
+/* theme4: خلفية دافئة بلمسة ذهبية */
+html[data-theme="theme4"] .storefront {
+  background-color: rgb(var(--color-accent-50));
+}
+html[data-theme="theme4"] .storefront .bg-surface {
+  background-color: rgb(var(--color-accent-50) / 0.6);
+}
+html[data-theme="theme4"] .storefront .bg-primary-950 {
+  background-color: rgb(var(--color-primary-800));
+}
+html[data-theme="theme4"] .storefront .gap-5 {
+  gap: 1.75rem;
+}
+html[data-theme="theme4"] .storefront .btn-primary {
+  background-color: rgb(var(--color-accent-600));
+}
+html[data-theme="theme4"] .storefront article {
+  border-color: rgb(var(--color-accent-200));
+}
+
+/* theme5: تباين حاد وكثافة مينيمال */
+html[data-theme="theme5"] .storefront,
+html[data-theme="theme5"] .storefront .bg-surface {
+  background-color: #ffffff;
+}
+html[data-theme="theme5"] .storefront .gap-5 {
+  gap: 0.75rem;
+}
+html[data-theme="theme5"] .storefront .btn-primary {
+  background-color: rgb(var(--color-primary-950));
+}
+html[data-theme="theme5"] .storefront article {
+  background-color: rgb(var(--color-primary-50) / 0.35);
+}
