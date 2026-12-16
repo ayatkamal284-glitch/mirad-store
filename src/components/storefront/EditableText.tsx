@@ -6,6 +6,7 @@ import {
   getDisplayField,
   type PageKey,
 } from "@/lib/store/page-content"
+import { BRAND_UPDATED_EVENT } from "@/lib/brand/brand"
 
 type EditableTextProps = {
   page: PageKey
@@ -35,9 +36,12 @@ export function EditableText({
     const sync = () => setValue(getDisplayField(page, field))
     sync()
     window.addEventListener(PAGE_CONTENT_UPDATED_EVENT, sync)
+    // تغيير البراند يعني محتوى مختلفاً: أعد المزامنة فوراً دون انتظار إعادة تحميل.
+    window.addEventListener(BRAND_UPDATED_EVENT, sync)
     window.addEventListener("storage", sync)
     return () => {
       window.removeEventListener(PAGE_CONTENT_UPDATED_EVENT, sync)
+      window.removeEventListener(BRAND_UPDATED_EVENT, sync)
       window.removeEventListener("storage", sync)
     }
   }, [page, field])

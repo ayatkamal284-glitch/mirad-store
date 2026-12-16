@@ -1,19 +1,73 @@
 "use client"
 
 /**
- * بوابة اختيار البراند عند أول زيارة (أو عند مسح الاختيار):
- * بطاقتان عربيتان واضحتان لمِيرَاد وDrEyYoO، والاختيار يُحفظ في localStorage
- * ويُفتح به المتجر مباشرة. لا تُعرض إذا كان هناك براند محفوظ.
+ * بوابة اختيار البراند في بداية كل زيارة جديدة:
+ * - تظهر أولاً عند أول فتح للموقع في كل جلسة تصفح (حتى لو كان هناك براند محفوظ)،
+ *   فلا تُقاطع التنقل الداخلي بعد الاختيار.
+ * - إذا لم يكن هناك براند محفوظ تظهر في أي صفحة.
+ * - الروابط المباشرة الداخلية لا تُعطَّل: البوابة لا تُفرض عليها عند وجود اختيار سابق.
+ * - الاختيار يُحفظ في localStorage ثم ينتقل تلقائياً إلى الصفحة الرئيسية للبراند.
  */
 
-import { BRAND_IDS, BRANDS, saveActiveBrand } from "@/lib/brand/brand"
+import { useEffect, useState } from "react"
+import { usePathname, useRouter } from "next/navigation"
+import { BRAND_IDS, BRANDS, saveActiveBrand, type BrandId } from "@/lib/brand/brand"
 import { useActiveBrand, useBrandThemeSync } from "@/lib/brand/use-brand"
+
+/** تُحفظ في sessionStorage: زيارة جديدة (تبويب/جلسة) تعني بوابة من جديد. */
+const GATEWAY_SEEN_KEY = "mirad_gateway_seen"
+
+function gatewaySeen(): boolean {
+  if (typeof window === "undefined") return true
+  try {
+    return window.sessionStorage.getItem(GATEWAY_SEEN_KEY) === "1"
+  } catch {
+    return true
+  }
+}
+
+function markGatewaySeen(): void {
+  if (typeof window === "undefined") return
+  try {
+    window.sessionStorage.setItem(GATEWAY_SEEN_KEY, "1")
+  } catch {
+    // تجاهل تعذّر التخزين
+  }
+}
 
 export function BrandGateway() {
   const { brand, ready } = useActiveBrand()
+  const [seen, setSeen] = useState<boolean | null>(null)
+  const pathname = usePathname()
+  const router = useRouter()
   useBrandThemeSync(brand)
 
-  if (!ready || brand) return null
+  useEffect(() => {
+    setSeen(gatewaySeen())
+  }, [])
+
+  const isHome = pathname === "/" || pathname === ""
+  // تظهر عند غياب أي اختيار في أي صفحة، أو أول الزيارة على الرئيسية.
+  const visible = ready && seen !== null && (brand === null || (!seen && isHome))
+
+  useEffect(() => {
+    if (!visible) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => {
+      document.body.style.overflow = previous
+    }
+  }, [visible])
+
+  if (!visible) return null
+
+  const choose = (id: BrandId) => {
+    saveActiveBrand(id)
+    markGatewaySeen()
+    setSeen(true)
+    // الانتقال التلقائي إلى الرئيسية الخاصة بالبراند المختار.
+    if (!isHome) router.push("/")
+  }
 
   return (
     <div
@@ -33,12 +87,16 @@ export function BrandGateway() {
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           {BRAND_IDS.map((id) => {
             const info = BRANDS[id]
+            const isActive = brand === id
             return (
               <button
                 key={id}
                 type="button"
-                onClick={() => saveActiveBrand(id)}
-                className="group flex h-full flex-col items-center rounded-brand border-2 border-gray-100 bg-white p-6 text-center transition-all hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-lg"
+                onClick={() => choose(id)}
+                aria-pressed={isActive}
+                className={`group flex h-full flex-col items-center rounded-brand border-2 bg-white p-6 text-center transition-all hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-lg ${
+                  isActive ? "border-primary-300" : "border-gray-100"
+                }`}
               >
                 <img
                   src={info.logoUrl}
@@ -55,7 +113,7 @@ export function BrandGateway() {
                   {info.description}
                 </span>
                 <span className="mt-5 inline-block rounded-brand bg-primary-800 px-5 py-2 text-xs font-bold text-white transition-colors group-hover:bg-primary-700">
-                  دخول المتجر
+                  {isActive ? "المتابعة إلى المتجر" : "دخول المتجر"}
                 </span>
               </button>
             )
