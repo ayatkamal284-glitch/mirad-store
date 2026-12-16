@@ -391,18 +391,18 @@ export default function CheckoutView() {
               {syncFailed ? "!" : "✓"}
             </span>
             <h1 className="mt-4 text-3xl font-bold text-primary-950">
-              {syncFailed ? "طلبك محفوظ على هذا الجهاز فقط" : "تم تسجيل طلبك بنجاح"}
+              {syncFailed ? "طلبك في أمان" : "تم تسجيل طلبك بنجاح"}
             </h1>
             <p className="mt-2 text-sm leading-7 text-gray-600">
               {syncFailed
-                ? "لم يصل طلبك إلى المتجر بعد. رقم الطلب محفوظ هنا، وأعيدي إرساله بالزر أدناه حتى تظهر في لوحة الطلبات."
+                ? "استلمنا بياناتك على هذا الجهاز، لكن تأكيد الطلب في المتجر لم يكتمل بعد. أعيدي الإرسال بضغطة واحدة، أو أرسلي الطلب لنا عبر واتساب وسنؤكده لك."
                 : `وصل طلبك إلى ${BRANDS[placedOrder.brand_id].nameAr} مباشرة وحُفظ في المتجر، ولا تحتاجين لأي تأكيد على واتساب. سنبدأ تجهيزه ونتواصل معك عند الشحن.`}
             </p>
           </div>
 
           {syncFailed ? (
             <div className="mt-5 rounded-brand border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-900">
-              <p className="font-bold">لم يُحفظ الطلب في المتجر بعد.</p>
+              <p className="font-bold">تعذّر تأكيد الطلب الآن.</p>
               <p className="mt-1">
                 {syncError ??
                   "احتفظي برقم الطلب وحاولي مرة أخرى بعد لحظات، أو أرسليه لنا عبر واتساب لتأكيده."}
@@ -430,7 +430,7 @@ export default function CheckoutView() {
 
           <div className="mt-6 rounded-brand bg-primary-50 p-4 text-center">
             <p className="text-sm text-primary-800">
-              {syncFailed ? "رقم الطلب المؤقت على هذا الجهاز" : "رقم الطلب"}
+              {syncFailed ? "رقم الطلب المؤقت" : "رقم الطلب"}
             </p>
             <p className="numeric mt-1 text-2xl font-bold text-primary-950">{placedOrder.order_number}</p>
             <button
@@ -512,7 +512,7 @@ export default function CheckoutView() {
           </div>
           <p className="mt-3 text-center text-xs text-gray-500">
             {syncFailed
-              ? "لم يصل الطلب إلى المتجر بعد: أعيدي المحاولة أو أرسليه عبر واتساب ليُؤكد يدوياً."
+              ? "أعيدي المحاولة أو أرسليه عبر واتساب لتأكيده بأسرع وقت."
               : "احتفظي برقم الطلب للمتابعة. يمكنك أيضاً استرجاع بياناتك برقم الهاتف في طلبك القادم."}
           </p>
         </div>

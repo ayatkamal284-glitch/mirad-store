@@ -71,4 +71,19 @@ export async function dbMutate<T = SqlRow>(
   return dbQuery<T>(text, params)
 }
 
+/**
+ * ينفّذ عدة استعلامات في معاملة واحدة ذرّية عبر اتصال HTTP واحد.
+ * تُستخدم لحفظ الطلب وبنوده معاً: إما الكل أو لا شيء.
+ */
+export async function dbTransaction<T = SqlRow>(
+  queries: Array<{ text: string; params?: unknown[] }>,
+): Promise<T[][]> {
+  const sql = getClient()
+  if (!sql) throw new DatabaseNotConfiguredError()
+  const results = await sql.transaction((txn) =>
+    queries.map((query) => txn.query(query.text, query.params ?? [])),
+  )
+  return results as T[][]
+}
+
 export const BRAND_ID = "mirad"

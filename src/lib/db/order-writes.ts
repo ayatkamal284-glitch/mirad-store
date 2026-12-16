@@ -2,7 +2,7 @@
  * كتابة الطلبات والعميلات في Neon — تُستخدم من مسارات /api/orders و/api/customers.
  * كل الصفوف تحمل brand_id الصريح (mirad أو dreyyoo) لعزل البراندين.
  */
-import { dbMutate } from "@/lib/db/neon"
+import { dbMutate, dbTransaction } from "@/lib/db/neon"
 import type { CustomerProfile, OrderRecord } from "@/lib/checkout/orders"
 
 function brandOf(value: string | null | undefined): "mirad" | "dreyyoo" {
@@ -60,66 +60,70 @@ export async function upsertCustomerRow(customer: CustomerProfile): Promise<void
   )
 }
 
-/** يحفظ الطلب وبنوده (idempotent على brand_id + order_number). يعيد معرّف الصف. */
+/** يحفظ الطلب وبنوده معاً في معاملة واحدة (idempotent على brand_id + order_number). يعيد معرّف الصف. */
 export async function saveOrderRow(order: OrderRecord): Promise<number> {
   const brand = brandOf(order.brand_id)
-  const rows = await dbMutate<{ id: number }>(
-    `INSERT INTO orders
-      (order_number, brand_id, status, payment_method, payment_status,
-       subtotal, discount_amount, shipping_amount, total_amount,
-       province, city, address_detail, customer_name_ar, customer_phone,
-       customer_email, notes_ar, coupon_code, payment_reference, receipt_url,
-       created_at, updated_at)
-     VALUES ($1, $20, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NULL, $18, $19)
-     ON CONFLICT (brand_id, order_number) DO UPDATE SET
-       status = EXCLUDED.status, payment_method = EXCLUDED.payment_method,
-       payment_status = EXCLUDED.payment_status, subtotal = EXCLUDED.subtotal,
-       discount_amount = EXCLUDED.discount_amount, shipping_amount = EXCLUDED.shipping_amount,
-       total_amount = EXCLUDED.total_amount, province = EXCLUDED.province,
-       city = EXCLUDED.city, address_detail = EXCLUDED.address_detail,
-       customer_name_ar = EXCLUDED.customer_name_ar, customer_phone = EXCLUDED.customer_phone,
-       customer_email = EXCLUDED.customer_email, notes_ar = EXCLUDED.notes_ar,
-       coupon_code = EXCLUDED.coupon_code, payment_reference = EXCLUDED.payment_reference,
-       updated_at = now()
-     RETURNING id`,
-    [
-      order.order_number,
-      order.status,
-      order.payment_method,
-      order.payment_status,
-      order.subtotal,
-      order.discount_amount,
-      order.shipping_amount,
-      order.total_amount,
-      order.province,
-      order.city,
-      order.address_detail,
-      order.customer_name_ar,
-      order.customer_phone,
-      order.customer_email,
-      order.notes_ar,
-      order.coupon_code,
-      order.payment_reference,
-      order.created_at,
-      order.updated_at,
-      brand,
-    ],
-  )
-  const orderId = rows[0]?.id
-  if (!orderId) throw new Error("تعذّر حفظ الطلب.")
-
-  await dbMutate(`DELETE FROM order_items WHERE order_id = $1`, [orderId])
-  for (const line of order.items) {
-    const lineBrand = brandOf(line.brand_id ?? brand)
-    await dbMutate(
-      `INSERT INTO order_items
+  const queries: Array<{ text: string; params?: unknown[] }> = [
+    {
+      text: `INSERT INTO orders
+        (order_number, brand_id, status, payment_method, payment_status,
+         subtotal, discount_amount, shipping_amount, total_amount,
+         province, city, address_detail, customer_name_ar, customer_phone,
+         customer_email, notes_ar, coupon_code, payment_reference, receipt_url,
+         created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NULL, $19, $20)
+       ON CONFLICT (brand_id, order_number) DO UPDATE SET
+         status = EXCLUDED.status, payment_method = EXCLUDED.payment_method,
+         payment_status = EXCLUDED.payment_status, subtotal = EXCLUDED.subtotal,
+         discount_amount = EXCLUDED.discount_amount, shipping_amount = EXCLUDED.shipping_amount,
+         total_amount = EXCLUDED.total_amount, province = EXCLUDED.province,
+         city = EXCLUDED.city, address_detail = EXCLUDED.address_detail,
+         customer_name_ar = EXCLUDED.customer_name_ar, customer_phone = EXCLUDED.customer_phone,
+         customer_email = EXCLUDED.customer_email, notes_ar = EXCLUDED.notes_ar,
+         coupon_code = EXCLUDED.coupon_code, payment_reference = EXCLUDED.payment_reference,
+         updated_at = now()
+       RETURNING id`,
+      params: [
+        order.order_number,
+        brand,
+        order.status,
+        order.payment_method,
+        order.payment_status,
+        order.subtotal,
+        order.discount_amount,
+        order.shipping_amount,
+        order.total_amount,
+        order.province,
+        order.city,
+        order.address_detail,
+        order.customer_name_ar,
+        order.customer_phone,
+        order.customer_email,
+        order.notes_ar,
+        order.coupon_code,
+        order.payment_reference,
+        order.created_at,
+        order.updated_at,
+      ],
+    },
+    {
+      text: `DELETE FROM order_items
+             WHERE order_id = (SELECT id FROM orders WHERE brand_id = $1 AND order_number = $2)`,
+      params: [brand, order.order_number],
+    },
+    ...order.items.map((line) => ({
+      text: `INSERT INTO order_items
         (order_id, brand_id, catalog_item_id, item_type, name_ar, variant_id,
          variant_label, sku, unit_price, quantity, line_total, free_shipping, section)
-       VALUES ($1, $11,
-         (SELECT id FROM catalog_items WHERE brand_id = $11 AND sku = $6 LIMIT 1),
-         $2, $3, $4, $5, $6, $7, $8, $9, $10, $12)`,
-      [
-        orderId,
+       VALUES (
+         (SELECT id FROM orders WHERE brand_id = $1 AND order_number = $2),
+         $3,
+         (SELECT id FROM catalog_items WHERE brand_id = $3 AND sku = $6 LIMIT 1),
+         $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+      params: [
+        brand,
+        order.order_number,
+        brandOf(line.brand_id ?? brand),
         line.type,
         line.name,
         line.variantId,
@@ -129,10 +133,13 @@ export async function saveOrderRow(order: OrderRecord): Promise<number> {
         line.quantity,
         line.lineTotal,
         line.freeShipping ? 1 : 0,
-        lineBrand,
         line.section ?? null,
       ],
-    )
-  }
+    })),
+  ]
+
+  const results = await dbTransaction<{ id: number }>(queries)
+  const orderId = results[0]?.[0]?.id
+  if (!orderId) throw new Error("تعذّر حفظ الطلب.")
   return orderId
 }

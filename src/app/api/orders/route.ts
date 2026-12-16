@@ -20,7 +20,12 @@ type Body = { order?: OrderRecord; customer?: CustomerProfile; brand_id?: string
 
 export async function POST(request: Request) {
   if (!isDatabaseConfigured()) {
-    return jsonError("قاعدة البيانات غير مربوطة على هذا النشر بعد.", 503)
+    // رسالة للعميلة بلغة واضحة دون مصطلحات تقنية، والتفصيل في سجل الخادم فقط.
+    console.error("[orders] database is not configured")
+    return jsonError(
+      "تعذّر استلام الطلب الآن. طلبك محفوظ على جهازك: أعيدي المحاولة بعد لحظات أو أرسليه عبر واتساب وسنؤكده لك.",
+      503,
+    )
   }
   const body = await readJsonBody<Body>(request)
   const order = body?.order
@@ -173,28 +178,37 @@ export async function POST(request: Request) {
     const orderId = await saveOrderRow(order)
 
     if (isNewOrder) {
+      // خطوات ثانوية بعد حفظ الطلب: لا يجوز أن تُحوّل نجاح الحفظ إلى فشل للعميلة.
       // عدّاد الكوبون في قاعدة البيانات (بحد أقصى الاستخدامات إن وُجد).
       if (order.coupon_code) {
-        await dbMutate(
-          `UPDATE coupons SET uses_count = uses_count + 1, updated_at = now()
-           WHERE brand_id = $1 AND upper(code) = upper($2)
-             AND (max_uses IS NULL OR uses_count < max_uses)`,
-          [order.brand_id, order.coupon_code],
-        )
+        try {
+          await dbMutate(
+            `UPDATE coupons SET uses_count = uses_count + 1, updated_at = now()
+             WHERE brand_id = $1 AND upper(code) = upper($2)
+               AND (max_uses IS NULL OR uses_count < max_uses)`,
+            [order.brand_id, order.coupon_code],
+          )
+        } catch {
+          // الطلب محفوظ؛ عدّاد الكوبون يُصحح لاحقاً.
+        }
       }
       // خصم المخزون من صف الكتالوج المطابق للـ SKU (مرة واحدة لكل طلب جديد).
       for (const line of order.items) {
         if (!line.sku) continue
         const quantity = Math.max(0, Math.floor(Number(line.quantity) || 0))
         if (quantity === 0) continue
-        await dbMutate(
-          `UPDATE catalog_items
-           SET stock_quantity = GREATEST(0, stock_quantity - $3),
-               is_available = CASE WHEN stock_quantity - $3 <= 0 THEN 0 ELSE is_available END,
-               updated_at = now()
-           WHERE brand_id = $1 AND sku = $2`,
-          [order.brand_id, line.sku, quantity],
-        )
+        try {
+          await dbMutate(
+            `UPDATE catalog_items
+             SET stock_quantity = GREATEST(0, stock_quantity - $3),
+                 is_available = CASE WHEN stock_quantity - $3 <= 0 THEN 0 ELSE is_available END,
+                 updated_at = now()
+             WHERE brand_id = $1 AND sku = $2`,
+            [order.brand_id, line.sku, quantity],
+          )
+        } catch {
+          // الطلب محفوظ؛ المخزون يُصحح لاحقاً.
+        }
       }
     }
 

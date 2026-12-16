@@ -125,6 +125,24 @@ export type PlaceOrderInput = {
   total_amount: number
 }
 
+/**
+ * رسالة ودّية للعميلة بدل نصوص الأخطاء التقنية (قاعدة البيانات، الـ API، ...).
+ * تُستخدم في صفحة النجاح وعند إعادة المحاولة.
+ */
+export function friendlyOrderSyncError(raw: string | null | undefined): string {
+  const message = (raw ?? "").trim()
+  if (/قاعدة البيانات|DATABASE|postgres|مربوطة|Vercel|SQL/i.test(message)) {
+    return "تعذّر إرسال الطلب الآن. طلبك محفوظ على جهازك بأمان: أعيدي المحاولة بعد لحظات أو أرسليه عبر واتساب وسنؤكده لك."
+  }
+  if (/تجاوز الحد|429|محاولات كثيرة/i.test(message)) {
+    return "محاولات كثيرة في وقت قصير. انتظري دقيقة ثم أعيدي الإرسال، أو أرسلي الطلب عبر واتساب."
+  }
+  if (!message) {
+    return "تعذّر إرسال الطلب الآن. أعيدي المحاولة أو أرسليه عبر واتساب."
+  }
+  return message
+}
+
 function readJson<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback
   try {
@@ -507,10 +525,12 @@ export async function placeOrder(input: PlaceOrderInput): Promise<{
   const synced = syncResult.ok
   const syncError = synced
     ? null
-    : syncResult.data?.error ??
-      (syncResult.status === 0
-        ? "تعذّر الاتصال بالخادم. تحقّقي من الشبكة وحاولي مرة أخرى."
-        : "تعذّر حفظ الطلب في الخادم.")
+    : friendlyOrderSyncError(
+        syncResult.data?.error ??
+          (syncResult.status === 0
+            ? "تعذّر الاتصال بالخادم. تحقّقي من الشبكة وحاولي مرة أخرى."
+            : "تعذّر حفظ الطلب في الخادم."),
+      )
 
   if (synced) {
     // مزامنة ملف العميلة والإيصال في الخلفية.
@@ -580,11 +600,12 @@ export async function syncOrder(
   if (!result.ok) {
     return {
       ok: false,
-      error:
+      error: friendlyOrderSyncError(
         result.data?.error ??
-        (result.status === 0
-          ? "تعذّر الاتصال بالخادم. تحقّقي من الشبكة وحاولي مرة أخرى."
-          : "تعذّر حفظ الطلب في الخادم."),
+          (result.status === 0
+            ? "تعذّر الاتصال بالخادم. تحقّقي من الشبكة وحاولي مرة أخرى."
+            : "تعذّر حفظ الطلب في الخادم."),
+      ),
     }
   }
   if (customer) {
