@@ -20,10 +20,18 @@ export function isOnlineProgramLine(line: LineLike): boolean {
 
 export function classifyOrder(order: Pick<OrderRecord, "items">): OrderChannel {
   const lines = order.items ?? []
-  const online = lines.filter(isOnlineProgramLine).length
-  if (online === 0) return "shipping"
-  if (online === lines.length) return "online"
-  return "mixed"
+  const programLines = lines.filter(isOnlineProgramLine)
+  const physicalLines = lines.filter((line) => !isOnlineProgramLine(line))
+  const hasPackage = physicalLines.some((line) => line.type === "package")
+  const hasProduct = physicalLines.some((line) => line.type === "product")
+
+  // برنامج أونلاين مع أي عنصر مادي = مختلط (أو أونلاين إن لم يوجد مادي).
+  if (programLines.length > 0) {
+    return physicalLines.length > 0 ? "mixed" : "online"
+  }
+  // باكدج + منتج مفرد في نفس الطلب = مختلط أيضاً.
+  if (hasPackage && hasProduct) return "mixed"
+  return "shipping"
 }
 
 export const ORDER_CHANNEL_META: Record<
@@ -43,6 +51,6 @@ export const ORDER_CHANNEL_META: Record<
   mixed: {
     label: "طلب مختلط",
     className: "border-amber-200 bg-amber-50 text-amber-900",
-    hint: "برنامج أونلاين + عنصر مادي: تابعي الشحن وأرسلي Google Form / InBody.",
+    hint: "يضم أكثر من نوع: برنامج أونلاين مع عنصر مادي، أو باكدج مع منتج. راجعي الشحن وأرسلي Google Form / InBody عند وجود برنامج.",
   },
 }
