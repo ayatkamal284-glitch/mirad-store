@@ -114,6 +114,7 @@ export type PlaceOrderInput = {
   city: string
   address_detail: string
   notes_ar: string
+  delivery_notes?: string
   payment_method: PaymentMethod
   payment_reference: string | null
   receipt_data_url: string | null

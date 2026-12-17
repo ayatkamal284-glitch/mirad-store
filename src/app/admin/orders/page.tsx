@@ -568,10 +568,26 @@ function FragmentRow({
   onPaymentChange: (next: PaymentStatus) => void
   onPrint: (kind: "invoice" | "label", order: OrderRecord) => void
 }) {
-  const address = [order.province, order.city, order.address_detail]
-    .filter(Boolean)
-    .join(" — ")
-  const itemsCount = order.items.reduce((sum, item) => sum + item.quantity, 0)
+  const address = [order.province, order.city, order.address_detail].filter(Boolean).join(" — ")
+  const [copiedSummary, setCopiedSummary] = useState(false)
+    const handleCopySummary = () => {
+      const brandLabel = order.brand_id === "dreyyoo" ? "DrEyYoO" : "مِيرَاد"
+      const lines = [
+        "طلب #" + order.order_number + " (" + brandLabel + ")",
+        "العميلة: " + order.customer_name_ar,
+        "الهاتف: " + (order.customer_phone || "—"),
+        "العنوان: " + (address || "—"),
+        ...(order.delivery_notes ? ["ملاحظة التوصيل/الهدية: " + order.delivery_notes] : []),
+        ...(order.notes_ar ? ["ملاحظات الطلب: " + order.notes_ar] : []),
+        "الإجمالي: " + formatEGPAr(order.total_amount),
+      ]
+      if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(lines.join("\n")).catch(() => {})
+      }
+      setCopiedSummary(true)
+      setTimeout(() => setCopiedSummary(false), 1800)
+    }
+    const itemsCount = order.items.reduce((sum, item) => sum + item.quantity, 0)
   const channel = classifyOrder(order)
   const channelMeta = ORDER_CHANNEL_META[channel]
   const allowedStatuses = Array.from(
@@ -689,6 +705,13 @@ function FragmentRow({
             >
               واتساب
             </a>
+                  <button
+                    type="button"
+                    onClick={handleCopySummary}
+                    className="rounded-brand border border-gray-300 bg-white px-3 py-1.5 text-xs font-bold text-gray-800 hover:bg-gray-50"
+                  >
+                    {copiedSummary ? "تم نسخ الملخص ✓" : "نسخ الملخص"}
+                  </button>
             <button
               type="button"
               onClick={() => onPrint("invoice", order)}
@@ -822,6 +845,12 @@ function FragmentRow({
                     <span className="font-medium text-gray-500">ملاحظات: </span>
                     {order.notes_ar || "لا توجد"}
                   </div>
+                  {order.delivery_notes ? (
+                    <div className="mt-1 rounded-brand border border-amber-200 bg-amber-50/80 px-2 py-1 text-amber-950">
+                      <span className="font-bold">ملاحظة التوصيل / الهدية: </span>
+                      {order.delivery_notes}
+                    </div>
+                  ) : null}
                   {order.payment_reference ? (
                     <div>
                       <span className="font-medium text-gray-500">مرجع الدفع: </span>
@@ -863,7 +892,12 @@ function FragmentRow({
                 <ShippingMetaForm order={order} />
 
                 <div className="mt-3 border-t border-gray-100 pt-3">
-                  <h4 className="mb-1 text-xs font-bold text-gray-700">إيصال التحويل</h4>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-bold text-gray-700">إيصال التحويل</h4>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${order.receipt_data_url ? "bg-emerald-100 text-emerald-800" : order.payment_method === "wallet" ? "bg-amber-100 text-amber-800" : "bg-gray-100 text-gray-700"}`}>
+                      {order.receipt_data_url ? "تم إرفاق إيصال ✓" : order.payment_method === "wallet" ? "بانتظار الإيصال" : "دفع عند الاستلام"}
+                    </span>
+                  </div>
                   {order.receipt_data_url ? (
                     <div>
                       <img

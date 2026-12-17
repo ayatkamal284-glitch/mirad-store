@@ -296,6 +296,7 @@ export default function CheckoutView() {
         city: form.city.trim(),
         address_detail: form.address.trim(),
         notes_ar: form.notes.trim(),
+        delivery_notes: deliveryNote.trim() || undefined,
         payment_method: paymentMethod,
         payment_reference: paymentMethod === "wallet" ? walletReference.trim() || null : null,
         receipt_data_url: paymentMethod === "wallet" ? receiptDataUrl : null,
