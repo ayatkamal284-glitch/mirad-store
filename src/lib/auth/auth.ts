@@ -130,7 +130,7 @@ export const SESSION_STORAGE_KEY = "mirad_session_user"
 export const SESSION_DURATION_MS = 12 * 60 * 60 * 1000
 
 /** عدد تكرارات PBKDF2 — قوة كافية للتجزئة المحلية. */
-const PBKDF2_ITERATIONS = 210_000
+const PBKDF2_ITERATIONS = 100_000
 const MIN_PASSWORD_LENGTH = 8
 const MAX_PASSWORD_LENGTH = 200
 

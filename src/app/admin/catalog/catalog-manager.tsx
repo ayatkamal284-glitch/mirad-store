@@ -629,21 +629,43 @@ function ItemEditor({
     setFormImages(next)
   }
 
-  const handleImageUpload = async (file: File | undefined) => {
-    if (!file) return
-    if (formImages.length >= 10) {
+  const handleImageUpload = async (files: FileList | File[] | null | undefined) => {
+    const list = files ? Array.from(files) : []
+    if (list.length === 0) return
+    const availableSlots = 10 - formImages.length
+    if (availableSlots <= 0) {
       setUploadError("الحد الأقصى 10 صور.")
       return
     }
+    const batch = list.slice(0, availableSlots)
+    const skippedCount = list.length - batch.length
     setUploading(true)
     setUploadError(null)
-    const result = await uploadImage(file)
-    setUploading(false)
-    if (result.ok && result.url) {
-      setFormImages([...formImages, result.url])
-    } else {
-      setUploadError(result.error ?? "تعذّر رفع الصورة.")
+    const uploadedUrls: string[] = []
+    const errors: string[] = []
+
+    for (const file of batch) {
+      const result = await uploadImage(file)
+      if (result.ok && result.url) {
+        uploadedUrls.push(result.url)
+      } else {
+        errors.push(result.error ?? `تعذّر رفع ${file.name}.`)
+      }
     }
+
+    if (uploadedUrls.length > 0) {
+      setFormImages([...formImages, ...uploadedUrls].slice(0, 10))
+    }
+
+    if (skippedCount > 0 && errors.length > 0) {
+      setUploadError(`تم تجاهل ${skippedCount} صورة لتجاوز الحد الأقصى (10 صور)، وتعذّر رفع ${errors.length} صورة.`)
+    } else if (skippedCount > 0) {
+      setUploadError(`تم رفع ${uploadedUrls.length} صورة وتجاهل ${skippedCount} صورة لتجاوز الحد الأقصى (10 صور).`)
+    } else if (errors.length > 0) {
+      setUploadError(errors[0])
+    }
+
+    setUploading(false)
   }
 
   const updateVariant = (index: number, value: Partial<MiradVariant>) => {
@@ -915,13 +937,18 @@ function ItemEditor({
                 إضافة الصورة
               </button>
               <label className="cursor-pointer rounded-brand border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-medium text-primary-800 hover:bg-primary-100">
-                {uploading ? "جارٍ الرفع…" : "رفع صورة (حتى 5MB)"}
+                {uploading ? "جارٍ الرفع…" : "رفع صور دفعة واحدة (حتى 10 صور / 5MB)"}
                 <input
                   type="file"
+                  multiple
                   accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
                   className="hidden"
                   disabled={uploading || formImages.length >= 10}
-                  onChange={(event) => void handleImageUpload(event.target.files?.[0])}
+                  onChange={(event) => {
+                    const selected = event.target.files
+                    void handleImageUpload(selected)
+                    event.target.value = ""
+                  }}
                 />
               </label>
               <button

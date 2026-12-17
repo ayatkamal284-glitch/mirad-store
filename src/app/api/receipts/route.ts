@@ -45,14 +45,11 @@ function parseDataUrl(dataUrl: string): { buffer: Buffer; contentType: string } 
 }
 
 export async function POST(request: Request) {
-  if (!isBlobConfigured(request)) {
-    return jsonError("تخزين Vercel Blob غير مربوط على هذا النشر بعد.", 503)
-  }
   if (!isDatabaseConfigured()) {
     return jsonError("قاعدة البيانات غير مربوطة على هذا النشر بعد.", 503)
   }
 
-  const limited = await enforceRateLimit(request, "receipts", 20, 600)
+  const limited = await enforceRateLimit(request, "receipts", 150, 600)
   if (limited) return limited
 
   try {
@@ -109,17 +106,26 @@ export async function POST(request: Request) {
 
     const extension = extensionForType(contentType)
     const base = sanitizeFileName(fileName.replace(/\.[^.]+$/, "")) || "receipt"
-    const blob = await uploadToBlob({
-      // البراند في المسار: أرقام الطلبات قد تتطابق بين البراندين فلا يُدهس إيصال الآخر.
-      pathname: `receipts/${brand}-${orderNumber}-${base}.${extension}`,
-      body: buffer,
-      contentType,
-    })
+    const pathname = `receipts/${brand}-${orderNumber}-${base}.${extension}`
+    let storedUrl = ""
+    if (isBlobConfigured(request)) {
+      const blob = await uploadToBlob({
+        pathname,
+        body: buffer,
+        contentType,
+      })
+      storedUrl = blob.url
+    } else {
+      if (buffer.length > 3_500_000) {
+        return jsonError("حجم الإيصال كبير جداً (الحد الأقصى 3.5 ميجابايت).", 413)
+      }
+      storedUrl = `data:${contentType};base64,${buffer.toString("base64")}`
+    }
     await dbMutate(
-      `UPDATE orders SET receipt_url = $1, updated_at = now() WHERE brand_id = $3 AND order_number = $2`,
-      [blob.url, orderNumber, brand],
+      `UPDATE orders SET receipt_url = $1, updated_at = datetime('now') WHERE brand_id = $3 AND order_number = $2`,
+      [storedUrl, orderNumber, brand],
     )
-    return Response.json({ ok: true, url: blob.url, pathname: blob.pathname })
+    return Response.json({ ok: true, url: storedUrl, pathname })
   } catch (error) {
     return apiError(error)
   }

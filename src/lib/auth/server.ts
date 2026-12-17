@@ -22,7 +22,7 @@ const pbkdf2Async = promisify(pbkdf2)
 
 export const SESSION_COOKIE = "mirad_admin_session"
 export const SERVER_SESSION_DURATION_MS = 12 * 60 * 60 * 1000
-export const PBKDF2_ITERATIONS = 210_000
+export const PBKDF2_ITERATIONS = 100_000
 export const PRIMARY_ADMIN_EMAIL = "ayatkamal284@gmail.com"
 
 export type ServerAdmin = {

@@ -44,6 +44,17 @@ export function CartView() {
   const [appliedCoupon, setAppliedCouponState] = useState<string | null>(null)
   const [couponMessage, setCouponMessage] = useState<{ type: "error" | "success"; text: string } | null>(null)
 
+  const cartItemsCount = cart?.items?.length ?? 0
+  useEffect(() => {
+    if (!ready || cartItemsCount === 0) return
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ""
+    }
+    window.addEventListener("beforeunload", onBeforeUnload)
+    return () => window.removeEventListener("beforeunload", onBeforeUnload)
+  }, [ready, cartItemsCount])
+
   useEffect(() => {
     try {
       const savedProvince = window.localStorage.getItem(PROVINCE_STORAGE_KEY)

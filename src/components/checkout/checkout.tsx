@@ -83,6 +83,7 @@ export default function CheckoutView() {
   const [agree, setAgree] = useState(false)
   const [error, setError] = useState("")
   const [submitting, setSubmitting] = useState(false)
+  const [deliveryNote, setDeliveryNote] = useState("")
   const submittingRef = useRef(false)
   const { brand, ready: brandReady } = useActiveBrand()
   const activeBrandName = BRANDS[brand ?? "mirad"].nameAr
@@ -157,6 +158,10 @@ export default function CheckoutView() {
       cart.items.every((line) => line.section === "online-programs"),
     [cart],
   )
+  const EGYPT_PHONE_REGEX = /^(010|011|012|015)\d{8}$/
+  const normalizedPhone = String(form.phone ?? "").replace(/\D+/g, "")
+  const isPhoneValid = EGYPT_PHONE_REGEX.test(normalizedPhone)
+
   const shipping = useMemo(
     () =>
       calculateShipping({
@@ -901,6 +906,26 @@ export default function CheckoutView() {
                 <strong className="block font-bold">الدفع</strong>
                 محافظ إلكترونية أو عند الاستلام.
               </p>
+              <div className="rounded-lg border border-black/10 bg-stone-50 p-3">
+                <p className="font-bold text-primary-950">
+                  ملخص التكلفة: {formatEGP(subtotal)} منتجات + {programOnly ? "0 ج.م" : shipping.isFree ? "شحن مجاني" : formatEGP(shipping.amount)} شحن = <span className="numeric">{formatEGP(subtotal + (programOnly || shipping.isFree ? 0 : shipping.amount))}</span>
+                </p>
+                {normalizedPhone.length > 0 && !isPhoneValid && (
+                  <p className="mt-1.5 text-amber-800 font-bold">
+                    تنبيه: رقم الهاتف المصري يُفضّل أن يبدأ بـ 010 أو 011 أو 012 أو 015 ومكوّن من 11 رقماً.
+                  </p>
+                )}
+              </div>
+              <label className="block">
+                <span className="mb-1 block font-bold text-primary-950">ملاحظة للتوصيل أو الهدية (اختياري)</span>
+                <input
+                  type="text"
+                  value={deliveryNote}
+                  onChange={(e) => setDeliveryNote(e.target.value)}
+                  placeholder="مثال: تغليف هدية أو وقت مناسب للتواصل"
+                  className="w-full rounded-brand border border-gray-300 px-3 py-2 text-xs text-gray-900"
+                />
+              </label>
               <p>
                 <strong className="block font-bold">الشحن</strong>
                 {programOnly

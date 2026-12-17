@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   const limited = await enforceRateLimit(
     request,
     "orders",
-    10,
+    120,
     600,
     (order.customer_phone ?? "").trim() || undefined,
   )

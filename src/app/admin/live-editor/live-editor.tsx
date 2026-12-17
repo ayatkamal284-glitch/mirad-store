@@ -105,8 +105,8 @@ function FieldEditor({
 
   const handleImageUpload = async (file: File | undefined) => {
     if (!file) return
-    if (file.size > 4 * 1024 * 1024) {
-      setUploadError("حجم الصورة أكبر من 4 ميجابايت.")
+    if (file.size > 5 * 1024 * 1024) {
+      setUploadError("حجم الصورة أكبر من 5 ميجابايت.")
       return
     }
     setUploading(true)
@@ -161,7 +161,7 @@ function FieldEditor({
               placeholder="/images/… أو https://…"
             />
             <label className="cursor-pointer rounded-brand border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs font-medium text-primary-800 hover:bg-primary-100">
-              {uploading ? "جارٍ الرفع..." : "رفع صورة (حتى 4MB)"}
+              {uploading ? "جارٍ الرفع..." : "رفع صورة (حتى 5MB)"}
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif,image/avif"

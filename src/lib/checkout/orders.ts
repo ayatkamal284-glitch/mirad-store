@@ -576,6 +576,18 @@ async function uploadReceipt(order: OrderRecord, dataUrl: string): Promise<boole
         credentials: "same-origin",
         signal: controller.signal,
       })
+      if (response.ok) {
+        order.receipt_data_url = dataUrl
+        if (typeof window !== "undefined") {
+          const current = readOrders()
+          const updated = current.map((item) =>
+            item.order_number === order.order_number && item.brand_id === order.brand_id
+              ? { ...item, receipt_data_url: dataUrl }
+              : item,
+          )
+          writeJson(ORDERS_STORAGE_KEY, compactOrdersForStorage(updated), ORDERS_UPDATED_EVENT)
+        }
+      }
       return response.ok
     } finally {
       window.clearTimeout(timer)

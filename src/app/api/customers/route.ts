@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   }
   const body = await readJsonBody<{ customer?: CustomerProfile; brand_id?: string }>(request)
   if (!body?.customer?.phone) return jsonError("بيانات العميلة غير مكتملة.")
-  const limited = await enforceRateLimit(request, "customers", 20, 600)
+  const limited = await enforceRateLimit(request, "customers", 150, 600)
   if (limited) return limited
   const brand = body.brand_id === "dreyyoo" ? "dreyyoo" : body.customer.brand_id ?? "mirad"
   try {

@@ -6,6 +6,8 @@ import { isDreyyooSection } from "@/lib/catalog/dreyyoo"
 import { QuickAddButton } from "./QuickAddButton"
 import { BookProgramButton } from "./BookProgramButton"
 import { CardImageCarousel } from "./CardImageCarousel"
+import { WishlistButton } from "./WishlistButton"
+import { getItemSuitabilityTags, isBeginnerFriendly } from "@/lib/catalog/badges"
 
 export function PackageCard({
   item,
@@ -43,6 +45,7 @@ export function PackageCard({
         heightClass="h-56"
         badge={
           <>
+            <WishlistButton itemId={item.id} className="absolute left-3 top-3 z-20" />
             <span className="pointer-events-none absolute right-3 top-3 z-10 rounded-full bg-primary-950/90 px-3 py-1 text-[11px] font-bold text-accent-300">
               {badge}
             </span>
@@ -110,6 +113,18 @@ export function PackageCard({
           ) : (
             <span className="rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-700">نفذت الكمية</span>
           )}
+          {isBeginnerFriendly(item) && (
+            <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">مناسب للمبتدئات</span>
+          )}
+        </div>
+
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
+          <span className="font-bold text-gray-600">مناسب لـ:</span>
+          {getItemSuitabilityTags(item).map((tag) => (
+            <span key={tag} className="rounded-md bg-gray-100 px-2 py-0.5 text-gray-700">
+              {tag}
+            </span>
+          ))}
         </div>
 
         <div className="mt-4 flex gap-2 pt-1">

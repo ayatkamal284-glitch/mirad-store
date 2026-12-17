@@ -27,10 +27,6 @@ export async function POST(request: Request) {
   if (response) return response
   const limited = await enforceRateLimit(request, "uploads", 20, 600)
   if (limited) return limited
-  if (!isBlobConfigured(request)) {
-    return jsonError("تخزين Vercel Blob غير مربوط على هذا النشر بعد.", 503)
-  }
-
   try {
     const form = await request.formData()
     const file = form.get("file")

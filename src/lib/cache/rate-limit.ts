@@ -8,6 +8,8 @@ import { rateLimit } from "./redis"
 
 /** عنوان العميلة من رؤوس Vercel/الوكيل (مع تفضيل الرؤوس التي تضبطها المنصة). */
 export function clientIp(request: Request): string {
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim()
+  if (cfIp) return cfIp
   const realIp = request.headers.get("x-real-ip")?.trim()
   if (realIp) return realIp
   const vercelIp = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim()
@@ -17,7 +19,7 @@ export function clientIp(request: Request): string {
     const first = forwarded.split(",")[0]?.trim()
     if (first) return first
   }
-  return request.headers.get("cf-connecting-ip")?.trim() || "unknown"
+  return "unknown"
 }
 
 /**

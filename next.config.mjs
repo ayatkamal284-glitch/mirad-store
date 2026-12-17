@@ -61,8 +61,7 @@ const nextConfig = {
   },
   experimental: {
     // حزم Node الحديثة لا تُمرَّر عبر webpack (undici/private fields).
-    serverComponentsExternalPackages: ["@vercel/blob"],
-  },
+},
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }]
   },

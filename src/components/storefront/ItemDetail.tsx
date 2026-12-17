@@ -13,7 +13,10 @@ import { submitStockNotification } from "@/lib/catalog/forms"
 import { addToCart, createCartItem } from "@/lib/cart/cart"
 import { Stars, RatingSummary } from "./Stars"
 import { ReviewForm } from "./ReviewForm"
+import { RoutineAndPrepCard } from "./RoutineAndPrepCard"
 import { safeImageUrl } from "@/lib/security/urls"
+import { WishlistButton } from "./WishlistButton"
+import { getItemSuitabilityTags, isBeginnerFriendly } from "@/lib/catalog/badges"
 
 const SECTION_LABELS: Record<string, string> = {
   hair: "العناية بالشعر",
@@ -42,6 +45,12 @@ export function ItemDetail({
   const brandName = BRANDS[brand ?? "mirad"].nameAr
   const effectiveItem = effectiveItems.find((entry) => entry.id === initialItem.id)
   const item = effectiveItem ?? initialItem
+  const shareOnWhatsApp = () => {
+    if (typeof window === "undefined") return
+    const url = window.location.href
+    const text = `شوفت ${item.name} من ${brandName} وحبيت أشاركه معاكِ:\n${url}`
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer")
+  }
 
   const { reviews: allReviews, ready: reviewsReady } = useStoreReviews()
   const liveReviews = useMemo(
@@ -569,7 +578,9 @@ export function ItemDetail({
               )}
             </div>
 
-            <ReviewForm itemId={item.id} itemName={item.name} />
+            <RoutineAndPrepCard item={item} allItems={effectiveItems.length > 0 ? effectiveItems : [item]} />
+
+          <ReviewForm itemId={item.id} itemName={item.name} />
           </div>
         </section>
       </div>

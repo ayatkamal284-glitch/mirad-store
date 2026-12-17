@@ -15,6 +15,8 @@ import { isDreyyooSection } from "@/lib/catalog/dreyyoo"
 import { QuickAddButton } from "./QuickAddButton"
 import { CardImageCarousel } from "./CardImageCarousel"
 import { usePageField } from "@/lib/store/page-content"
+import { WishlistButton } from "./WishlistButton"
+import { getItemSuitabilityTags, isBeginnerFriendly } from "@/lib/catalog/badges"
 
 const SECTION_LABELS: Record<string, string> = {
   hair: "العناية بالشعر",
@@ -55,10 +57,11 @@ export function ProductCard({ item }: { item: MiradItem }) {
               {SECTION_LABELS[item.section]}
             </span>
             {discount !== null && (
-              <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full bg-accent-500 px-3 py-1 text-[11px] font-bold text-primary-950">
+              <span className="pointer-events-none absolute left-12 top-3 z-10 rounded-full bg-accent-500 px-3 py-1 text-[11px] font-bold text-primary-950">
                 خصم {discount}%
               </span>
             )}
+            <WishlistButton itemId={item.id} className="absolute left-3 top-3 z-20" />
           </>
         }
       />
@@ -87,6 +90,18 @@ export function ProductCard({ item }: { item: MiradItem }) {
           {item.free_shipping && (
             <span className="rounded-full bg-accent-100 px-3 py-1 text-xs font-bold text-accent-800">شحن مجاني</span>
           )}
+          {isBeginnerFriendly(item) && (
+            <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">مناسب للمبتدئات</span>
+          )}
+        </div>
+
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
+          <span className="font-bold text-gray-600">مناسب لـ:</span>
+          {getItemSuitabilityTags(item).map((tag) => (
+            <span key={tag} className="rounded-md bg-gray-100 px-2 py-0.5 text-gray-700">
+              {tag}
+            </span>
+          ))}
         </div>
 
         <div className="mt-4 flex gap-2 pt-1">
