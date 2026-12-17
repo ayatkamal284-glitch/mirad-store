@@ -2,7 +2,7 @@ import { notFound } from "next/navigation"
 import { ItemDetail } from "@/components/storefront/ItemDetail"
 import { getMiradItem, getReviewsForItem, miradPackages } from "@/lib/catalog/mirad"
 
-export const dynamicParams = false
+export const dynamicParams = true
 
 export function generateStaticParams() {
   return miradPackages.map((item) => ({ id: String(item.id) }))

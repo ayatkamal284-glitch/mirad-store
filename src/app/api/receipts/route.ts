@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     return jsonError("قاعدة البيانات غير مربوطة على هذا النشر بعد.", 503)
   }
 
-  const limited = await enforceRateLimit(request, "receipts", 150, 600)
+  const limited = await enforceRateLimit(request, "receipts", 25, 600)
   if (limited) return limited
 
   try {
@@ -116,10 +116,7 @@ export async function POST(request: Request) {
       })
       storedUrl = blob.url
     } else {
-      if (buffer.length > 3_500_000) {
-        return jsonError("حجم الإيصال كبير جداً (الحد الأقصى 3.5 ميجابايت).", 413)
-      }
-      storedUrl = `data:${contentType};base64,${buffer.toString("base64")}`
+      return jsonError("خدمة تخزين الإيصالات السحابية غير مفعّلة حالياً.", 503)
     }
     await dbMutate(
       `UPDATE orders SET receipt_url = $1, updated_at = datetime('now') WHERE brand_id = $3 AND order_number = $2`,

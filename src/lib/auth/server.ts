@@ -128,7 +128,7 @@ export async function createServerSession(user: {
     [tokenHash, user.id, user.email, user.role, expiresAt.toISOString()],
   )
   // تنظيف الجلسات المنتهية بأمان ودون تعطيل العملية عند الفشل.
-  void dbMutate(`DELETE FROM admin_sessions WHERE expires_at < now()`).catch(() => undefined)
+  void dbMutate(`DELETE FROM admin_sessions WHERE expires_at < $1`, [new Date().toISOString()]).catch(() => undefined)
   return { token, expiresAt }
 }
 
@@ -169,11 +169,11 @@ export async function getServerAdmin(request?: Request): Promise<ServerAdmin | n
               u.password_hash, s.expires_at
        FROM admin_sessions s
        JOIN users u ON u.id = s.user_id
-       WHERE s.token_hash = $1 AND s.expires_at > now()
+       WHERE s.token_hash = $1 AND s.expires_at > $2
          AND u.password_hash IS NOT NULL
        LIMIT 1`,
-      [hashSessionToken(token)],
-    )
+      [hashSessionToken(token), new Date().toISOString()],
+      )
     const row = rows[0]
     if (!row) return null
     const email = normalizeEmail(row.email)

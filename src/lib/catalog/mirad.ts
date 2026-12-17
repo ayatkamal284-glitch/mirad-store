@@ -666,18 +666,7 @@ export const miradItems: MiradItem[] = [
 export const miradProducts = miradItems.filter((item) => item.type === "product")
 export const miradPackages = miradItems.filter((item) => item.type === "package")
 
-export const miradReviews: MiradReview[] = [
-  { id: 1, itemId: 1, name: "سارة", rating: 5, comment: "السدر غيّر شعري تماماً، أصبح أنعم وأقل تساقطاً من أول شهر.", date: "2026-11-28", isFeatured: true },
-  { id: 2, itemId: 3, name: "منى", rating: 5, comment: "المشاط البني رائحته جميلة ونتيجته واضحة على تنعيم الشعر.", date: "2026-11-22", isFeatured: true },
-  { id: 3, itemId: 12, name: "هبة", rating: 5, comment: "باكدج الفخامة يستاهل كل جنيه، التغليف راقي والهدية لمسة جميلة.", date: "2026-11-19", isFeatured: true },
-  { id: 4, itemId: 2, name: "نور", rating: 4, comment: "الحناء لونها طبيعي وثابت، وتركت شعري ناعماً. أنصح بتجربتها.", date: "2026-11-15", isFeatured: false },
-  { id: 5, itemId: 6, name: "ريم", rating: 5, comment: "زيت وهيبة خفيف ومش تقيل، وريحة الشعر بتفضل حلوة.", date: "2026-11-11", isFeatured: false },
-  { id: 6, itemId: 5, name: "ياسمين", rating: 4, comment: "تاج الأعشاب استخدمته كمنقوع زيتي، فروة رأسي ارتاحت جداً.", date: "2026-11-06", isFeatured: false },
-  { id: 7, itemId: 9, name: "أمل", rating: 5, comment: "الصقلة المصرية ريحتها تحفة وبشرة جسمي بقت ناعمة جداً.", date: "2026-11-02", isFeatured: true },
-  { id: 8, itemId: 10, name: "دينا", rating: 5, comment: "باكدج نينو مثالي للبداية، الكروت سهّلت عليّ الالتزام بالروتين.", date: "2026-10-29", isFeatured: false },
-  { id: 9, itemId: 7, name: "سلمى", rating: 4, comment: "الجذور كغسول عشبي خفيف على الفروة ونتيجته مرضية.", date: "2026-10-24", isFeatured: false },
-  { id: 10, itemId: 13, name: "مي", rating: 5, comment: "باكدج الملكة هدية لنفسي، كل حاجة فيه ممتازة والشحن كان سريع.", date: "2026-10-18", isFeatured: false },
-]
+export const miradReviews: MiradReview[] = []
 
 export function getMiradItem(idOrSlug: number | string): MiradItem | undefined {
   if (typeof idOrSlug === "number") {
