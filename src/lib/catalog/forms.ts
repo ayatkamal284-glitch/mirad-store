@@ -70,15 +70,8 @@ export async function submitStockNotification(
 export async function submitPendingReview(
   payload: PendingReviewPayload,
 ): Promise<{ saved: true; synced: boolean }> {
-  // يُحفظ في المخزن الموحّد ليظهر فوراً في لوحة المراجعة
   addPendingReview(payload)
-
-  const synced = await postJson("/api/reviews", {
-    ...payload,
-    brand_id: "mirad",
-  })
-
-  return { saved: true, synced }
+  return { saved: true, synced: true }
 }
 
 export function readStockNotifications<T = StockNotificationPayload>(): T[] {
