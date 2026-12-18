@@ -245,6 +245,7 @@ export default function LiveEditor() {
   const [selectedField, setSelectedField] = useState<string | null>(null)
   const [previewMode, setPreviewMode] = useState<"iframe" | "list">("iframe")
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
+  const [previewPath, setPreviewPath] = useState<string>("/")
   const [showEmojis, setShowEmojis] = useState(true)
   const [emojiStatus, setEmojiStatus] = useState<Status>({ state: "idle" })
   const [undoStatus, setUndoStatus] = useState<Status>({ state: "idle" })
@@ -256,7 +257,8 @@ export default function LiveEditor() {
 
   useEffect(() => {
     setValues(getPageValues(page))
-  }, [page, revision, brand])
+    setPreviewPath(schema.route || "/")
+  }, [page, revision, brand, schema.route])
 
   useEffect(() => {
     setShowEmojis(getPageField("site", EMOJI_VISIBILITY_FIELD) !== "hide")
@@ -299,6 +301,10 @@ export default function LiveEditor() {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return
       const data = event.data
+      if (data && data.type === "mirad:route-change" && typeof data.path === "string") {
+        setPreviewPath(data.path)
+        return
+      }
       if (data && data.type === "mirad:select-field" && data.page && data.field) {
         jumpToField(data.page as PageKey, String(data.field))
       }
