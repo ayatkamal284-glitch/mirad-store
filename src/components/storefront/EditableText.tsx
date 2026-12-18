@@ -50,9 +50,23 @@ export function EditableText({
     ? `whitespace-pre-line ${className ?? ""}`.trim()
     : className
 
+  const handleEditorClick = (e: React.MouseEvent) => {
+    if (typeof window === "undefined" || window.parent === window) return
+    e.stopPropagation()
+    window.parent.postMessage(
+      { type: "mirad:select-field", page, field },
+      window.location.origin,
+    )
+  }
+
   return createElement(
     as,
-    { className: classes },
+    {
+      className: classes,
+      "data-edit-page": page,
+      "data-edit-field": field,
+      onClick: handleEditorClick,
+    },
     value && value.trim() ? value : fallback,
   )
 }

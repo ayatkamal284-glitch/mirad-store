@@ -243,6 +243,8 @@ export default function LiveEditor() {
   const [onlyModified, setOnlyModified] = useState(false)
   const [revision, setRevision] = useState(0)
   const [selectedField, setSelectedField] = useState<string | null>(null)
+  const [previewMode, setPreviewMode] = useState<"iframe" | "list">("iframe")
+  const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const [showEmojis, setShowEmojis] = useState(true)
   const [emojiStatus, setEmojiStatus] = useState<Status>({ state: "idle" })
   const [undoStatus, setUndoStatus] = useState<Status>({ state: "idle" })
@@ -271,6 +273,9 @@ export default function LiveEditor() {
         : { state: "error", text: result.error ?? "تعذّر الحفظ." },
     )
     setRevision((current) => current + 1)
+    try {
+      iframeRef.current?.contentWindow?.location.reload()
+    } catch {}
   }
 
 
@@ -289,6 +294,18 @@ export default function LiveEditor() {
       }
     })
   }
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return
+      const data = event.data
+      if (data && data.type === "mirad:select-field" && data.page && data.field) {
+        jumpToField(data.page as PageKey, String(data.field))
+      }
+    }
+    window.addEventListener("message", onMessage)
+    return () => window.removeEventListener("message", onMessage)
+  }, [page])
 
   const handleSaved = (targetPage: PageKey, field: string, value: string) => {
     if (targetPage === page) {
