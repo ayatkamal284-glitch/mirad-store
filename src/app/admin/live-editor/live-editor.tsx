@@ -242,6 +242,7 @@ export default function LiveEditor() {
   const [query, setQuery] = useState("")
   const [onlyModified, setOnlyModified] = useState(false)
   const [revision, setRevision] = useState(0)
+  const [selectedField, setSelectedField] = useState<string | null>(null)
   const [showEmojis, setShowEmojis] = useState(true)
   const [emojiStatus, setEmojiStatus] = useState<Status>({ state: "idle" })
   const [undoStatus, setUndoStatus] = useState<Status>({ state: "idle" })
@@ -270,6 +271,23 @@ export default function LiveEditor() {
         : { state: "error", text: result.error ?? "تعذّر الحفظ." },
     )
     setRevision((current) => current + 1)
+  }
+
+
+  const jumpToField = (targetPage: PageKey, fieldKey: string) => {
+    if (targetPage !== page) {
+      setPage(targetPage)
+    }
+    setSelectedField(fieldKey)
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`field-${targetPage}-${fieldKey}`)
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" })
+        if ("focus" in el && typeof (el as HTMLElement).focus === "function") {
+          ;(el as HTMLElement).focus({ preventScroll: true })
+        }
+      }
+    })
   }
 
   const handleSaved = (targetPage: PageKey, field: string, value: string) => {
@@ -626,20 +644,44 @@ export default function LiveEditor() {
                           const value = values[field.key] ?? ""
                           if (field.role === "eyebrow") {
                             return (
-                              <p key={field.key} className="text-[11px] font-bold text-accent-700">
+                              <p
+    key={field.key}
+    role="button"
+    tabIndex={0}
+    onClick={() => jumpToField(page, field.key)}
+    onKeyDown={(e) => e.key === "Enter" && jumpToField(page, field.key)}
+    title="اضغطي لتعديل هذا النص"
+    className={`cursor-pointer rounded-brand px-1.5 py-0.5 text-[11px] font-bold text-accent-700 transition ${selectedField === field.key ? "ring-2 ring-primary-500 bg-primary-50/60" : "hover:bg-primary-50/40"}`}
+  >
                                 {value}
                               </p>
                             )
                           }
                           if (field.role === "title") {
                             return (
-                              <h3 key={field.key} className="text-lg font-bold leading-7 text-primary-950">
+                              <h3
+    key={field.key}
+    role="button"
+    tabIndex={0}
+    onClick={() => jumpToField(page, field.key)}
+    onKeyDown={(e) => e.key === "Enter" && jumpToField(page, field.key)}
+    title="اضغطي لتعديل هذا العنوان"
+    className={`cursor-pointer rounded-brand px-1.5 py-0.5 text-lg font-bold leading-7 text-primary-950 transition ${selectedField === field.key ? "ring-2 ring-primary-500 bg-primary-50/60" : "hover:bg-primary-50/40"}`}
+  >
                                 {value}
                               </h3>
                             )
                           }
                           return (
-                            <p key={field.key} className="whitespace-pre-line text-xs leading-6 text-gray-600">
+                            <p
+    key={field.key}
+    role="button"
+    tabIndex={0}
+    onClick={() => jumpToField(page, field.key)}
+    onKeyDown={(e) => e.key === "Enter" && jumpToField(page, field.key)}
+    title="اضغطي لتعديل هذا النص"
+    className={`cursor-pointer rounded-brand px-1.5 py-0.5 whitespace-pre-line text-xs leading-6 text-gray-600 transition ${selectedField === field.key ? "ring-2 ring-primary-500 bg-primary-50/60" : "hover:bg-primary-50/40"}`}
+  >
                               {value}
                             </p>
                           )
