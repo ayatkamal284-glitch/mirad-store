@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic"
 
 type Body = {
   action?: "submit" | "approve" | "reject" | "delete" | "feature"
-  review?: Partial<StoreReview> & { itemId?: number; comment?: string; name?: string; rating?: number }
+  review?: Partial<StoreReview> & { itemId?: number; itemName?: string; brand?: string; comment?: string; name?: string; rating?: number }
   id?: string
   featured?: boolean
 }
@@ -61,12 +61,36 @@ export async function POST(request: Request) {
       if (comment.length < 3 || comment.length > 2000) {
         return jsonError("نص التقييم يجب أن يكون بين 3 و2000 حرف.")
       }
-      const item = await dbQuery<{ id: number; brand_id: string }>(
+      const itemName = (review?.itemName ?? "").trim()
+      const brandHint =
+        review?.brand === "dreyyoo" || review?.brand === "mirad" ? review.brand : null
+
+      let items = await dbQuery<{ id: number; brand_id: string }>(
         `SELECT id, brand_id FROM catalog_items WHERE id = $1 LIMIT 1`,
         [itemId],
       )
-      if (!item[0]) return jsonError("الصنف غير موجود في الكتالوج.", 404)
-      const brand = item[0].brand_id === "dreyyoo" ? "dreyyoo" : "mirad"
+
+      if (!items[0] && itemName) {
+        items = brandHint
+          ? await dbQuery<{ id: number; brand_id: string }>(
+              `SELECT id, brand_id FROM catalog_items
+               WHERE brand_id = $1 AND (name_ar = $2 OR name_ar LIKE $3)
+               ORDER BY CASE WHEN name_ar = $2 THEN 0 ELSE 1 END, id ASC
+               LIMIT 1`,
+              [brandHint, itemName, `%${itemName}%`],
+            )
+          : await dbQuery<{ id: number; brand_id: string }>(
+              `SELECT id, brand_id FROM catalog_items
+               WHERE name_ar = $1 OR name_ar LIKE $2
+               ORDER BY CASE WHEN name_ar = $1 THEN 0 ELSE 1 END, id ASC
+               LIMIT 1`,
+              [itemName, `%${itemName}%`],
+            )
+      }
+
+      if (!items[0]) return jsonError("الصنف غير موجود في الكتالوج.", 404)
+      const resolvedItemId = items[0].id
+      const brand = items[0].brand_id === "dreyyoo" ? "dreyyoo" : "mirad"
 
       const rows = await dbMutate<ReviewRow>(
         `INSERT INTO reviews
@@ -74,7 +98,7 @@ export async function POST(request: Request) {
            is_approved, is_featured, status, source)
          VALUES ($5, $1, $2, $3, $4, 0, 0, 'pending', 'submission')
          RETURNING *, NULL::text AS item_name, NULL::text AS user_name`,
-        [itemId, name, rating, comment, brand],
+        [resolvedItemId, name, rating, comment, brand],
       )
       await invalidateStorefrontCache(brand)
       return Response.json({ ok: true, review: rows[0] ? rowToStoreReview(rows[0]) : null })

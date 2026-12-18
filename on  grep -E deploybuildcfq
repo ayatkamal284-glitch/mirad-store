@@ -1,0 +1,63 @@
+warning: in the working copy of 'src/app/api/reviews/route.ts', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/src/app/api/reviews/route.ts b/src/app/api/reviews/route.ts[m
+[1mindex 379a198..0da1194 100644[m
+[1m--- a/src/app/api/reviews/route.ts[m
+[1m+++ b/src/app/api/reviews/route.ts[m
+[36m@@ -18,7 +18,7 @@[m [mexport const dynamic = "force-dynamic"[m
+ [m
+ type Body = {[m
+   action?: "submit" | "approve" | "reject" | "delete" | "feature"[m
+[31m-  review?: Partial<StoreReview> & { itemId?: number; comment?: string; name?: string; rating?: number }[m
+[32m+[m[32m  review?: Partial<StoreReview> & { itemId?: number; itemName?: string; brand?: string; comment?: string; name?: string; rating?: number }[m
+   id?: string[m
+   featured?: boolean[m
+ }[m
+[36m@@ -61,12 +61,36 @@[m [mexport async function POST(request: Request) {[m
+       if (comment.length < 3 || comment.length > 2000) {[m
+         return jsonError("نص التقييم يجب أن يكون بين 3 و2000 حرف.")[m
+       }[m
+[31m-      const item = await dbQuery<{ id: number; brand_id: string }>([m
+[32m+[m[32m      const itemName = (review?.itemName ?? "").trim()[m
+[32m+[m[32m      const brandHint =[m
+[32m+[m[32m        review?.brand === "dreyyoo" || review?.brand === "mirad" ? review.brand : null[m
+[32m+[m
+[32m+[m[32m      let items = await dbQuery<{ id: number; brand_id: string }>([m
+         `SELECT id, brand_id FROM catalog_items WHERE id = $1 LIMIT 1`,[m
+         [itemId],[m
+       )[m
+[31m-      if (!item[0]) return jsonError("الصنف غير موجود في الكتالوج.", 404)[m
+[31m-      const brand = item[0].brand_id === "dreyyoo" ? "dreyyoo" : "mirad"[m
+[32m+[m
+[32m+[m[32m      if (!items[0] && itemName) {[m
+[32m+[m[32m        items = brandHint[m
+[32m+[m[32m          ? await dbQuery<{ id: number; brand_id: string }>([m
+[32m+[m[32m              `SELECT id, brand_id FROM catalog_items[m
+[32m+[m[32m               WHERE brand_id = $1 AND (name_ar = $2 OR name_ar LIKE $3)[m
+[32m+[m[32m               ORDER BY CASE WHEN name_ar = $2 THEN 0 ELSE 1 END, id ASC[m
+[32m+[m[32m               LIMIT 1`,[m
+[32m+[m[32m              [brandHint, itemName, `%${itemName}%`],[m
+[32m+[m[32m            )[m
+[32m+[m[32m          : await dbQuery<{ id: number; brand_id: string }>([m
+[32m+[m[32m              `SELECT id, brand_id FROM catalog_items[m
+[32m+[m[32m               WHERE name_ar = $1 OR name_ar LIKE $2[m
+[32m+[m[32m               ORDER BY CASE WHEN name_ar = $1 THEN 0 ELSE 1 END, id ASC[m
+[32m+[m[32m               LIMIT 1`,[m
+[32m+[m[32m              [itemName, `%${itemName}%`],[m
+[32m+[m[32m            )[m
+[32m+[m[32m      }[m
+[32m+[m
+[32m+[m[32m      if (!items[0]) return jsonError("الصنف غير موجود في الكتالوج.", 404)[m
+[32m+[m[32m      const resolvedItemId = items[0].id[m
+[32m+[m[32m      const brand = items[0].brand_id === "dreyyoo" ? "dreyyoo" : "mirad"[m
+ [m
+       const rows = await dbMutate<ReviewRow>([m
+         `INSERT INTO reviews[m
+[36m@@ -74,7 +98,7 @@[m [mexport async function POST(request: Request) {[m
+            is_approved, is_featured, status, source)[m
+          VALUES ($5, $1, $2, $3, $4, 0, 0, 'pending', 'submission')[m
+          RETURNING *, NULL::text AS item_name, NULL::text AS user_name`,[m
+[31m-        [itemId, name, rating, comment, brand],[m
+[32m+[m[32m        [resolvedItemId, name, rating, comment, brand],[m
+       )[m
+       await invalidateStorefrontCache(brand)[m
+       return Response.json({ ok: true, review: rows[0] ? rowToStoreReview(rows[0]) : null })[m
