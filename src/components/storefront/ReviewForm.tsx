@@ -7,23 +7,35 @@ export function ReviewForm({ itemId, itemName }: { itemId: number; itemName: str
   const [rating, setRating] = useState<1 | 2 | 3 | 4 | 5>(5)
   const [name, setName] = useState("")
   const [comment, setComment] = useState("")
-  const [status, setStatus] = useState<"idle" | "sending" | "done">("idle")
+  const [status, setStatus] = useState<"idle" | "sending" | "done" | "error">("idle")
+  const [errorMessage, setErrorMessage] = useState("")
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!name.trim() || !comment.trim()) return
     setStatus("sending")
-    await submitPendingReview({
-      itemId,
-      itemName,
-      name: name.trim(),
-      rating,
-      comment: comment.trim(),
-    })
-    setStatus("done")
-    setComment("")
-    setName("")
-    setRating(5)
+    setErrorMessage("")
+    try {
+      const result = await submitPendingReview({
+        itemId,
+        itemName,
+        name: name.trim(),
+        rating,
+        comment: comment.trim(),
+      })
+      if (!result.synced) {
+        setStatus("error")
+        setErrorMessage(result.error || "تعذّر إرسال التقييم. حاولي مرة أخرى.")
+        return
+      }
+      setStatus("done")
+      setComment("")
+      setName("")
+      setRating(5)
+    } catch {
+      setStatus("error")
+      setErrorMessage("تعذّر الاتصال بالخادم. تحققي من الإنترنت وأعيدي المحاولة.")
+    }
   }
 
   if (status === "done") {
@@ -93,6 +105,15 @@ export function ReviewForm({ itemId, itemName }: { itemId: number; itemName: str
           rows={4}
         />
       </label>
+
+      {status === "error" && (
+        <div
+          role="alert"
+          className="mt-4 rounded-brand border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+        >
+          {errorMessage}
+        </div>
+      )}
 
       <button
         type="submit"

@@ -1,11 +1,10 @@
 /**
- * إرسال نماذج المتجر في الوضع الثابت:
- * - نحفظ نسخة محلية دائماً حتى يعمل النموذج على Vercel Static.
- * - نحاول الإرسال إلى API الخلفي (D1) إن كان متاحاً، وإلا نبقيه محفوظاً محلياً.
+ * إرسال نماذج المتجر:
+ * - حفظ إشعارات التوفر محلياً ثم مزامنتها مع API الخلفي.
+ * - إرسال التقييمات مباشرة إلى /api/reviews مع إرجاع حالة الخطأ الفعلية.
  */
 
-import { postJson } from "@/lib/api/client"
-
+import { postJsonResult } from "@/lib/api/client"
 
 const STOCK_KEY = "mirad_stock_notifications"
 const PENDING_REVIEWS_KEY = "mirad_pending_reviews"
@@ -26,6 +25,13 @@ export type PendingReviewPayload = {
   name: string
   rating: 1 | 2 | 3 | 4 | 5
   comment: string
+}
+
+export type SubmitReviewResult = {
+  saved: boolean
+  synced: boolean
+  status?: number
+  error?: string
 }
 
 function readList<T>(key: string): T[] {
@@ -59,22 +65,30 @@ export async function submitStockNotification(
     created_at: new Date().toISOString(),
   })
 
-  const synced = await postJson("/api/stock-notifications", {
+  const res = await postJsonResult<{ ok?: boolean }>("/api/stock-notifications", {
     ...payload,
     brand_id: "mirad",
   })
 
-  return { saved: synced, synced }
+  return { saved: res.ok, synced: res.ok }
 }
 
 export async function submitPendingReview(
   payload: PendingReviewPayload,
-): Promise<{ saved: boolean; synced: boolean }> {
-  const synced = await postJson("/api/reviews", {
+): Promise<SubmitReviewResult> {
+  const res = await postJsonResult<{ ok?: boolean; error?: string }>("/api/reviews", {
     action: "submit",
     review: payload,
   })
-  return { saved: synced, synced }
+  if (!res.ok) {
+    return {
+      saved: false,
+      synced: false,
+      status: res.status,
+      error: res.data?.error ?? "تعذّر إرسال التقييم إلى الخادم.",
+    }
+  }
+  return { saved: true, synced: true, status: res.status }
 }
 
 export function readStockNotifications<T = StockNotificationPayload>(): T[] {
