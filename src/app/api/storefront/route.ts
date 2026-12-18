@@ -140,6 +140,10 @@ export async function GET(request: Request) {
 
       if (base) {
         const { id: _id, slug: _slug, type: _type, ...editable } = item
+        const dreyyooSections = new Set(["herbal-blends", "single-herbs", "care-snacks", "package", "online-programs"])
+        if (brand === "dreyyoo" && !dreyyooSections.has(editable.section)) {
+          editable.section = base.section
+        }
         overrides[String(base.id)] = editable
       } else {
         custom.push(item)
