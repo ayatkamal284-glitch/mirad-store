@@ -38,7 +38,7 @@ export async function enforceRateLimit(
     : ""
   const key = `${scope}:${clientIp(request)}${extraKey ? `:${extraKey}` : ""}`
   const result = await rateLimit(key, limit, windowSeconds)
-  if (result.success) return null
+  if (result.allowed) return null
 
   const retryAfter = Math.max(1, result.resetSeconds)
   return NextResponse.json(
