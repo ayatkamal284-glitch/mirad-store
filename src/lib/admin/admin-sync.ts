@@ -21,7 +21,7 @@ import {
   type CustomerProfile,
   type OrderRecord,
 } from "@/lib/checkout/orders"
-import { REVIEWS_STORAGE_KEY, REVIEWS_UPDATED_EVENT } from "@/lib/reviews/store"
+import { REVIEWS_UPDATED_EVENT } from "@/lib/reviews/store"
 
 /** يُطلق يدوياً لطلب تحديث فوري (زر «تحديث الطلبات»). */
 export const ADMIN_DATA_REFRESH_EVENT = "mirad:admin-data-refresh"
@@ -153,7 +153,7 @@ export function refreshAdminData(
       }
 
       if (Array.isArray(payload.reviews) && payload.reviews.length > 0) {
-        writeArray(brandScopedKey(REVIEWS_STORAGE_KEY, brand), payload.reviews, REVIEWS_UPDATED_EVENT)
+        writeArray(brandScopedKey(brand), payload.reviews, REVIEWS_UPDATED_EVENT)
       }
 
       lastSyncAt.set(brand, Date.now())

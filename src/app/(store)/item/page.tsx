@@ -11,7 +11,6 @@ import { Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import { ItemDetail } from "@/components/storefront/ItemDetail"
 import { useEffectiveCatalog } from "@/lib/catalog/store"
-import { getApprovedReviewsForItem } from "@/lib/reviews/store"
 
 function ItemView() {
   const searchParams = useSearchParams()
@@ -47,7 +46,7 @@ function ItemView() {
   return (
     <ItemDetail
       item={item}
-      reviews={getApprovedReviewsForItem(item.id)}
+      reviews={[]}
       backHref={isPackage ? "/packages/" : "/products/"}
       backLabel={isPackage ? "كل الباكدجات" : "كل المنتجات"}
     />

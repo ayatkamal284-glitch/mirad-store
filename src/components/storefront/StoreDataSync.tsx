@@ -26,7 +26,7 @@ import {
 import { PAGE_CONTENT_KEY, PAGE_CONTENT_UPDATED_EVENT } from "@/lib/store/page-content"
 import { BANNERS_STORAGE_KEY, BANNERS_UPDATED_EVENT } from "@/lib/store/banners"
 import { STORE_CONTENT_KEY, STORE_CONTENT_UPDATED_EVENT } from "@/lib/store/settings"
-import { REVIEWS_STORAGE_KEY, REVIEWS_UPDATED_EVENT } from "@/lib/reviews/store"
+import { REVIEWS_UPDATED_EVENT } from "@/lib/reviews/store"
 import { COUPONS_UPDATED_EVENT, CUSTOM_COUPONS_KEY, DEFAULT_COUPONS } from "@/lib/coupons/coupons"
 import {
   PAYMENT_SETTINGS_KEY,
@@ -127,7 +127,6 @@ export function StoreDataSync() {
         write(key(SHIPPING_SETTINGS_KEY), payload.shippingSettings, SHIPPING_SETTINGS_UPDATED_EVENT)
       }
       if (Array.isArray(payload.reviews)) {
-        write(key(REVIEWS_STORAGE_KEY), payload.reviews, REVIEWS_UPDATED_EVENT)
       }
 
       if (Array.isArray(payload.coupons)) {

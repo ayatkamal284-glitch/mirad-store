@@ -26,7 +26,7 @@ const STATUS_META: Record<ReviewStatus, { label: string; className: string }> = 
 }
 
 export default function AdminReviewsPage() {
-  const { reviews, ready } = useStoreReviews()
+  const { reviews, ready, refresh } = useStoreReviews()
   const [filter, setFilter] = useState<Filter>("pending")
   const [message, setMessage] = useState<string | null>(null)
 
@@ -39,8 +39,14 @@ export default function AdminReviewsPage() {
     return list.filter((review) => review.status === filter)
   }, [reviews, filter])
 
-  const act = (action: () => boolean, successText: string) => {
-    setMessage(action() ? successText : "تعذّر تنفيذ الإجراء.")
+  const act = async (action: () => Promise<boolean>, successText: string) => {
+    const ok = await action()
+    if (ok) {
+      await refresh()
+      setMessage(successText)
+    } else {
+      setMessage("تعذّر تنفيذ الإجراء.")
+    }
   }
 
   return (
@@ -137,7 +143,7 @@ export default function AdminReviewsPage() {
                         <button
                           type="button"
                           onClick={() =>
-                            act(() => approveReview(review.id), "تم اعتماد التقييم ونشره في المتجر.")
+                            void act(() => approveReview(review.id), "تم اعتماد التقييم ونشره في المتجر.")
                           }
                           className="rounded-brand border border-green-200 bg-green-50 px-2.5 py-1 text-[11px] font-bold text-green-800 hover:bg-green-100"
                         >
@@ -149,7 +155,7 @@ export default function AdminReviewsPage() {
                         <button
                           type="button"
                           onClick={() =>
-                            act(
+                            void act(
                               () => setReviewFeatured(review.id, !review.isFeatured),
                               review.isFeatured
                                 ? "تم إلغاء عرض التقييم في الصفحة الرئيسية."
@@ -170,7 +176,7 @@ export default function AdminReviewsPage() {
                         <button
                           type="button"
                           onClick={() =>
-                            act(() => rejectReview(review.id), "تم رفض التقييم وإخفاؤه.")
+                            void act(() => rejectReview(review.id), "تم رفض التقييم وإخفاؤه.")
                           }
                           className="rounded-brand border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-100"
                         >
@@ -182,7 +188,7 @@ export default function AdminReviewsPage() {
                         type="button"
                         onClick={() => {
                           if (!window.confirm("حذف هذا التقييم نهائياً؟")) return
-                          act(() => deleteReview(review.id), "تم حذف التقييم نهائياً.")
+                          void act(() => deleteReview(review.id), "تم حذف التقييم نهائياً.")
                         }}
                         className="rounded-brand border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700 hover:bg-red-100"
                       >

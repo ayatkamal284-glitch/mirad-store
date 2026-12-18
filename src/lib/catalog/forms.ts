@@ -5,7 +5,7 @@
  */
 
 import { postJson } from "@/lib/api/client"
-import { addPendingReview } from "@/lib/reviews/store"
+
 
 const STOCK_KEY = "mirad_stock_notifications"
 const PENDING_REVIEWS_KEY = "mirad_pending_reviews"
@@ -52,7 +52,7 @@ function appendToList<T>(key: string, value: T): void {
 
 export async function submitStockNotification(
   payload: StockNotificationPayload,
-): Promise<{ saved: true; synced: boolean }> {
+): Promise<{ saved: boolean; synced: boolean }> {
   appendToList(STOCK_KEY, {
     ...payload,
     brand_id: "mirad",
@@ -64,14 +64,17 @@ export async function submitStockNotification(
     brand_id: "mirad",
   })
 
-  return { saved: true, synced }
+  return { saved: synced, synced }
 }
 
 export async function submitPendingReview(
   payload: PendingReviewPayload,
-): Promise<{ saved: true; synced: boolean }> {
-  addPendingReview(payload)
-  return { saved: true, synced: true }
+): Promise<{ saved: boolean; synced: boolean }> {
+  const synced = await postJson("/api/reviews", {
+    action: "submit",
+    review: payload,
+  })
+  return { saved: synced, synced }
 }
 
 export function readStockNotifications<T = StockNotificationPayload>(): T[] {
